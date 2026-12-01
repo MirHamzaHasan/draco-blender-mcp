@@ -1,0 +1,49 @@
+---
+name: level-design
+description: Game levels and scenes - player metrics, blockout, modular kits on a grid, scattering props, lighting, cameras and composition.
+---
+
+# Level design
+
+## Metrics first
+
+| Thing | Size |
+|---|---|
+| Player capsule | 1.8 m tall, 0.6 m wide |
+| Doorway | 1.2–1.5 m wide, 2.4–3 m tall |
+| Corridor | 3–4 m wide |
+| Step | 0.2 m rise, 0.3 m run |
+| Max jump ledge | ~1 m |
+| Cover (crouch / full) | 1.0 m / 2.0 m |
+| Grid module | 1 m; kits on 2 m or 4 m |
+
+Keep a 1.8 m capsule named `PlayerScale` in the scene.
+
+## Blockout
+
+- Grey-box the whole level before art: rooms, paths, heights, sightlines.
+  One collection per area: `draco.scene.collection("Area_Arena")`, `draco.scene.move_to(obj, "Area_Arena")`.
+- Snap positions and sizes to the module. Critical path first, then branches and secrets.
+- Landmarks (tall distinct shapes) for navigation. Top view for flow and spacing.
+
+## Modular kits and repeats
+
+- Pieces on the grid: wall 4×3 m, floor 4×4 m, corner, doorway, stairs; origin at a corner or
+  bottom-centre so they snap.
+- `draco.scene.grid(piece, rows, cols, spacing=4)` lays out linked copies (one mesh, many objects).
+- `draco.scene.scatter(rock, 40, area=(30, 30), seed=7, min_distance=1.5)` for natural clutter with
+  random yaw and scale. Keep gameplay-critical props placed exactly.
+
+## Lighting and camera
+
+- Poly Haven HDRI for ambient light (`draco.assets.polyhaven(id, "hdris")`), strength 0.5–1.5,
+  plus a sun for shape and shadows.
+- Products: key, fill at lower power, rim behind. Interiors: area lights in windows plus emissive
+  practicals.
+- Camera: 35–50 mm natural, 85 mm+ product shots, 24 mm or wider for interiors. Foreground,
+  midground, background; rule of thirds.
+
+## Check
+
+`draco.scene.stats()` for totals, `draco.snap.viewport()` for a look, `draco.check.report()` before
+exporting the kit with the unity-export skill.

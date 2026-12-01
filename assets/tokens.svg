@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="Benchmark, 4 real tasks in Blender: upstream reads about 83,800 tokens over 9 tool calls, Draco about 5,350 over 4 calls">
-  <title>4 real tasks: ~83,800 tokens (upstream) vs ~5,350 (Draco)</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="Benchmark, 4 real tasks in Blender: upstream reads about 83,800 tokens over 9 tool calls, Draco about 5,950 over 4 calls">
+  <title>4 real tasks: ~83,800 tokens (upstream) vs ~5,950 (Draco)</title>
   <defs>
     <style>
       .ink { stroke: #23173A; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -33,7 +33,7 @@
 
     <text x="40" y="222" font-size="19" font-weight="900" fill="#23173A">Draco, 4 calls</text>
     <g class="g2">
-      <rect class="ink" x="250" y="196" width="34" height="40" rx="14" fill="#5ED39A"/>
+      <rect class="ink" x="250" y="196" width="37" height="40" rx="14" fill="#5ED39A"/>
     </g>
     <!-- Draco peeking -->
     <g class="peek">
@@ -47,7 +47,7 @@
         <circle cx="10" cy="-5" r="3" fill="#23173A"/>
       </g>
     </g>
-    <text class="late" x="372" y="224" font-size="21" font-weight="900" fill="#23173A">5,350, about 94% less</text>
+    <text class="late" x="372" y="224" font-size="21" font-weight="900" fill="#23173A">5,950, about 93% less</text>
 
     <text x="40" y="278" font-size="14" font-weight="600" fill="#7A6C96">Measured in real Blender 5.3, counting tool definitions on every request. Run it yourself: bench/bench.py</text>
   </g>

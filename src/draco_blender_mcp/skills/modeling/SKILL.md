@@ -1,0 +1,61 @@
+---
+name: modeling
+description: Game props from primitives and bmesh - blockout, inset and bevel detail, modifiers, cleanup, decimation and remeshing of imported or scanned meshes.
+---
+
+# Modeling game props
+
+## Build order
+
+1. Blockout at real size with primitives, named for the game (`SM_Crate`, `SM_Barrel`).
+2. Add detail cheaply: inset and extrude faces, bevel edges, a few support loops. Silhouette first;
+   small detail goes into the normal map, not the mesh.
+3. `draco.mesh.cleanup(obj)` (merge by distance, loose verts, normals).
+4. `draco.mesh.origin_to_bottom(obj)` so it sits on the floor in the engine.
+5. UVs: primitives have them; scripted meshes need `smart_project` (see below).
+
+## bmesh recipes
+
+```python
+import bmesh
+bm = bmesh.new(); bm.from_mesh(obj.data)
+bmesh.ops.inset_individual(bm, faces=bm.faces[:], thickness=0.08, depth=-0.03)   # panelled crate
+bmesh.ops.bevel(bm, geom=[e for e in bm.edges], offset=0.02, segments=2, affect="EDGES")
+bm.to_mesh(obj.data); bm.free()
+```
+
+Modifiers are non-destructive and cheap to tweak: `obj.modifiers.new("Bevel", "BEVEL")`,
+`"MIRROR"`, `"ARRAY"`, `"SOLIDIFY"`, `"WEIGHTED_NORMAL"` (fixes shading on bevelled hard surface).
+Apply them before export, or let `draco.export.unity_fbx(..., apply_modifiers=True)` do it.
+
+Booleans (`"BOOLEAN"`, solver `EXACT`) are slow and leave n-gons; triangulate or clean the result,
+then check it with `draco.check.report([obj])`.
+
+## UVs
+
+```python
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.02)
+bpy.ops.object.mode_set(mode="OBJECT")
+```
+
+`draco.check.fix()` does this automatically for meshes without UVs.
+
+## Imported, generated or scanned meshes
+
+They arrive dense, triangulated and often non-manifold. Keep the original, work on a copy:
+`low = src.copy(); low.data = src.data.copy()`.
+
+| Goal | Approach |
+|---|---|
+| Static game prop | `draco.mesh.decimate(obj, target_tris=...)`, bake normals from the original |
+| Hard-surface | Decimate planar: modifier `decimate_type="DISSOLVE"` |
+| Watertight solid | Voxel remesh: `obj.data.remesh_voxel_size = size/200; bpy.ops.object.voxel_remesh()` |
+| Deforming character | `bpy.ops.object.quadriflow_remesh(target_faces=4000)` after a voxel remesh |
+
+Shrinkwrap the low mesh onto the high one to recover the silhouette after remeshing.
+
+## Repeats
+
+Use linked copies (`draco.scene.grid`, `draco.scene.scatter`) so one mesh serves many objects;
+`draco.mesh.lod(obj)` for distance versions.

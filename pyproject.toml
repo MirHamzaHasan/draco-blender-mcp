@@ -1,6 +1,6 @@
 [project]
 name = "draco-blender-mcp"
-version = "0.2.2"
+version = "0.3.0"
 description = "Code Mode MCP server for Blender: two tools (search, execute), token-lean, game-asset helpers"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -37,4 +37,4 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-draco_blender_mcp = ["guides/*.md", "addon/draco_blender/*.py", "addon/draco_blender/draco/*.py"]
+draco_blender_mcp = ["skills/*/SKILL.md", "addon/draco_blender/*.py", "addon/draco_blender/draco/*.py"]

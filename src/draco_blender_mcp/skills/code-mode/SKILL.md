@@ -1,0 +1,45 @@
+---
+name: code-mode
+description: How to work with this server - one execute per task, the Δ line, state, saved scripts, snapshots, and bpy that runs on any Blender version.
+---
+
+# Code Mode
+
+## One script per task
+
+Write the whole job as one `execute`: build, loop, check and export inside Blender, then print a
+short summary. Every reply ends with a **Δ line** (objects added/removed, faces, materials, mode),
+so a second call just to verify is rarely needed. Each call is one undo step.
+
+- `state` is a dict that survives between calls: `state["crates"] = [o.name for o in made]`.
+- Set `result = ...` to return a value; big results are summarised automatically.
+- Default output cap is 3,000 characters. Print counts and names, not dumps.
+- Errors name the failing line and often carry a `hint:`. Fix and resend only the broken part.
+- Look before you build: `draco.scene.stats()` for totals, `draco.scene.summary("Crate*")` for one line
+  per object, `draco.scene.objects(pattern, type)` for the objects themselves, `draco.scene.tris(obj)`.
+  `draco.scene.clear()` empties the scene.
+
+## Reuse instead of resending
+
+`draco.scripts.save("prep_mobile", code, "decimate + check + export")` once, then
+`draco.scripts.run("prep_mobile", max_tris=300)` on later turns. Keyword arguments become
+variables inside the script. `draco.scripts.list()` shows what's saved. `draco.scripts.delete(name)` removes one.
+
+## Seeing the result
+
+`draco.snap.viewport()` attaches a framed 384px JPEG without gizmos. Take one at the end of a task,
+not after every step. `viewport(768)` when detail matters.
+
+## bpy that works everywhere
+
+- Find nodes by `type`, never by name (names are localised):
+  `next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")`.
+- Socket names changed in 4.0: `node.inputs.get("Emission Color") or node.inputs.get("Emission")`.
+- Read enum values instead of guessing:
+  `[i.identifier for i in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]`.
+- Prefer `bpy.data`, `bmesh` and modifiers over `bpy.ops`: no context needed and faster.
+- If an operator needs the viewport: `with bpy.context.temp_override(area=area, region=region, active_object=obj, selected_objects=[obj]):`.
+- `mode_set` needs an active visible object; always return to OBJECT mode (`try/finally`).
+- 5.0+ always uses nodes on materials; 4.4+ uses slotted actions (see the animation skill).
+- Units are metres. Door 2.1 m, table 0.75 m, person 1.7 m.
+- Unsure of a signature? `search("bpy.ops.mesh.bevel")` reads the live API from this Blender.

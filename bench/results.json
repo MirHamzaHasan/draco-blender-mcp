@@ -1,7 +1,7 @@
 {
  "fixed": {
   "upstream": 6000,
-  "draco": 582
+  "draco": 656
  },
  "tasks": {
   "inspect": {
@@ -132,7 +132,7 @@
       "execute_blender_code",
       135,
       33,
-      "Code executed successfully:  | FBX export starting... '/tmp/bench_up/scene.fbx' | export finished in 0.0670 sec. | exported 1040412 bytes | "
+      "Code executed successfully:  | FBX export starting... '/tmp/bench_up/scene.fbx' | export finished in 0.0742 sec. | exported 1040156 bytes | "
      ]
     ]
    },

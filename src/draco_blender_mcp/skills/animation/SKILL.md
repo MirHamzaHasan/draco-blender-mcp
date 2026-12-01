@@ -1,0 +1,52 @@
+---
+name: animation
+description: Animation for games - keyframing on any Blender version, loops and clips, simple mechanical rigs, exporting to Unity.
+---
+
+# Animation
+
+## Keyframes
+
+```python
+scene = bpy.context.scene; scene.frame_start, scene.frame_end = 1, 60; scene.render.fps = 30
+obj.location = (0, 0, 0); obj.keyframe_insert("location", frame=1)
+obj.location = (0, 0, 2); obj.keyframe_insert("location", frame=30)
+obj.rotation_euler.z = 3.1416; obj.keyframe_insert("rotation_euler", index=2, frame=60)
+```
+
+## Fcurves (version-safe)
+
+4.4 added slotted actions; 5.0 removed `Action.fcurves`:
+
+```python
+def fcurves(obj):
+    ad = obj.animation_data
+    if not ad or not ad.action:
+        return []
+    if hasattr(ad, "action_slot"):
+        from bpy_extras import anim_utils
+        cb = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+        return list(cb.fcurves) if cb else []
+    return list(ad.action.fcurves)
+```
+
+Easing per key: `kp.interpolation = "BEZIER"`; `"LINEAR"` for constant motion (wheels, conveyors);
+`"CONSTANT"` for stepped blocking.
+
+## Game clips
+
+- Loops: first and last keys identical, plus `fc.modifiers.new("CYCLES")`.
+- One action per clip, named for the engine: `Door_Open`, `Coin_Spin`, `Crate_Break`.
+- Push finished actions to NLA strips to keep several clips on one object.
+- Feel: anticipation before big moves, overshoot and settle after, secondary parts offset 2–4 frames.
+
+## Mechanical rigs (no skinning)
+
+Doors, wheels, turrets and robots: parent rigid parts to bones or empties
+(`part.parent = rig; part.parent_type = "BONE"; part.parent_bone = "arm"`). Nothing deforms, nothing
+breaks. Pivots go where the real hinge is: set the origin there before parenting.
+
+## Export
+
+`draco.export.unity_fbx(path, [rig, *parts], animations=True)`. In Unity set the clip to Loop Time
+for loops.

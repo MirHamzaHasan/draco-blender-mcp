@@ -2,6 +2,22 @@
 
 Each release lists what changed and how it was tested.
 
+## 0.3.0 (2026-12-02)
+
+Skills and a knowledge graph inside the MCP.
+
+- Eight section skills in `skills/<name>/SKILL.md`: code-mode, modeling, materials, unity-export,
+  level-design, assets, mobile-optimization, animation. They replace the upstream guides.
+- Only skill names go into the server instructions; `search(skill="unity-export")` returns a whole
+  playbook (380–630 tokens) when a task needs it.
+- `graph.py` builds a knowledge graph from the source at startup (skills → helpers → helpers →
+  Blender operators). `search` adds a "related" line from it; `draco-blender-mcp graph` exports JSON;
+  `tools/make_graph_svg.py` draws `assets/graph.svg`.
+- Every helper is now named by at least one skill (a test enforces it).
+
+Tested: 30 tests in Blender 5.3. Benchmark: fixed cost 582 → 656 tokens per request for the skill
+list, still 93% below upstream overall (~5,950 vs ~83,800 tokens, 4 calls vs 9).
+
 ## 0.2.2 (2026-12-02)
 
 - The server reconnects by itself when Blender was restarted. Before, the first call after a restart

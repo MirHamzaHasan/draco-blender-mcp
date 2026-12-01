@@ -24,16 +24,19 @@ INSTRUCTIONS = """Draco Blender MCP drives the user's live Blender in Code Mode.
 Do each task in ONE `execute`: a whole script that loops inside Blender and prints a short
 summary. Scripts see bpy, mathutils, draco and `state` (dict kept between calls); set
 `result = ...` to return a value. Every reply ends with a Δ line of what changed, so you
-rarely need a call just to verify. Use `search` only for exact signatures or the live bpy API.
+rarely need a call just to verify.
 
 Helpers:
 {cheats}
-Key calls: mat.pbr(name, color, roughness=) · mesh.decimate(obj, target_tris=) ·
-check.report(objects=None, max_tris=) · export.unity_fbx(path, objects) ·
-snap.viewport(384) attaches a picture · scripts.save(name, code) / scripts.run(name, **kw)
-reuse long scripts. Find shader nodes by type, not name."""
 
-mcp = FastMCP("draco-blender-mcp", instructions=INSTRUCTIONS.format(cheats=search_index.cheat_sheet()))
+Skills - playbooks per section; load one with search(skill="name") when a task needs it:
+{skills}
+
+search("words") gives exact signatures; search("bpy.ops.x.y") reads the live API.
+Find shader nodes by type, not name."""
+
+mcp = FastMCP("draco-blender-mcp", instructions=INSTRUCTIONS.format(cheats=search_index.cheat_sheet(),
+                                                                      skills=search_index.skills_list()))
 
 
 STATS = os.path.expanduser("~/.draco-blender-mcp/stats.jsonl")
@@ -53,9 +56,13 @@ def _log(tool, sent, received, images=0):
 
 
 @mcp.tool()
-def search(query: str, limit: int = 5) -> str:
-    """Exact draco.* signatures, a short guide excerpt, or the live bpy API for a path
-    ("bpy.ops.mesh.primitive_cube_add") or type ("ShaderNodeTexImage")."""
+def search(query: str = "", skill: str = "", limit: int = 5) -> str:
+    """Exact draco.* signatures and a related-skills hint for keywords; the live bpy API for a path
+    ("bpy.ops.mesh.bevel") or type; or a whole section playbook with skill="unity-export"."""
+    if skill:
+        out = search_index.skill(skill)
+        _log("search", len(skill), len(out))
+        return out
     parts = search_index.search(query, limit=limit)
     if search_index.looks_like_bpy(query):
         try:
@@ -108,7 +115,7 @@ def main():
     from . import cli
 
     parser = argparse.ArgumentParser(prog="draco-blender-mcp", add_help=True)
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon", "stats"])
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon", "stats", "graph"])
     parser.add_argument("--host", default=None)
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--out", default=None, help="build-addon: output zip path")
@@ -118,6 +125,10 @@ def main():
 
     if args.command == "build-addon":
         print(cli.build_addon(args.out))
+        return
+    if args.command == "graph":
+        from . import graph
+        print(graph.dump(args.out or "draco_graph.json"), graph.stats())
         return
     if args.command == "stats":
         print(cli.stats(STATS))

@@ -80,8 +80,30 @@ Stuck? The [install guide](docs/INSTALL.md) has a troubleshooting table.
 
 | Tool | What it does |
 |---|---|
-| `search(query)` | Exact `draco.*` signatures and a short guide excerpt by keyword. Most tasks skip it: every helper name already ships in the server instructions. Give it a bpy path like `bpy.ops.mesh.primitive_cube_add` or a type like `ShaderNodeTexImage` and it reads the live API from your Blender. |
+| `search(query)` / `search(skill=…)` | Exact `draco.*` signatures with a "related" hint from the knowledge graph, or a whole section playbook such as `search(skill="unity-export")`. Most tasks skip it: every helper and skill name already ships in the server instructions. Give it a bpy path like `bpy.ops.mesh.primitive_cube_add` or a type like `ShaderNodeTexImage` and it reads the live API from your Blender. |
 | `execute(code)` | Runs Python in Blender with `bpy`, `mathutils`, `draco` and `state` (a dict kept between calls). Returns what the script prints or puts in `result`, up to 3,000 characters, then a **Δ line** with what changed (`Δ +12 objects (Crate_00, …); faces 46.7k→46.8k`), so your AI rarely needs a second call to check its work. Blender's own log spam is filtered out, oversized results are summarised, and common errors come back with a one-line hint. Each call is one undo step and stops after 60 seconds. |
+
+## Skills and knowledge graph
+
+The server carries a playbook for each kind of job. Only the names sit in context (about 70 tokens);
+your AI loads a full playbook, 380 to 630 tokens, when the task needs it.
+
+| Skill | Covers |
+|---|---|
+| `code-mode` | One script per task, the Δ line, saved scripts, snapshots, bpy that works on every version |
+| `modeling` | Blockout, inset and bevel detail, modifiers, UVs, cleaning and remeshing downloaded meshes |
+| `materials` | PBR values, texture folders, Poly Haven sets, tiling, material count on mobile |
+| `unity-export` | Naming, LODs, colliders, lightmap UVs, one FBX per prefab, Unity import settings |
+| `level-design` | Player metrics, blockout, modular kits, grid and scatter, lighting, cameras |
+| `assets` | Poly Haven, Sketchfab and Poly Pizza, licences, fixing scale after import |
+| `mobile-optimization` | Triangle and texture budgets, draw calls, LODs, the check-fix loop |
+| `animation` | Keyframes on any Blender version, game clips and loops, mechanical rigs, export |
+
+A small knowledge graph is built from the source every time the server starts: which skills use
+which helpers, which helpers call each other, and which Blender operators they run.
+`search` uses it to add a one-line "related" hint, and `draco-blender-mcp graph` writes it to JSON.
+
+<p align="center"><img src="assets/graph.svg" alt="Knowledge graph: 8 skills link to 8 helper modules, which run Blender operators" width="100%"></p>
 
 ## Helpers
 
@@ -114,10 +136,10 @@ print(draco.export.unity_fbx("/path/to/UnityProject/Assets/Models/Crate.fbx"))
 
 | | Upstream | Draco |
 |---|---|---|
-| Tool definitions, read on every request | ~6,000 tokens | ~580 tokens |
+| Tool definitions, read on every request | ~6,000 tokens | ~660 tokens |
 | Tool calls for the 4 tasks | 9 | 4 |
 | Tool traffic (code sent plus results) | ~3,100 | ~700 |
-| Everything the model reads | ~83,800 | ~5,350 |
+| Everything the model reads | ~83,800 | ~5,950 |
 
 The call sequences are scripted, so a real session can take more or fewer calls on either side. Tokens are counted as characters ÷ 4.
 
@@ -127,12 +149,13 @@ Want your own numbers? The server logs the size of every call, and `uvx draco-bl
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 27 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 30 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
 | v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
-| Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 94% fewer tokens, 4 calls instead of 9 |
+| Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 93% fewer tokens, 4 calls instead of 9 (v0.3, with the skill list) |
+| Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 8 skills, 40 helpers, 98 links |
 
 Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, importing the exported FBX into Unity, and the Sketchfab and Poly Pizza downloads (they need API keys).
 Release history is in [CHANGELOG.md](CHANGELOG.md).
