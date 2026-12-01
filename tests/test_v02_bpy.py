@@ -108,3 +108,22 @@ for line in draco.export.unity_prefab_set(r"{tmp_path}"): print(line)
     assert "Starting unwrap" not in out and "Packing Boxes" not in out
     assert "0 with issues" in out and "Collider: no UVs" not in out
     assert "(2 objects" in out
+
+
+def test_v031_scatter_exports_one_prefab(tmp_path):
+    """Live v0.3 run: scattered copies were flagged and exported as 12 separate FBX files."""
+    fresh()
+    r = run(f"""
+bpy.ops.mesh.primitive_ico_sphere_add(radius=0.5, location=(3, 4, 0)); rock = bpy.context.object; rock.name = "SM_Rock"
+draco.mesh.apply_transforms(rock)
+draco.scene.scatter(rock, 6, area=(10, 10), seed=1)
+draco.mesh.lod(rock, ratios=(1, 0.5)); draco.mesh.collider(bpy.data.objects["SM_Rock_LOD0"])
+print(draco.check.report())
+for l in draco.export.unity_prefab_set(r"{tmp_path}"): print(l)
+print(tuple(round(v, 3) for v in bpy.data.objects["SM_Rock_LOD0"].location))
+""")
+    assert r["ok"], r
+    assert "unapplied rot/scale" not in r["output"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["SM_Rock.fbx"]
+    assert "linked copies/children not exported separately" in r["output"]
+    assert "(3.0, 4.0, 0.0)" in r["output"]  # location restored after exporting at the origin

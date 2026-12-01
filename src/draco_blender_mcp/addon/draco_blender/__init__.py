@@ -40,7 +40,7 @@ DRACO_SITE_URL = "https://dracoarts.com"
 bl_info = {
     "name": "Draco Blender MCP",
     "author": "Mir Hamza Hasan (DracoArts)",
-    "version": (0, 3, 0),
+    "version": (0, 3, 1),
     "blender": (3, 0, 0),
     "location": "View3D > Sidebar > Draco MCP",
     "description": "DracoArts Code Mode MCP bridge: token-lean bpy scripts from your AI assistant",

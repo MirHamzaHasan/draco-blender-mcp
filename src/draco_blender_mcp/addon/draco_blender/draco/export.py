@@ -75,15 +75,32 @@ def each_unity_fbx(folder, objects=None):
 
 
 def unity_prefab_set(folder, objects=None):
-    """One FBX per prop for Unity; X_LOD0..X_LODn (and X_Collider) go into the same X.fbx so a LOD Group imports."""
+    """One FBX per prop for Unity, at the origin; X_LOD0..X_LODn and X_Collider share X.fbx; linked copies export once."""
     import re
 
     objs = _resolve(objects) if objects is not None else [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    seen_meshes = set()
     groups = {}
     for o in objs:
+        if o.parent is not None and o.parent in objs:
+            continue  # children (colliders) travel with their parent
+        if o.data in seen_meshes:
+            continue  # a linked copy: placement only, the prefab is already exported
+        seen_meshes.add(o.data)
         key = re.sub(r"(?:_(?:LOD\d+|Collider))+$", "", o.name)
         groups.setdefault(key, []).append(o)
-    out = []
+    out, skipped = [], len(objs) - sum(len(v) for v in groups.values())
     for key, members in sorted(groups.items()):
-        out.append(unity_fbx(os.path.join(folder, f"{key}.fbx"), members))
+        root = min(members, key=lambda m: m.name)
+        offset = root.location.copy()
+        moved = [m for m in members if m.parent is None]
+        for m in moved:
+            m.location -= offset
+        try:
+            out.append(unity_fbx(os.path.join(folder, f"{key}.fbx"), members))
+        finally:
+            for m in moved:
+                m.location += offset
+    if skipped:
+        out.append(f"({skipped} linked copies/children not exported separately)")
     return out

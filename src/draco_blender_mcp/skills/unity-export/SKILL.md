@@ -29,7 +29,8 @@ Group from these suffixes). Colliders `Name_Collider` (Unity) or `UCX_Name_00` (
 
 - One prop: `draco.export.unity_fbx("<UnityProject>/Assets/Models/SM_Crate.fbx", [obj])`.
 - A whole set: `draco.export.unity_prefab_set("<UnityProject>/Assets/Models")` writes one FBX per
-  prop with its LODs and collider together.
+  mesh, at the origin, with its LODs and collider. Scattered linked copies are skipped: place those
+  as prefab instances in Unity.
 - Every object to its own file, no grouping: `draco.export.each_unity_fbx(folder)`.
 - Settings used: FBX, -Z forward, Y up, scale "FBX All", apply transform, no leaf bones,
   modifiers applied. These import upright at scale 1 with no rotation fix-ups.

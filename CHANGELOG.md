@@ -2,6 +2,18 @@
 
 Each release lists what changed and how it was tested.
 
+## 0.3.1 (2026-12-02)
+
+Fixes from the first live v0.3 run (rock scatter on Blender 5.2.1, macOS).
+
+- `check.report` no longer flags linked copies for unapplied rotation or scale: on a shared mesh
+  that's placement, not a problem. Unique meshes are still checked.
+- `export.unity_prefab_set` exports each mesh once, at the origin, with its LODs and collider.
+  Scattered copies are no longer written as separate identical FBX files (12 rocks became 12 files);
+  the scene is restored after export.
+
+Tested: 31 tests in Blender 5.3, including the scatter case from the live run.
+
 ## 0.3.0 (2026-12-02)
 
 Skills and a knowledge graph inside the MCP.

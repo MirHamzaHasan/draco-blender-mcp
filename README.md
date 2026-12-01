@@ -115,7 +115,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()` |
 | `draco.mat` | `pbr()`, `assign()`, `image_texture()`, `from_folder()` builds a PBR material from a texture folder, `count()` |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can |
-| `draco.export` | `unity_fbx()`, `unity_prefab_set()` (one FBX per prop, LODs and collider kept together), `each_unity_fbx()`, `glb(draco_compression=)` |
+| `draco.export` | `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)` |
 | `draco.snap` | `viewport(384)` attaches a framed JPEG without gizmos, only when a script asks |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
@@ -149,10 +149,11 @@ Want your own numbers? The server logs the size of every call, and `uvx draco-bl
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 30 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 31 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
 | v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
+| v0.3 live: `search(skill="unity")`, graph hint, rock scatter with LODs, convex collider, check, prefab export | Blender 5.2.1 on macOS, Claude desktop | Skill and hint worked; found 2 design bugs (copies flagged, 12 duplicate FBX files), fixed in 0.3.1 |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 93% fewer tokens, 4 calls instead of 9 (v0.3, with the skill list) |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 8 skills, 40 helpers, 98 links |

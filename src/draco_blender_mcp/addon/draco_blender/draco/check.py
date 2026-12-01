@@ -35,7 +35,8 @@ def report(objects=None, max_tris=MOBILE_PROP_TRIS, max_materials=2):
         bm.free()
         if ngons:
             issues.append(f"{ngons} n-gons")
-        if any(abs(s - 1.0) > 1e-4 for s in o.scale) or any(abs(r) > 1e-4 for r in o.rotation_euler):
+        # Linked copies (shared mesh) keep rotation/scale on purpose: that's their placement.
+        if o.data.users == 1 and (any(abs(s - 1.0) > 1e-4 for s in o.scale) or any(abs(r) > 1e-4 for r in o.rotation_euler)):
             issues.append("unapplied rot/scale")
         if len(o.material_slots) > max_materials:
             issues.append(f"{len(o.material_slots)} materials")
