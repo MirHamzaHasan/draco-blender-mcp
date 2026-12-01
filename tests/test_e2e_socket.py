@@ -60,3 +60,46 @@ def test_execute_and_search_over_socket(monkeypatch):
     assert results["exec"][0].text.splitlines()[0].isdigit() and "Δ +1 objects" in results["exec"][0].text
     assert results["search"].startswith("[bpy]") and "size" in results["search"]
     assert "ZeroDivisionError" in results["err"][0].text
+
+
+def test_reconnects_after_blender_restart(monkeypatch):
+    """A restarted Blender leaves the cached socket dead; the next call should reconnect by itself."""
+    monkeypatch.setenv("BLENDER_PORT", str(PORT + 1))
+    monkeypatch.setattr(connection, "_connection", None)
+
+    def start_server():
+        srv = addon.DracoMCPServer(port=PORT + 1)
+
+        class _App:
+            background = False
+            timers = type("T", (), {"is_registered": staticmethod(lambda f: True)})
+
+        class _Bpy:
+            app = _App
+
+            def __getattr__(self, name):
+                return getattr(bpy, name)
+
+        with monkeypatch.context() as m:
+            m.setattr(addon, "bpy", _Bpy())
+            srv.start()
+        return srv
+
+    def pump_while(t, srv):
+        deadline = time.time() + 30
+        while t.is_alive() and time.time() < deadline:
+            srv._drain_command_queue()
+            time.sleep(0.01)
+
+    srv = start_server()
+    out = {}
+    t = threading.Thread(target=lambda: out.setdefault("a", server.execute("print(1)")))
+    t.start(); pump_while(t, srv)
+    srv.stop()                      # "Blender restarts"
+    time.sleep(0.2)
+    srv = start_server()
+    t = threading.Thread(target=lambda: out.setdefault("b", server.execute("print(2)")))
+    t.start(); pump_while(t, srv)
+    srv.stop()
+    assert out["a"][0].text.startswith("1")
+    assert out["b"][0].text.startswith("2"), out["b"][0].text

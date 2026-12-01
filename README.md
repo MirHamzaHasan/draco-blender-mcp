@@ -127,10 +127,10 @@ Want your own numbers? The server logs the size of every call, and `uvx draco-bl
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 26 tests pass |
-| Full round trip: MCP tool → socket → addon → Blender → back | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 27 tests pass |
+| Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
-| v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 |
+| v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 94% fewer tokens, 4 calls instead of 9 |
 

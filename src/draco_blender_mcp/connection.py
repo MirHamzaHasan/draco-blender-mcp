@@ -221,14 +221,24 @@ def get_connection(host=None, port=None) -> BlenderConnection:
         return conn
 
 
+_STALE = ("Connection closed before receiving any data", "Connection to Blender lost", "Broken pipe",
+          "Connection reset", "Not connected to Blender")
+
+
 def send(command_type: str, params: Dict[str, Any] = None) -> Dict[str, Any]:
-    """Send one command; drop the cached socket on failure so the next call reconnects."""
+    """Send one command. If the cached socket died (Blender restarted, addon reconnected),
+    reconnect and try once more, so the first call after a restart doesn't fail."""
     global _connection
-    conn = get_connection()
-    try:
-        return conn.send_command(command_type, params)
-    except Exception:
-        with _lock:
-            if _connection is conn and conn.sock is None:
-                _connection = None
-        raise
+    for attempt in (1, 2):
+        conn = get_connection()
+        try:
+            return conn.send_command(command_type, params)
+        except Exception as e:
+            with _lock:
+                if _connection is conn:
+                    conn.disconnect()
+                    _connection = None
+            if attempt == 1 and any(m in str(e) for m in _STALE):
+                logger.info("Blender connection was stale; reconnecting")
+                continue
+            raise

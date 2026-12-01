@@ -2,6 +2,14 @@
 
 Each release lists what changed and how it was tested.
 
+## 0.2.2 (2026-12-02)
+
+- The server reconnects by itself when Blender was restarted. Before, the first call after a restart
+  failed with "Connection closed before receiving any data" (seen live on macOS).
+
+Tested: 27 tests in Blender 5.3, including a new one that restarts the addon server between two calls;
+it fails without the fix.
+
 ## 0.2.1 (2026-12-02)
 
 Fixes from the first live v0.2 run (Blender 5.2.1, macOS, Claude desktop).
@@ -10,7 +18,7 @@ Fixes from the first live v0.2 run (Blender 5.2.1, macOS, Claude desktop).
 - `check.report` and `check.fix` skip colliders (`_Collider`, `UCX_`, `UBX_`, `USP_`), which don't need UVs.
 - Export lines no longer count a collider twice ("2 objects", not "3").
 
-Tested: 26 tests in Blender 5.3; the live run itself (grid, collider, lightmap, check, 6 prefabs, snapshot) in one `execute`.
+Tested: 26 tests in Blender 5.3; re-run live on macOS after the fix: no unwrap log, collider not flagged, "2 objects".
 
 ## 0.2.0 (2026-12-02)
 
