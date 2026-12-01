@@ -1,0 +1,94 @@
+"""v0.2 features in real Blender: change line, log filter, result summary, hints, saved scripts, new helpers."""
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+bpy = pytest.importorskip("bpy")
+pytest.importorskip("requests")
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "src" / "draco_blender_mcp" / "addon"))
+import draco_blender as addon  # noqa: E402
+
+S = addon.DracoMCPServer()
+
+
+def run(code, **kw):
+    return S.execute_code(code, **kw)
+
+
+def fresh():
+    run("draco.scene.clear()")
+
+
+def test_change_line():
+    fresh()
+    r = run("for i in range(3): bpy.ops.mesh.primitive_cube_add(location=(i*2,0,0))")
+    assert "Δ +3 objects" in r["output"] and "faces 0→18" in r["output"]
+    assert "Δ" not in run("x = 1")["output"]
+
+
+def test_noise_filtered():
+    fresh()
+    r = run("print('Info: Deleted 5 data-block(s)'); print('Warning: 1 × Draw window and swap: 1 ms'); print('kept')")
+    assert r["output"].splitlines()[0] == "kept"
+
+
+def test_big_result_is_summarised():
+    r = run("result = list(range(5000))", max_output=400)
+    assert r["output"].startswith("list of 5000 items, first 5: [0,1,2,3,4]")
+
+
+def test_error_hint():
+    fresh()
+    r = run("bpy.data.objects['Nope']")
+    assert 'hint: Nothing named "Nope"' in r["error"]
+
+
+def test_saved_scripts(tmp_path, monkeypatch):
+    from draco_blender.draco import scripts
+
+    monkeypatch.setattr(scripts, "DIR", tmp_path)
+    fresh()
+    run('draco.scripts.save("rowof", "for i in range(n): bpy.ops.mesh.primitive_cube_add(location=(i*2,0,0))\\nresult = n", "row of cubes")')
+    r = run('result = draco.scripts.run("rowof", n=4)')
+    assert r["output"].startswith("4") and "+4 objects" in r["output"]
+    assert run("result = draco.scripts.list()")["output"] == '["rowof: row of cubes"]'
+
+
+def test_grid_scatter_collider_lightmap():
+    fresh()
+    r = run("""
+bpy.ops.mesh.primitive_cube_add(size=1); c = bpy.context.object; c.name = "Crate"
+g = draco.scene.grid(c, 2, 3, spacing=1.5)
+s = draco.scene.scatter(g[0], 10, area=(20, 20), seed=1, min_distance=1)
+col = draco.mesh.collider(g[0]); hull = draco.mesh.collider(g[1], kind="convex", prefix="UCX_")
+print(len(g), len(s), col.name, hull.name, len(col.data.polygons))
+print(draco.mesh.lightmap_uv(g[0]))
+""")
+    assert r["ok"], r
+    assert "6 10 Crate_00_Collider UCX_Crate_01_00 6" in r["output"]
+    assert "['UVMap', 'Lightmap']" in r["output"]
+
+
+def test_from_folder(tmp_path):
+    for nm in ("wood_basecolor", "wood_roughness", "wood_normal_gl"):
+        img = bpy.data.images.new(nm, 4, 4)
+        img.filepath_raw = str(tmp_path / f"{nm}.png"); img.file_format = "PNG"; img.save()
+    r = run(f"print(draco.mat.from_folder(r'{tmp_path}', 'Wood'))")
+    assert "Base Color=wood_basecolor.png" in r["output"] and "Roughness=wood_roughness.png" in r["output"]
+    assert "Normal=wood_normal_gl.png" in r["output"]
+
+
+def test_prefab_set_groups_lods(tmp_path):
+    fresh()
+    r = run(f"""
+bpy.ops.mesh.primitive_uv_sphere_add(); o = bpy.context.object; o.name = "Rock"
+draco.mesh.lod(o, ratios=(1, .5)); draco.mesh.collider(bpy.data.objects["Rock_LOD0"])
+bpy.ops.mesh.primitive_cube_add(); bpy.context.object.name = "Crate"
+for line in draco.export.unity_prefab_set(r"{tmp_path}"): print(line)
+""")
+    assert r["ok"], r
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Crate.fbx", "Rock.fbx"]

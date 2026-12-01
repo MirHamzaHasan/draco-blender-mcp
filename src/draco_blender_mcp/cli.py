@@ -48,3 +48,33 @@ def install_addon():
     else:
         lines.append("Restart Blender, then enable 'Draco Blender MCP' in Preferences > Add-ons.")
     return lines
+
+
+def stats(path) -> str:
+    """Summarise the per-call log the server writes (~/.draco-blender-mcp/stats.jsonl)."""
+    import json
+    import time
+
+    if not os.path.exists(path):
+        return "No calls logged yet. Use the server for a bit, then run this again."
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                pass
+    if not rows:
+        return "No calls logged yet."
+    by_tool = {}
+    for r in rows:
+        t = by_tool.setdefault(r["tool"], [0, 0, 0, 0])
+        t[0] += 1; t[1] += r["sent"]; t[2] += r["received"]; t[3] += r.get("images", 0)
+    days = max(1, (rows[-1]["t"] - rows[0]["t"]) // 86400 + 1)
+    lines = [f"{len(rows)} calls over {days} day(s), since {time.strftime('%Y-%m-%d', time.localtime(rows[0]['t']))}"]
+    for tool, (n, sent, recv, imgs) in sorted(by_tool.items()):
+        lines.append(f"  {tool:8s} {n:5d} calls  ~{sent // 4:,} tokens sent  ~{recv // 4:,} tokens back"
+                     + (f"  {imgs} images" if imgs else "") + f"  (avg ~{(sent + recv) // 4 // n:,}/call)")
+    total = sum(r["sent"] + r["received"] for r in rows) // 4
+    lines.append(f"  total ~{total:,} tokens of tool traffic (chars / 4). Tool definitions add ~580 per request.")
+    return "\n".join(lines)

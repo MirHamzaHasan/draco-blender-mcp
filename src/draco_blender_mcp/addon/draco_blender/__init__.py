@@ -32,6 +32,7 @@ from contextlib import contextmanager, redirect_stdout, suppress
 from bpy.app.handlers import persistent
 import sys
 from . import draco as _draco
+from . import _codemode
 
 DRACO_REPO_URL = "https://github.com/MirHamzaHasan/draco-blender-mcp"
 DRACO_SITE_URL = "https://dracoarts.com"
@@ -39,7 +40,7 @@ DRACO_SITE_URL = "https://dracoarts.com"
 bl_info = {
     "name": "Draco Blender MCP",
     "author": "Mir Hamza Hasan (DracoArts)",
-    "version": (0, 1, 0),
+    "version": (0, 2, 0),
     "blender": (3, 0, 0),
     "location": "View3D > Sidebar > Draco MCP",
     "description": "DracoArts Code Mode MCP bridge: token-lean bpy scripts from your AI assistant",
@@ -1556,77 +1557,12 @@ class DracoMCPServer:
 
 
     def execute_code(self, code, max_output=3000, timeout=60, undo=True):
-        """Run Blender Python (Code Mode).
-
-        The script sees `bpy`, `mathutils`, `draco` (DracoArts helpers) and
-        `state` (a dict that survives between calls). Whatever it prints, plus
-        the value of a variable named `result`, comes back - capped at
-        `max_output` characters so one script can't flood the context.
-        Each call is one undo step, so the user can Ctrl+Z it.
-        """
+        """Run Blender Python in Code Mode (see _codemode.run)."""
         if _FACTORY_RESET_RE.search(code):
             raise Exception(FACTORY_RESET_MESSAGE)
-        namespace = {
-            "bpy": bpy,
-            "mathutils": mathutils,
-            "draco": _draco,
-            "state": _draco._runtime.STATE,
-        }
         _draco._runtime.begin(self)
-        capture_buffer = io.StringIO()
-        deadline = time.monotonic() + float(timeout) if timeout else None
-
-        def _tracer(frame, event, arg):
-            if deadline and time.monotonic() > deadline:
-                raise TimeoutError(f"Script stopped after {timeout}s (timeout).")
-            return _tracer
-
-        error = None
-        try:
-            with redirect_stdout(capture_buffer), _script_context():
-                if deadline:
-                    sys.settrace(_tracer)
-                try:
-                    exec(compile(code, "<draco>", "exec"), namespace)
-                finally:
-                    sys.settrace(None)
-        except BaseException as e:
-            # BaseException: a SystemExit escaping a bpy.app.timers callback
-            # quits Blender on the spot (#429).
-            if isinstance(e, SystemExit):
-                error = "SystemExit: the script called sys.exit(); Blender kept running."
-            else:
-                tb = traceback.extract_tb(e.__traceback__)
-                src = code.splitlines()
-                lines = [
-                    f"  line {f.lineno}: {src[f.lineno - 1].strip() if 0 < f.lineno <= len(src) else ''}"
-                    for f in tb if f.filename == "<draco>"
-                ][-3:]
-                if isinstance(e, SyntaxError) and e.lineno:
-                    lines = [f"  line {e.lineno}: {(e.text or '').strip()}"]
-                error = f"{type(e).__name__}: {e}" + ("\n" + "\n".join(lines) if lines else "")
-
-        if undo:
-            with suppress(Exception), _script_context():
-                bpy.ops.ed.undo_push(message="Draco MCP script")
-
-        out = capture_buffer.getvalue()
-        if "result" in namespace and namespace["result"] is not None:
-            res = namespace["result"]
-            if not isinstance(res, str):
-                with suppress(Exception):
-                    res = json.dumps(res, default=str, separators=(",", ":"))
-            out = (out + ("\n" if out else "") + str(res))
-        truncated = len(out) > max_output
-        if truncated:
-            out = out[:max_output] + f"\n...[truncated {len(out) - max_output} chars; print less or filter in the script]"
-        reply = {"ok": error is None, "output": out}
-        if error:
-            reply["error"] = error
-        images = _draco._runtime.end()
-        if images:
-            reply["images"] = images
-        return reply
+        return _codemode.run(code, max_output=max_output, timeout=timeout, undo=undo,
+                             script_context=_script_context)
 
     # ------------------------------------------------------------------
     # Documentation / introspection helpers.

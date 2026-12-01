@@ -91,3 +91,53 @@ def move_to(obj, collection_name):
         c.objects.unlink(obj)
     col.objects.link(obj)
     return obj
+
+
+def _copy(obj, linked=True):
+    dup = obj.copy()
+    if not linked and obj.data is not None:
+        dup.data = obj.data.copy()
+    for c in obj.users_collection:
+        c.objects.link(dup)
+    return dup
+
+
+def grid(obj, rows, cols, spacing=2.0, linked=True, name=None):
+    """Copy an object into a rows x cols grid on the ground (linked copies share one mesh). Returns the objects."""
+    base = name or obj.name
+    sx, sy = (spacing, spacing) if not isinstance(spacing, (tuple, list)) else spacing
+    origin = obj.location.copy()
+    out = []
+    for r in range(rows):
+        for c in range(cols):
+            o = obj if (r, c) == (0, 0) else _copy(obj, linked)
+            o.location = (origin.x + c * sx, origin.y + r * sy, origin.z)
+            o.name = f"{base}_{r * cols + c:02d}"
+            out.append(o)
+    return out
+
+
+def scatter(obj, count, area=(10, 10), seed=0, rotate=True, scale=(0.8, 1.2), linked=True, min_distance=0.0):
+    """Scatter linked copies of an object randomly over an area (x, y) around the origin, with random yaw and scale."""
+    import math
+    import random
+
+    rnd = random.Random(seed)
+    placed, out = [], []
+    tries = 0
+    while len(out) < count and tries < count * 30:
+        tries += 1
+        x = rnd.uniform(-area[0] / 2, area[0] / 2)
+        y = rnd.uniform(-area[1] / 2, area[1] / 2)
+        if min_distance and any((x - px) ** 2 + (y - py) ** 2 < min_distance ** 2 for px, py in placed):
+            continue
+        o = _copy(obj, linked)
+        o.location = (x, y, obj.location.z)
+        if rotate:
+            o.rotation_euler.z = rnd.uniform(0, 2 * math.pi)
+        s = rnd.uniform(*scale)
+        o.scale = (obj.scale.x * s, obj.scale.y * s, obj.scale.z * s)
+        o.name = f"{obj.name}_s{len(out):02d}"
+        placed.append((x, y))
+        out.append(o)
+    return out

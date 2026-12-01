@@ -26,7 +26,7 @@ Takes about 3 minutes. Everything is free.
 ### Option B: one command
 
 ```bash
-uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp install-addon
+uvx --python 3.12 draco-blender-mcp install-addon
 ```
 
 This copies the addon into every Blender version it finds. Restart Blender, then do step 4 above.
@@ -56,10 +56,12 @@ Leave **Auto-connect on startup** on, so you only do this once.
 **Claude Code**
 
 ```bash
-claude mcp add blender -- uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp
+claude mcp add blender -- uvx --python 3.12 draco-blender-mcp
 ```
 
 Check it with `/mcp`: `blender` should be connected with 2 tools.
+
+Later, `uvx draco-blender-mcp stats` shows how many tokens your sessions actually used.
 
 **Claude Desktop**: Settings › Developer › Edit Config, then add:
 
@@ -68,7 +70,7 @@ Check it with `/mcp`: `blender` should be connected with 2 tools.
   "mcpServers": {
     "blender": {
       "command": "uvx",
-      "args": ["--python", "3.12", "--from", "git+https://github.com/MirHamzaHasan/draco-blender-mcp", "draco-blender-mcp"]
+      "args": ["--python", "3.12", "draco-blender-mcp"]
     }
   }
 }
@@ -77,6 +79,9 @@ Check it with `/mcp`: `blender` should be connected with 2 tools.
 Restart Claude Desktop.
 
 **Cursor / VS Code / others**: same command and args in that client's MCP settings.
+
+**Latest code from GitHub** instead of the PyPI release: replace `draco-blender-mcp` with
+`--from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp` in any command above.
 
 ## 4. Try it
 
@@ -103,4 +108,4 @@ You should see one `search`, one `execute`, a short summary and the snapshot.
 ## Update
 
 Download the new zip and **Install from Disk** again (or rerun `install-addon`), then restart Blender.
-The MCP server updates itself the next time your client starts it through `uvx`.
+The MCP server picks up a new PyPI release the next time your client starts it (`uvx --refresh` forces it).

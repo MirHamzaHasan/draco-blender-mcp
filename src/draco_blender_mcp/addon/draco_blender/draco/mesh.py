@@ -103,3 +103,57 @@ def origin_to_bottom(obj):
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     bpy.context.scene.cursor.location = cursor
     return obj
+
+
+def collider(obj, kind="box", prefix=None):
+    """Make a simple collision mesh: kind 'box' (bounds) or 'convex' (hull). prefix='UCX_' for Unreal; Unity uses the _Collider name."""
+    import mathutils
+
+    if kind == "box":
+        corners = [mathutils.Vector(c) for c in obj.bound_box]
+        me = bpy.data.meshes.new(f"{obj.name}_Collider")
+        bm = bmesh.new()
+        lo = mathutils.Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
+        hi = mathutils.Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
+        bmesh.ops.create_cube(bm, size=1.0)
+        for v in bm.verts:
+            v.co = mathutils.Vector((lo.x if v.co.x < 0 else hi.x, lo.y if v.co.y < 0 else hi.y, lo.z if v.co.z < 0 else hi.z))
+        bm.to_mesh(me)
+        bm.free()
+    else:
+        deps = bpy.context.evaluated_depsgraph_get()
+        src = obj.evaluated_get(deps).to_mesh()
+        bm = bmesh.new()
+        bm.from_mesh(src)
+        obj.evaluated_get(deps).to_mesh_clear()
+        hull = bmesh.ops.convex_hull(bm, input=bm.verts)
+        bmesh.ops.delete(bm, geom=[g for g in hull["geom_interior"] + hull["geom_unused"] if isinstance(g, bmesh.types.BMVert)],
+                         context="VERTS")
+        me = bpy.data.meshes.new(f"{obj.name}_Collider")
+        bm.to_mesh(me)
+        bm.free()
+    name = f"{prefix}{obj.name}_00" if prefix else f"{obj.name}_Collider"
+    col = bpy.data.objects.new(name, me)
+    col.matrix_world = obj.matrix_world.copy()
+    col.display_type = "WIRE"
+    for c in obj.users_collection:
+        c.objects.link(col)
+    col.parent = obj
+    col.matrix_parent_inverse = obj.matrix_world.inverted()
+    return col
+
+
+def lightmap_uv(obj, margin=0.02):
+    """Add a second UV map 'Lightmap' with non-overlapping islands for baked lighting (Unity UV2)."""
+    me = obj.data
+    if len(me.uv_layers) == 0:
+        me.uv_layers.new(name="UVMap")
+    uv = me.uv_layers.get("Lightmap") or me.uv_layers.new(name="Lightmap")
+    me.uv_layers.active = uv
+    _select_only(obj)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.lightmap_pack(PREF_CONTEXT="ALL_FACES", PREF_MARGIN_DIV=margin)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me.uv_layers.active = me.uv_layers[0]
+    return f"{obj.name}: UV maps {[u.name for u in me.uv_layers]}"

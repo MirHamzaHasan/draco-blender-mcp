@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import os
+import time
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ImageContent, TextContent
@@ -20,23 +21,41 @@ logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(leveln
 logger = logging.getLogger("DracoBlenderMCP")
 
 INSTRUCTIONS = """Draco Blender MCP drives the user's live Blender in Code Mode.
+Do each task in ONE `execute`: a whole script that loops inside Blender and prints a short
+summary. Scripts see bpy, mathutils, draco and `state` (dict kept between calls); set
+`result = ...` to return a value. Every reply ends with a Δ line of what changed, so you
+rarely need a call just to verify. Use `search` only for exact signatures or the live bpy API.
 
-1. `search` first when unsure: it returns draco.* helper signatures, short guides, or (for
-   bpy paths like "bpy.ops.mesh.primitive_cube_add" / type names like "ShaderNodeTexImage")
-   the live API.
-2. Then ONE `execute` per task: write a whole script, loop inside Blender, and print only
-   a short summary. Scripts see bpy, mathutils, draco and `state` (dict kept between calls);
-   set `result = ...` to return a value.
-3. Look up shader nodes by type, not name. Before exporting game assets run
-   draco.check.report(); draco.snap.viewport(512) attaches a screenshot only when needed."""
+Helpers:
+{cheats}
+Key calls: mat.pbr(name, color, roughness=) · mesh.decimate(obj, target_tris=) ·
+check.report(objects=None, max_tris=) · export.unity_fbx(path, objects) ·
+snap.viewport(384) attaches a picture · scripts.save(name, code) / scripts.run(name, **kw)
+reuse long scripts. Find shader nodes by type, not name."""
 
-mcp = FastMCP("draco-blender-mcp", instructions=INSTRUCTIONS)
+mcp = FastMCP("draco-blender-mcp", instructions=INSTRUCTIONS.format(cheats=search_index.cheat_sheet()))
+
+
+STATS = os.path.expanduser("~/.draco-blender-mcp/stats.jsonl")
+
+
+def _log(tool, sent, received, images=0):
+    """Append one line per call so `draco-blender-mcp stats` can show real usage. Never fails a call."""
+    if os.getenv("DRACO_MCP_NO_STATS"):
+        return
+    try:
+        os.makedirs(os.path.dirname(STATS), exist_ok=True)
+        with open(STATS, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": int(time.time()), "tool": tool, "sent": sent,
+                                "received": received, "images": images}) + "\n")
+    except OSError:
+        pass
 
 
 @mcp.tool()
 def search(query: str, limit: int = 5) -> str:
-    """Find draco.* helpers, guide snippets or bpy API details. Use keywords
-    ("export unity", "decimate lod", "pbr material") or a bpy path/type name."""
+    """Exact draco.* signatures, a short guide excerpt, or the live bpy API for a path
+    ("bpy.ops.mesh.primitive_cube_add") or type ("ShaderNodeTexImage")."""
     parts = search_index.search(query, limit=limit)
     if search_index.looks_like_bpy(query):
         try:
@@ -45,19 +64,25 @@ def search(query: str, limit: int = 5) -> str:
             parts.insert(0, "[bpy] " + (text if len(text) <= 2500 else text[:2500] + " ..."))
         except Exception as e:
             parts.insert(0, f"[bpy] lookup failed: {e}")
-    return "\n".join(parts) if parts else "No matches. Try other keywords, or a bpy path."
+    out = "\n".join(parts) if parts else "No matches. Try other keywords, or a bpy path."
+    _log("search", len(query), len(out))
+    return out
+
+
+_MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
 
 @mcp.tool()
 def execute(code: str, max_output: int = 3000, timeout: int = 60) -> list:
-    """Run Python in Blender (bpy, mathutils, draco, state available). Print a short
-    summary or set `result`; output is capped at max_output chars. One undo step per call."""
+    """Run one whole script in Blender (bpy, mathutils, draco, state). Print a short summary
+    or set `result`. Output is capped, ends with a Δ change line, one undo step per call."""
     try:
         reply = connection.send(
             "execute_code",
             {"code": code, "max_output": max_output, "timeout": timeout},
         )
     except Exception as e:
+        _log("execute", len(code), len(str(e)))
         return [TextContent(type="text", text=f"error: {e}")]
 
     text = reply.get("output", "") or ""
@@ -66,13 +91,16 @@ def execute(code: str, max_output: int = 3000, timeout: int = 60) -> list:
     elif not text:
         text = "ok"
     content = [TextContent(type="text", text=text)]
-    for path in reply.get("images", []) or []:
+    images = reply.get("images", []) or []
+    for path in images:
         try:
             with open(path, "rb") as f:
-                content.append(ImageContent(type="image", data=base64.b64encode(f.read()).decode(), mimeType="image/png"))
+                mime = _MIME.get(os.path.splitext(path)[1].lower(), "image/png")
+                content.append(ImageContent(type="image", data=base64.b64encode(f.read()).decode(), mimeType=mime))
             os.remove(path)
         except OSError as e:
             content.append(TextContent(type="text", text=f"(snapshot not readable: {e})"))
+    _log("execute", len(code), len(text), len(images))
     return content
 
 
@@ -80,7 +108,7 @@ def main():
     from . import cli
 
     parser = argparse.ArgumentParser(prog="draco-blender-mcp", add_help=True)
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon"])
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon", "stats"])
     parser.add_argument("--host", default=None)
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--out", default=None, help="build-addon: output zip path")
@@ -90,6 +118,9 @@ def main():
 
     if args.command == "build-addon":
         print(cli.build_addon(args.out))
+        return
+    if args.command == "stats":
+        print(cli.stats(STATS))
         return
     if args.command == "install-addon":
         for line in cli.install_addon():

@@ -6,6 +6,7 @@ from draco_blender_mcp import connection, server
 def test_only_two_tools():
     tools = asyncio.run(server.mcp.list_tools())
     assert sorted(t.name for t in tools) == ["execute", "search"]
+    assert "draco.export: unity_fbx" in server.mcp.instructions
 
 
 def test_execute_formats_output_and_error(monkeypatch):

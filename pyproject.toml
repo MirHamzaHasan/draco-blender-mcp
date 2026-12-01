@@ -1,14 +1,17 @@
 [project]
 name = "draco-blender-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Code Mode MCP server for Blender: two tools (search, execute), token-lean, game-asset helpers"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Mir Hamza Hasan (DracoArts)" }]
 license = "MIT"
+keywords = ["blender", "mcp", "model-context-protocol", "claude", "code-mode", "unity", "gamedev", "bpy"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling",
+    "Intended Audience :: Developers",
 ]
 dependencies = ["mcp>=1.26.0,<2"]
 
@@ -17,6 +20,8 @@ draco-blender-mcp = "draco_blender_mcp.server:main"
 
 [project.urls]
 Homepage = "https://github.com/MirHamzaHasan/draco-blender-mcp"
+Documentation = "https://github.com/MirHamzaHasan/draco-blender-mcp/blob/main/docs/INSTALL.md"
+Issues = "https://github.com/MirHamzaHasan/draco-blender-mcp/issues"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

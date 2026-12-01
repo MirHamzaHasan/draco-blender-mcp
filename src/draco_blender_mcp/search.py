@@ -109,3 +109,13 @@ def looks_like_bpy(query: str) -> bool:
     """bpy paths or RNA type names go to Blender's live API lookup."""
     q = query.strip()
     return q.startswith("bpy.") or bool(re.fullmatch(r"[A-Z][A-Za-z0-9]+(\.[a-z_]+)?", q))
+
+
+def cheat_sheet() -> str:
+    """Every helper by module, names only, for the server instructions (~100 tokens)."""
+    mods = {}
+    for e in index():
+        if e["kind"] == "helper":
+            mod, fn = e["title"].split("(")[0].split(".")[1:3]
+            mods.setdefault(mod, []).append(fn)
+    return "\n".join(f"  draco.{m}: {', '.join(fns)}" for m, fns in mods.items())

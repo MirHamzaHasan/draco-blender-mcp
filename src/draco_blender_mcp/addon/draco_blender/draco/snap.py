@@ -8,6 +8,7 @@ from contextlib import suppress
 import bpy
 
 from . import _runtime
+from ._runtime import quiet
 
 
 def _view3d():
@@ -20,27 +21,38 @@ def _view3d():
     return None
 
 
-def viewport(size=512, frame=True, shading="MATERIAL"):
-    """Screenshot the 3D viewport (longest side = size px), framed on the scene, attached to this call's result."""
+def viewport(size=384, frame=True, shading="MATERIAL", overlays=False, fmt="jpeg"):
+    """Screenshot the 3D viewport (JPEG, longest side = size px), framed and without gizmos, attached to the result."""
     found = _view3d()
+    restore = []
     if found:
         window, area, region = found
         space = area.spaces.active
         with suppress(Exception):
+            restore.append((space.shading, "type", space.shading.type))
+            restore.append((space.shading, "show_xray", space.shading.show_xray))
+            restore.append((space.overlay, "show_overlays", space.overlay.show_overlays))
             if shading:
                 space.shading.type = shading
             space.shading.show_xray = False
-        if frame:
-            with suppress(Exception), bpy.context.temp_override(window=window, area=area, region=region):
+            space.overlay.show_overlays = overlays
+        with suppress(Exception), quiet(), bpy.context.temp_override(window=window, area=area, region=region):
+            if frame:
                 if bpy.context.selected_objects:
                     bpy.ops.view3d.view_selected()
                 else:
                     bpy.ops.view3d.view_all(center=False)
-        # The capture reads the last drawn frame; draw one now so it shows this script's changes.
-        with suppress(Exception), bpy.context.temp_override(window=window, area=area, region=region):
+                bpy.ops.view3d.zoom(delta=-1)  # one step back so nothing touches the edges
+            # The capture reads the last drawn frame; draw one now so it shows this script's changes.
             bpy.ops.wm.redraw_timer(type="DRAW_WIN_SWAP", iterations=1)
-    path = os.path.join(tempfile.gettempdir(), f"draco_snap_{int(time.time() * 1000)}.png")
-    r = _runtime.server().get_viewport_screenshot(max_size=size, filepath=path, format="png")
+    ext = "jpg" if fmt.lower() in ("jpg", "jpeg") else "png"
+    path = os.path.join(tempfile.gettempdir(), f"draco_snap_{int(time.time() * 1000)}.{ext}")
+    with quiet():
+        r = _runtime.server().get_viewport_screenshot(max_size=size, filepath=path,
+                                                      format="jpeg" if ext == "jpg" else "png")
+    for obj, attr, value in restore:
+        with suppress(Exception):
+            setattr(obj, attr, value)
     if isinstance(r, dict) and r.get("error"):
         return f"snap failed: {r['error']}"
     _runtime.add_image(path)

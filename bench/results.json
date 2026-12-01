@@ -1,0 +1,154 @@
+{
+ "fixed": {
+  "upstream": 6000,
+  "draco": 582
+ },
+ "tasks": {
+  "inspect": {
+   "prompt": "What's in my scene?",
+   "upstream": {
+    "calls": 2,
+    "out": 18,
+    "in": 608,
+    "log": [
+     [
+      "get_addon_status",
+      9,
+      274,
+      "{ |   \"up_to_date\": true, |   \"protocol_version\": 16, |   \"expected_protocol_version\": 16, |   \"addon_version\": [ |     2, |     0 |   ], |   \"capabilities\": [ |     \"bpy_api_loo"
+     ],
+     [
+      "get_scene_info",
+      9,
+      334,
+      "Scene 'Scene' | 1 camera, 1 light, 40 mesh | active Sun | selected Sun | mode OBJECT |  | Showing 20 of 42 (name | type | location | size | hidden | children): | Prop"
+     ]
+    ]
+   },
+   "draco": {
+    "calls": 1,
+    "out": 19,
+    "in": 371,
+    "log": [
+     [
+      "execute",
+      19,
+      371,
+      "{'scene': 'Scene', 'objects': {'MESH': 40, 'CAMERA': 1, 'LIGHT': 1}, 'tris': 46772, 'materials': 2, 'images': 2} | Prop_00 [MESH] loc=(0.00,0.00,1.00) dim=(2.40,2"
+     ]
+    ]
+   }
+  },
+  "crates": {
+   "prompt": "Make 12 wooden crates in a 4x3 grid",
+   "upstream": {
+    "calls": 3,
+    "out": 206,
+    "in": 561,
+    "log": [
+     [
+      "get_scene_info",
+      13,
+      334,
+      "Scene 'Scene' | 1 camera, 1 light, 40 mesh | active Sun | selected Sun | mode OBJECT |  | Showing 20 of 42 (name | type | location | size | hidden | children): | Prop"
+     ],
+     [
+      "execute_blender_code",
+      175,
+      15,
+      "Code executed successfully: made 12 crates with Wood material | "
+     ],
+     [
+      "get_scene_info",
+      18,
+      212,
+      "Scene 'Scene' | 1 camera, 1 light, 52 mesh | active Crate_11 | selected Crate_11 | mode OBJECT |  | Showing 12 of 12 (name | type | location | size | hidden | child"
+     ]
+    ]
+   },
+   "draco": {
+    "calls": 1,
+    "out": 80,
+    "in": 77,
+    "log": [
+     [
+      "execute",
+      80,
+      77,
+      "Crate_00 [MESH] loc=(0.00,-6.00,0.50) dim=(1.00,1.00,1.00) tris=12 | Crate_01 [MESH] loc=(1.50,-6.00,0.50) dim=(1.00,1.00,1.00) tris=12 | Crate_02 [MESH] loc=(3.00,"
+     ]
+    ]
+   }
+  },
+  "mobile": {
+   "prompt": "Get every mesh mobile-ready: apply transforms, max 300 tris, report problems",
+   "upstream": {
+    "calls": 3,
+    "out": 337,
+    "in": 1203,
+    "log": [
+     [
+      "get_scene_info",
+      29,
+      566,
+      "Scene 'Scene' | 1 camera, 1 light, 40 mesh | active Sun | selected Sun | mode OBJECT |  | Showing 20 of 42 (name | type | topology): | Prop_00 | mesh | 1056 quads, 96"
+     ],
+     [
+      "execute_blender_code",
+      279,
+      67,
+      "Code executed successfully: 13 meshes with issues | Prop_01: 2 ngons | Prop_04: 2 ngons | Prop_07: 2 ngons | Prop_10: 2 ngons | Prop_13: 2 ngons | Prop_16: 2 ngons | Prop_19:"
+     ],
+     [
+      "get_scene_info",
+      29,
+      570,
+      "Scene 'Scene' | 1 camera, 1 light, 40 mesh | active Prop_39 | selected Prop_39 | mode OBJECT |  | Showing 20 of 42 (name | type | topology): | Prop_00 | mesh | 16 qua"
+     ]
+    ]
+   },
+   "draco": {
+    "calls": 1,
+    "out": 22,
+    "in": 83,
+    "log": [
+     [
+      "execute",
+      22,
+      83,
+      "fixed 40 meshes; run report() again to confirm | 40 meshes checked, 13 with issues | Prop_01: 2 n-gons | Prop_04: 2 n-gons | Prop_07: 2 n-gons | Prop_10: 2 n-gons | Prop_13"
+     ]
+    ]
+   }
+  },
+  "export": {
+   "prompt": "Export everything to Unity as FBX",
+   "upstream": {
+    "calls": 1,
+    "out": 135,
+    "in": 33,
+    "log": [
+     [
+      "execute_blender_code",
+      135,
+      33,
+      "Code executed successfully:  | FBX export starting... '/tmp/bench_up/scene.fbx' | export finished in 0.0670 sec. | exported 1040412 bytes | "
+     ]
+    ]
+   },
+   "draco": {
+    "calls": 1,
+    "out": 32,
+    "in": 11,
+    "log": [
+     [
+      "execute",
+      32,
+      11,
+      "/tmp/bench_dr/scene.fbx (40 objects, 1004 KB)"
+     ]
+    ]
+   }
+  }
+ }
+}

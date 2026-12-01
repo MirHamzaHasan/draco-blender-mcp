@@ -71,3 +71,18 @@ def each_unity_fbx(folder, objects=None):
     for o in _resolve(objects):
         out.append(unity_fbx(os.path.join(folder, f"{o.name}.fbx"), [o]))
     return out
+
+
+def unity_prefab_set(folder, objects=None):
+    """One FBX per prop for Unity; X_LOD0..X_LODn (and X_Collider) go into the same X.fbx so a LOD Group imports."""
+    import re
+
+    objs = _resolve(objects) if objects is not None else [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    groups = {}
+    for o in objs:
+        key = re.sub(r"(?:_(?:LOD\d+|Collider))+$", "", o.name)
+        groups.setdefault(key, []).append(o)
+    out = []
+    for key, members in sorted(groups.items()):
+        out.append(unity_fbx(os.path.join(folder, f"{key}.fbx"), members))
+    return out

@@ -1,0 +1,34 @@
+# Changelog
+
+Each release lists what changed and how it was tested.
+
+## 0.2.0 (2026-12-02)
+
+Fewer calls and smaller replies.
+
+- The server instructions list every `draco.*` helper, so most tasks skip `search`.
+- Every `execute` reply ends with a Δ line (objects added or removed, face count, materials, mode).
+- Blender's operator and exporter log lines are filtered out of replies.
+- Results too big for the output cap are summarised (`list of 5000 items, first 5: …`).
+- Common errors come with a one-line hint (missing names, wrong context, nothing active).
+- `draco.scripts`: `save`, `run`, `list` and `delete` let a long script be reused by name.
+- Snapshots: framed with a step of margin, overlays hidden, 384px JPEG by default.
+- New helpers: `scene.grid`, `scene.scatter`, `mesh.collider`, `mesh.lightmap_uv`, `mat.from_folder`, `export.unity_prefab_set`.
+- `search` returns signatures plus one short guide excerpt (about 60% smaller).
+- `draco-blender-mcp stats` sums the local per-call log; `DRACO_MCP_NO_STATS=1` turns it off.
+- Published to PyPI as `draco-blender-mcp`.
+- Material helpers stop setting `use_nodes` on Blender 5+, ahead of its removal in 6.0.
+
+Tested: 25 tests in Blender 5.3, including a socket round trip. Benchmark against upstream 2.3.4 on four tasks:
+9 → 4 calls and ~83,800 → ~5,350 tokens read.
+
+## 0.1.0 (2026-12-02)
+
+First release, forked from MCP for Blender 2.3.4 (MIT).
+
+- Two tools, `search` and `execute`, replace upstream's 15.
+- `draco.*` helpers for scenes, meshes, materials, checks, Unity FBX and GLB export, snapshots and the free asset libraries.
+- Removed the Premium tier, the paid generators, telemetry, edit recording and the upstream self-updater.
+- Snapshots redraw the viewport before capturing (the first version returned empty images).
+
+Tested: Blender 5.3 test suite; live on Blender 5.2.1 (macOS) from Claude desktop and Claude Code.

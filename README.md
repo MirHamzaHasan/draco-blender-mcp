@@ -29,7 +29,7 @@ Download `draco_blender.zip` from the [latest release](https://github.com/MirHam
 Prefer the terminal? This copies the addon into every Blender version it finds:
 
 ```bash
-uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp install-addon
+uvx --python 3.12 draco-blender-mcp install-addon
 ```
 
 ### 2. Connect in Blender
@@ -45,17 +45,18 @@ Hover the 3D view, press **N**, open the **Draco MCP** tab and click **Connect**
 ```json
 "blender": {
   "command": "uvx",
-  "args": ["--python", "3.12", "--from", "git+https://github.com/MirHamzaHasan/draco-blender-mcp", "draco-blender-mcp"]
+  "args": ["--python", "3.12", "draco-blender-mcp"]
 }
 ```
 
 **Claude Code**:
 
 ```bash
-claude mcp add blender -- uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp
+claude mcp add blender -- uvx --python 3.12 draco-blender-mcp
 ```
 
 Cursor, VS Code and other clients take the same command and args in their MCP settings.
+To run the latest code from GitHub instead of PyPI, use `--from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp` in place of `draco-blender-mcp`.
 
 > [!TIP]
 > `--python 3.12` makes uv use its own Python. Without it, a conda or Intel Python on an Apple Silicon Mac can fail while building `cryptography`.
@@ -70,7 +71,7 @@ Clear the scene, add a low-poly crate under 500 tris with a wood PBR material,
 run the check, export it to ~/Desktop/crate.fbx for Unity, and show me a 512px snapshot.
 ```
 
-You should see one `search`, one `execute`, a short summary and the snapshot.
+You should see a single `execute` call, a short summary ending in a Δ line (`Δ +1 objects (SM_Crate); faces 0→20`) and the snapshot.
 Stuck? The [install guide](docs/INSTALL.md) has a troubleshooting table.
 
 ## How it works
@@ -79,8 +80,8 @@ Stuck? The [install guide](docs/INSTALL.md) has a troubleshooting table.
 
 | Tool | What it does |
 |---|---|
-| `search(query)` | Finds `draco.*` helpers and short guides by keyword. Give it a bpy path like `bpy.ops.mesh.primitive_cube_add` or a type like `ShaderNodeTexImage` and it reads the live API from your Blender. |
-| `execute(code)` | Runs Python in Blender with `bpy`, `mathutils`, `draco` and `state` (a dict kept between calls). Returns what the script prints or puts in `result`, up to 3,000 characters. Each call is one undo step, stops after 60 seconds, and errors name the failing line. |
+| `search(query)` | Exact `draco.*` signatures and a short guide excerpt by keyword. Most tasks skip it: every helper name already ships in the server instructions. Give it a bpy path like `bpy.ops.mesh.primitive_cube_add` or a type like `ShaderNodeTexImage` and it reads the live API from your Blender. |
+| `execute(code)` | Runs Python in Blender with `bpy`, `mathutils`, `draco` and `state` (a dict kept between calls). Returns what the script prints or puts in `result`, up to 3,000 characters, then a **Δ line** with what changed (`Δ +12 objects (Crate_00, …); faces 46.7k→46.8k`), so your AI rarely needs a second call to check its work. Blender's own log spam is filtered out, oversized results are summarised, and common errors come back with a one-line hint. Each call is one undo step and stops after 60 seconds. |
 
 ## Helpers
 
@@ -88,12 +89,13 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 
 | Module | What you get |
 |---|---|
-| `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()` |
-| `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `apply_transforms()`, `triangulate()`, `origin_to_bottom()` |
-| `draco.mat` | `pbr()`, `assign()`, `image_texture()`, `count()` |
+| `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()` |
+| `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()` |
+| `draco.mat` | `pbr()`, `assign()`, `image_texture()`, `from_folder()` builds a PBR material from a texture folder, `count()` |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can |
-| `draco.export` | `unity_fbx()`, `each_unity_fbx()`, `glb(draco_compression=)` |
-| `draco.snap` | `viewport(512)` attaches a screenshot, only when a script asks |
+| `draco.export` | `unity_fbx()`, `unity_prefab_set()` (one FBX per prop, LODs and collider kept together), `each_unity_fbx()`, `glb(draco_compression=)` |
+| `draco.snap` | `viewport(384)` attaches a framed JPEG without gizmos, only when a script asks |
+| `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
 
 ```python
@@ -105,6 +107,34 @@ print(draco.mesh.lod(crate, ratios=(1, .5, .25)))
 print(draco.check.report())
 print(draco.export.unity_fbx("/path/to/UnityProject/Assets/Models/Crate.fbx"))
 ```
+
+## Benchmark
+
+`bench/bench.py` runs the same four tasks through upstream MCP for Blender 2.3.4 and this server, each talking to its own addon inside real Blender 5.3:
+
+| | Upstream | Draco |
+|---|---|---|
+| Tool definitions, read on every request | ~6,000 tokens | ~580 tokens |
+| Tool calls for the 4 tasks | 9 | 4 |
+| Tool traffic (code sent plus results) | ~3,100 | ~700 |
+| Everything the model reads | ~83,800 | ~5,350 |
+
+The call sequences are scripted, so a real session can take more or fewer calls on either side. Tokens are counted as characters ÷ 4.
+
+Want your own numbers? The server logs the size of every call, and `uvx draco-blender-mcp stats` sums them up. Nothing leaves your machine; set `DRACO_MCP_NO_STATS=1` to turn the log off.
+
+## What's been tested
+
+| Check | Where | Result |
+|---|---|---|
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 25 tests pass |
+| Full round trip: MCP tool → socket → addon → Blender → back | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
+| Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
+| Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
+| Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 94% fewer tokens, 4 calls instead of 9 |
+
+Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, importing the exported FBX into Unity, and the Sketchfab and Poly Pizza downloads (they need API keys).
+Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Settings
 
