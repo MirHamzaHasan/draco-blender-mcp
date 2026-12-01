@@ -34,7 +34,7 @@ mcp = FastMCP("draco-blender-mcp", instructions=INSTRUCTIONS)
 
 
 @mcp.tool()
-def search(query: str, limit: int = 6) -> str:
+def search(query: str, limit: int = 5) -> str:
     """Find draco.* helpers, guide snippets or bpy API details. Use keywords
     ("export unity", "decimate lod", "pbr material") or a bpy path/type name."""
     parts = search_index.search(query, limit=limit)
@@ -45,7 +45,7 @@ def search(query: str, limit: int = 6) -> str:
             parts.insert(0, "[bpy] " + (text if len(text) <= 2500 else text[:2500] + " ..."))
         except Exception as e:
             parts.insert(0, f"[bpy] lookup failed: {e}")
-    return "\n\n".join(parts) if parts else "No matches. Try other keywords, or a bpy path."
+    return "\n".join(parts) if parts else "No matches. Try other keywords, or a bpy path."
 
 
 @mcp.tool()

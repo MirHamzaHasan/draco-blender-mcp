@@ -84,8 +84,8 @@ def index():
     return _index
 
 
-def search(query: str, limit: int = 6, guide_chars: int = 700):
-    """Top matches as compact text. Helpers rank above guides on ties."""
+def search(query: str, limit: int = 5, guide_chars: int = 280):
+    """Top matches as compact text: helper signatures first, then at most one short guide excerpt."""
     q = _words(query)
     if not q:
         return []
@@ -93,16 +93,15 @@ def search(query: str, limit: int = 6, guide_chars: int = 700):
     for e in index():
         hits = len(q & e["words"])
         if hits:
-            bonus = 0.5 if e["kind"] == "helper" else 0.0
-            scored.append((hits + bonus, e))
+            scored.append((hits, e))
     scored.sort(key=lambda t: -t[0])
-    out = []
-    for _, e in scored[:limit]:
-        if e["kind"] == "helper":
-            out.append(f"{e['title']}  # {e['text']}")
-        else:
-            text = e["text"] if len(e["text"]) <= guide_chars else e["text"][:guide_chars] + " ..."
-            out.append(f"[{e['title']}]\n{text}")
+    helpers = [e for _, e in scored if e["kind"] == "helper"][:limit]
+    guides = [e for _, e in scored if e["kind"] == "guide"][:1]
+    out = [f"{e['title']}  # {e['text']}" for e in helpers]
+    for e in guides:
+        text = " ".join(e["text"].split())
+        text = text if len(text) <= guide_chars else text[:guide_chars].rsplit(" ", 1)[0] + " ..."
+        out.append(f"[{e['title']}] {text}")
     return out
 
 
