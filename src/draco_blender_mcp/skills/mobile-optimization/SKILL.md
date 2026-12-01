@@ -23,7 +23,8 @@ print(draco.check.report(max_tris=500))   # confirm
 ```
 
 `fix` skips colliders. It decimates to the budget, so check the silhouette with a snapshot after.
-For one mesh: `draco.mesh.decimate(obj, target_tris=400)`; `draco.mesh.triangulate(obj)` locks the
+For one mesh: `draco.mesh.decimate(obj, target_tris=400)` (it bakes Subdivision and other modifiers
+first, or do that yourself with `draco.mesh.bake_modifiers(obj)`); `draco.mesh.triangulate(obj)` locks the
 triangulation so shading matches in the engine.
 
 ## Fewer draw calls

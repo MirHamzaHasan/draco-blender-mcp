@@ -26,7 +26,8 @@ bm.to_mesh(obj.data); bm.free()
 
 Modifiers are non-destructive and cheap to tweak: `obj.modifiers.new("Bevel", "BEVEL")`,
 `"MIRROR"`, `"ARRAY"`, `"SOLIDIFY"`, `"WEIGHTED_NORMAL"` (fixes shading on bevelled hard surface).
-Apply them before export, or let `draco.export.unity_fbx(..., apply_modifiers=True)` do it.
+Apply them before export with `draco.mesh.bake_modifiers(obj)`, or let
+`draco.export.unity_fbx(..., apply_modifiers=True)` do it.
 
 Booleans (`"BOOLEAN"`, solver `EXACT`) are slow and leave n-gons; triangulate or clean the result,
 then check it with `draco.check.report([obj])`.

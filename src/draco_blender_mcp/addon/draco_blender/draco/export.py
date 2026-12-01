@@ -81,15 +81,17 @@ def unity_prefab_set(folder, objects=None):
     objs = _resolve(objects) if objects is not None else [o for o in bpy.context.scene.objects if o.type == "MESH"]
     seen_meshes = set()
     groups = {}
+    copies = 0
     for o in objs:
         if o.parent is not None and o.parent in objs:
             continue  # children (colliders) travel with their parent
         if o.data in seen_meshes:
-            continue  # a linked copy: placement only, the prefab is already exported
+            copies += 1  # a linked copy: placement only, the prefab is already exported
+            continue
         seen_meshes.add(o.data)
         key = re.sub(r"(?:_(?:LOD\d+|Collider))+$", "", o.name)
         groups.setdefault(key, []).append(o)
-    out, skipped = [], len(objs) - sum(len(v) for v in groups.values())
+    out = []
     for key, members in sorted(groups.items()):
         root = min(members, key=lambda m: m.name)
         offset = root.location.copy()
@@ -101,6 +103,6 @@ def unity_prefab_set(folder, objects=None):
         finally:
             for m in moved:
                 m.location += offset
-    if skipped:
-        out.append(f"({skipped} linked copies/children not exported separately)")
+    if copies:
+        out.append(f"({copies} linked copies left for Unity to place as prefab instances)")
     return out

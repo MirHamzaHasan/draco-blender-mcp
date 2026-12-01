@@ -149,3 +149,61 @@ def cheat_sheet() -> str:
             mod, fn = e["id"].split(".")[1:3]
             mods.setdefault(mod, []).append(fn)
     return "\n".join(f"  draco.{m}: {', '.join(fns)}" for m, fns in mods.items())
+
+
+_GENERIC = {
+    "type", "location", "location_absolute", "width", "width_hidden", "height", "dimensions", "name", "label",
+    "inputs", "outputs", "internal_links", "parent", "use_custom_color", "color", "color_tag", "select",
+    "show_options", "show_preview", "hide", "mute", "show_texture", "is_active_output", "warning_propagation",
+    "rna_type", "bl_idname", "bl_label", "bl_description", "bl_icon", "bl_static_type", "bl_width_default",
+    "bl_width_min", "bl_width_max", "bl_height_default", "bl_height_min", "bl_height_max",
+}
+
+
+def _param(p):
+    s = p.get("identifier", "?") + ":" + str(p.get("type", "")).lower()
+    if p.get("array_length"):
+        s += f"[{p['array_length']}]"
+    d = p.get("default")
+    if isinstance(d, float):
+        d = float(f"{d:.4g}")
+    elif isinstance(d, list):
+        d = [float(f"{v:.4g}") if isinstance(v, float) else v for v in d]
+    if d not in (None, "", [], False, 0, 0.0) and not p.get("is_required"):
+        s += f"={d!r}" if isinstance(d, str) else f"={d}"
+    if p.get("enum_items"):
+        items = p["enum_items"]
+        s += " {" + "|".join(items[:8]) + ("|…" if len(items) > 8 else "") + "}"
+    return s
+
+
+def compact_api(api, limit=1400):
+    """Turn bpy_api_lookup's verbose JSON into a few readable lines."""
+    if not isinstance(api, dict):
+        return str(api)[:limit]
+    if api.get("error"):
+        return "error: " + str(api["error"])
+    kind = api.get("kind")
+    lines = []
+    if kind == "operator":
+        lines.append(f"{api.get('idname')}({', '.join(_param(p) for p in api.get('parameters', []))})")
+        lines.append(f"  {api.get('label', '')}: {api.get('description', '')}")
+    elif kind == "function":
+        rets = ", ".join(_param(p) for p in api.get("returns", []))
+        lines.append(f"{api.get('owner_type')}.{api.get('identifier')}({', '.join(_param(p) for p in api.get('parameters', []))})"
+                     + (f" -> {rets}" if rets else ""))
+        lines.append(f"  {api.get('description', '')}")
+    elif kind == "type":
+        props = [p for p in api.get("properties", []) if p.get("identifier") not in _GENERIC and not p.get("is_readonly")]
+        lines.append(f"{api.get('bl_idname')}: {api.get('description', '')}")
+        lines.append("  props: " + ", ".join(_param(p) for p in props))
+        funcs = [f.get("identifier", f) if isinstance(f, dict) else f for f in api.get("functions", [])]
+        funcs = [f for f in funcs if not str(f).startswith(("draw", "init", "copy", "free", "socket_value_update", "update", "poll", "is_registered"))]
+        if funcs:
+            lines.append("  functions: " + ", ".join(map(str, funcs[:12])))
+    else:  # a single property
+        lines.append(f"{api.get('owner_type', '')}.{_param(api)}")
+        if api.get("description"):
+            lines.append(f"  {api['description']}")
+    text = "\n".join(lines)
+    return text if len(text) <= limit else text[:limit].rsplit(", ", 1)[0] + ", …"

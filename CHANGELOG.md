@@ -2,6 +2,21 @@
 
 Each release lists what changed and how it was tested.
 
+## 0.3.2 (2026-12-02)
+
+Fixes from the live benchmark (Blender 5.2.1, macOS, Claude desktop).
+
+- `search("bpy.ops.…")` returns a compact signature with enum values, and nothing else:
+  ~922 → ~169 tokens for `bpy.ops.mesh.bevel`.
+- `check.report` reports each mesh once, with a copy count: "SM_Barrel (+20 copies): 2 n-gons".
+- `mesh.decimate` bakes existing modifiers first (Subdivision made it miss the budget); new
+  `mesh.bake_modifiers`.
+- `check.fix` triangulates n-gons, works once per unique mesh, and leaves linked copies' placement alone.
+- The prefab-set note now says how many linked copies Unity should place.
+- The addon's own server status lines no longer leak into script output.
+
+Tested: 33 tests in Blender 5.3, including the barrel, statue and bevel cases from the live run.
+
 ## 0.3.1 (2026-12-02)
 
 Fixes from the first live v0.3 run (rock scatter on Blender 5.2.1, macOS).

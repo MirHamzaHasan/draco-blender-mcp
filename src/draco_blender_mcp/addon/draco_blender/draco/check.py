@@ -20,30 +20,34 @@ def report(objects=None, max_tris=MOBILE_PROP_TRIS, max_materials=2):
     objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
     objs = [o for o in objs if not _is_collider(o)]
     lines, bad = [], 0
+    by_mesh = {}
     for o in objs:
-        if o.type != "MESH" or _is_collider(o):
-            continue
+        if o.type == "MESH":
+            by_mesh.setdefault(o.data, []).append(o)
+    for me, users in by_mesh.items():
+        o = users[0]
         issues = []
         t = _scene.tris(o)
         if t > max_tris:
             issues.append(f"tris {t}>{max_tris}")
-        if not o.data.uv_layers:
+        if not me.uv_layers:
             issues.append("no UVs")
         bm = bmesh.new()
-        bm.from_mesh(o.data)
+        bm.from_mesh(me)
         ngons = sum(1 for f in bm.faces if len(f.verts) > 4)
         bm.free()
         if ngons:
             issues.append(f"{ngons} n-gons")
         # Linked copies (shared mesh) keep rotation/scale on purpose: that's their placement.
-        if o.data.users == 1 and (any(abs(s - 1.0) > 1e-4 for s in o.scale) or any(abs(r) > 1e-4 for r in o.rotation_euler)):
+        if len(users) == 1 and (any(abs(v - 1.0) > 1e-4 for v in o.scale) or any(abs(r) > 1e-4 for r in o.rotation_euler)):
             issues.append("unapplied rot/scale")
         if len(o.material_slots) > max_materials:
             issues.append(f"{len(o.material_slots)} materials")
         if issues:
-            bad += 1
-            lines.append(f"{o.name}: " + ", ".join(issues))
-    head = f"{len(objs)} meshes checked, {bad} with issues"
+            bad += len(users)
+            copies = f" (+{len(users) - 1} copies)" if len(users) > 1 else ""
+            lines.append(f"{o.name}{copies}: " + ", ".join(issues))
+    head = f"{len(objs)} meshes checked ({len(by_mesh)} unique), {bad} with issues"
     return head + ("\n" + "\n".join(lines) if lines else " - ready to export")
 
 
@@ -53,21 +57,27 @@ def fix(objects=None, max_tris=MOBILE_PROP_TRIS):
 
     objs = objects or [o for o in bpy.context.scene.objects if o.type == "MESH"]
     objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
-    done = []
+    done, seen = [], set()
     for o in objs:
-        if o.type != "MESH" or _is_collider(o):
+        if o.type != "MESH" or _is_collider(o) or o.data in seen:
             continue
-        _mesh.apply_transforms(o)
+        seen.add(o.data)
+        if o.data.users == 1:
+            _mesh.apply_transforms(o)
+        if o.modifiers:
+            _mesh.bake_modifiers(o)
         _mesh.cleanup(o)
+        _mesh.triangulate(o, ngons_only=True)
         if _scene.tris(o) > max_tris:
             _mesh.decimate(o, target_tris=max_tris)
         if not o.data.uv_layers:
             from ._runtime import quiet
 
             with quiet():
+                _mesh._select_only(o)
                 bpy.ops.object.mode_set(mode="EDIT")
                 bpy.ops.mesh.select_all(action="SELECT")
                 bpy.ops.uv.smart_project(angle_limit=1.15)
                 bpy.ops.object.mode_set(mode="OBJECT")
         done.append(o.name)
-    return f"fixed {len(done)} meshes; run report() again to confirm"
+    return f"fixed {len(done)} unique meshes; run report() again to confirm"

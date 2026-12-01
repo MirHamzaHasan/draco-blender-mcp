@@ -63,14 +63,14 @@ def search(query: str = "", skill: str = "", limit: int = 5) -> str:
         out = search_index.skill(skill)
         _log("search", len(skill), len(out))
         return out
-    parts = search_index.search(query, limit=limit)
     if search_index.looks_like_bpy(query):
+        # A bpy path or type: answer with the live API only, compacted.
         try:
-            api = connection.send("bpy_api_lookup", {"query": query})
-            text = json.dumps(api, separators=(",", ":"))
-            parts.insert(0, "[bpy] " + (text if len(text) <= 2500 else text[:2500] + " ..."))
+            parts = [search_index.compact_api(connection.send("bpy_api_lookup", {"query": query}))]
         except Exception as e:
-            parts.insert(0, f"[bpy] lookup failed: {e}")
+            parts = [f"bpy lookup failed: {e}"]
+    else:
+        parts = search_index.search(query, limit=limit)
     out = "\n".join(parts) if parts else "No matches. Try other keywords, or a bpy path."
     _log("search", len(query), len(out))
     return out

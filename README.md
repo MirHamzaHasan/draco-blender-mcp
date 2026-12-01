@@ -145,15 +145,33 @@ The call sequences are scripted, so a real session can take more or fewer calls 
 
 Want your own numbers? The server logs the size of every call, and `uvx draco-blender-mcp stats` sums them up. Nothing leaves your machine; set `DRACO_MCP_NO_STATS=1` to turn the log off.
 
+## Live benchmark
+
+Real jobs run through the MCP from Claude desktop on a MacBook Pro (Apple Silicon) with Blender 5.2.1.
+Tokens are what the server logged for each call (code sent plus reply, characters ÷ 4).
+Every job took one `execute`.
+
+| Job | Time in Blender | Tokens |
+|---|---|---|
+| Crate prop: inset panels, wood PBR, collider, lightmap UV, check, Unity FBX | 0.17 s | ~242 |
+| Rock field: 30 scattered rocks, 3 LODs, convex collider, check, prefab FBX | 0.05 s | ~257 |
+| Level blockout: 36 floor tiles, 6 walls, 20 barrels, sun, camera, check, Draco-compressed GLB | 0.18 s | ~568 |
+| Optimise 317k triangles to a 1,500-tri budget: report, fix, report | 3.29 s | ~262 |
+
+Four things the run exposed, fixed in 0.3.2: a `bpy.ops.mesh.bevel` lookup cost ~922 tokens (now ~169),
+the level check listed the same barrel issue 21 times (now once, with a copy count), `decimate` ignored
+a Subdivision modifier and missed the budget, and `fix` left n-gons on cylinder caps.
+
 ## What's been tested
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 31 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 33 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
 | v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
 | v0.3 live: `search(skill="unity")`, graph hint, rock scatter with LODs, convex collider, check, prefab export | Blender 5.2.1 on macOS, Claude desktop | Skill and hint worked; found 2 design bugs (copies flagged, 12 duplicate FBX files), fixed in 0.3.1 |
+| Live benchmark: crate, rock field, level blockout, 317k-tri optimisation, plus a bpy lookup | Blender 5.2.1 on macOS, Claude desktop | All one call each, 0.05–3.3 s; found 4 issues, fixed in 0.3.2 (see Live benchmark) |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 93% fewer tokens, 4 calls instead of 9 (v0.3, with the skill list) |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 8 skills, 40 helpers, 98 links |

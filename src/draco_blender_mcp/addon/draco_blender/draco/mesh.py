@@ -40,10 +40,24 @@ def cleanup(obj, merge_distance=0.0001, recalc_normals=True, delete_loose=True):
     return removed
 
 
+def bake_modifiers(obj):
+    """Apply every modifier into the mesh (evaluated result becomes the real mesh). Returns tri count."""
+    deps = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(obj.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
+    old = obj.data
+    obj.modifiers.clear()
+    obj.data = me
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    return _scene.tris(obj)
+
+
 def decimate(obj, ratio=None, target_tris=None, apply=True):
     """Reduce a mesh by ratio (0-1) or to roughly target_tris. Returns new tri count."""
     if obj.type != "MESH":
         return 0
+    if obj.modifiers:
+        bake_modifiers(obj)
     if ratio is None:
         current = max(_scene.tris(obj), 1)
         ratio = min(1.0, (target_tris or current) / current)
@@ -79,11 +93,12 @@ def lod(obj, ratios=(1.0, 0.5, 0.25), collection=None):
     return out
 
 
-def triangulate(obj):
-    """Triangulate a mesh in place (stable shading in engine)."""
+def triangulate(obj, ngons_only=False):
+    """Triangulate a mesh in place (stable shading in engine); ngons_only=True only splits faces with 5+ sides."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    bmesh.ops.triangulate(bm, faces=bm.faces)
+    faces = [f for f in bm.faces if len(f.verts) > 4] if ngons_only else bm.faces[:]
+    bmesh.ops.triangulate(bm, faces=faces)
     bm.to_mesh(obj.data)
     bm.free()
     return _scene.tris(obj)

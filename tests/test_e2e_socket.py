@@ -58,7 +58,7 @@ def test_execute_and_search_over_socket(monkeypatch):
     connection.get_connection().disconnect() if connection._connection else None
 
     assert results["exec"][0].text.splitlines()[0].isdigit() and "Δ +1 objects" in results["exec"][0].text
-    assert results["search"].startswith("[bpy]") and "size" in results["search"]
+    assert results["search"].startswith("bpy.ops.mesh.primitive_cube_add(") and "size" in results["search"]
     assert "ZeroDivisionError" in results["err"][0].text
 
 

@@ -28,6 +28,7 @@ _NOISE = [re.compile(p) for p in (
     r"^ERROR (Draco|MeshOptimizer) is not available",
     r"^\[DracoMCP\] offscreen capture failed",
     r"^(Executing handler|Handler execution complete)",
+    r"^(Server thread (started|stopped)|Client handler stopped|DracoMCP server (started|stopped))",
 )]
 
 _HINTS = [

@@ -125,5 +125,36 @@ print(tuple(round(v, 3) for v in bpy.data.objects["SM_Rock_LOD0"].location))
     assert r["ok"], r
     assert "unapplied rot/scale" not in r["output"]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["SM_Rock.fbx"]
-    assert "linked copies/children not exported separately" in r["output"]
+    assert "linked copies left for Unity to place as prefab instances" in r["output"]
     assert "(3.0, 4.0, 0.0)" in r["output"]  # location restored after exporting at the origin
+
+
+def test_v032_live_benchmark_findings():
+    """Live benchmark on macOS: copies listed one by one, decimate ignored modifiers, n-gons left."""
+    fresh()
+    r = run("""
+bpy.ops.mesh.primitive_cylinder_add(vertices=16); b = bpy.context.object; b.name = "SM_Barrel"
+draco.scene.scatter(b, 5, seed=1)
+print(draco.check.report())
+bpy.ops.mesh.primitive_monkey_add(location=(5, 0, 0)); m = bpy.context.object; m.name = "SM_Statue"
+m.modifiers.new("S", "SUBSURF").levels = 3
+print(draco.check.fix(max_tris=1500))
+print(draco.check.report(max_tris=1500))
+print("statue", draco.scene.tris(m), "mods", len(m.modifiers))
+""")
+    assert r["ok"], r
+    out = r["output"]
+    assert "SM_Barrel (+5 copies): 2 n-gons" in out
+    body = out.split("Δ")[0]
+    assert body.count("SM_Barrel_s") == 0 and "Server thread" not in body
+    assert "0 with issues" in out
+    tris = int(out.split("statue ")[1].split()[0])
+    assert tris <= 1500 and "mods 0" in out
+
+
+def test_compact_api_on_real_bpy():
+    from draco_blender_mcp.search import compact_api
+
+    text = compact_api(S.bpy_api_lookup("bpy.ops.mesh.bevel"))
+    assert text.startswith("bpy.ops.mesh.bevel(offset_type:enum='OFFSET'")
+    assert "spread:float=0.1" in text and len(text) < 900
