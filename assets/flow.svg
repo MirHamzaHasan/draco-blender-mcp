@@ -1,57 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 240" width="1000" height="240" role="img" aria-label="Flow: AI assistant calls search, then one execute script runs inside Blender, and only a short summary comes back">
-  <title>How Code Mode works</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" width="1000" height="300" role="img" aria-label="Your AI calls search, then sends one script with execute; Blender runs it and sends back a one-line summary; assets go to Unity" xmlns:c2pa="http://c2pa.org/manifest">
+  <title>How a task flows</title>
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M0 0L10 5L0 10z" fill="#4a5578"/>
-    </marker>
     <style>
-      .t { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
-      .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-      .box { fill: #121a2c; stroke: #2a3350; stroke-width: 1.5; }
-      .hot { fill: #1c1410; stroke: #ff7a1f; stroke-width: 1.5; }
-      .glow { animation: glow 3s ease-in-out infinite; }
-      @keyframes glow { 0%,100% { stroke-opacity: .5; } 50% { stroke-opacity: 1; } }
+      .ink { stroke: #23173A; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+      .thin { stroke: #23173A; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+      .r { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Arial Rounded MT Bold", system-ui, sans-serif; }
+      .wob { animation: wob 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .wob.b { animation-delay: .7s; } .wob.c { animation-delay: 1.4s; }
+      @keyframes wob { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
     </style>
+    <g id="plane"><path class="thin" fill="#FFFDF7" d="M-14 -8 L16 0 L-14 8 L-8 0 Z"/></g>
   </defs>
-  <rect width="1000" height="240" rx="18" fill="#0b0f1a"/>
+  <rect width="1000" height="300" rx="26" fill="#E3F1FF"/>
 
-  <g class="t">
-    <rect class="box" x="30" y="70" width="190" height="100" rx="14"/>
-    <text x="125" y="112" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">AI assistant</text>
-    <text x="125" y="138" text-anchor="middle" font-size="13" fill="#7f8bb0">Claude, Cursor, Codex…</text>
-
-    <rect class="box" x="300" y="30" width="200" height="70" rx="12"/>
-    <text x="400" y="60" text-anchor="middle" font-size="16" font-weight="700" fill="#fff" class="mono">search()</text>
-    <text x="400" y="82" text-anchor="middle" font-size="12" fill="#7f8bb0">helpers · guides · bpy API</text>
-
-    <rect class="hot glow" x="300" y="140" width="200" height="70" rx="12"/>
-    <text x="400" y="170" text-anchor="middle" font-size="16" font-weight="700" fill="#ff9d2e" class="mono">execute(code)</text>
-    <text x="400" y="192" text-anchor="middle" font-size="12" fill="#c9a98a">one script per task</text>
-
-    <rect class="box" x="580" y="70" width="190" height="100" rx="14"/>
-    <text x="675" y="108" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">Blender</text>
-    <text x="675" y="132" text-anchor="middle" font-size="12" fill="#7f8bb0" class="mono">bpy + draco.*</text>
-    <text x="675" y="152" text-anchor="middle" font-size="12" fill="#7f8bb0">loops run here</text>
-
-    <rect class="box" x="840" y="70" width="130" height="100" rx="14"/>
-    <text x="905" y="112" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Unity</text>
-    <text x="905" y="136" text-anchor="middle" font-size="12" fill="#7f8bb0">FBX · GLB · LODs</text>
+  <g fill="none" stroke="#23173A" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round">
+    <path id="a" d="M190 140 C 240 90, 260 80, 316 82"/>
+    <path id="b" d="M190 170 C 240 210, 260 220, 316 218"/>
+    <path id="c" d="M520 218 C 570 218, 590 170, 640 160"/>
+    <path id="d" d="M830 150 L 868 150"/>
+    <path id="e" d="M640 140 C 520 140, 330 150, 192 155"/>
   </g>
 
-  <g fill="none" stroke="#4a5578" stroke-width="2" marker-end="url(#arr)">
-    <path id="p1" d="M220 105 C260 90 270 70 298 66"/>
-    <path id="p2" d="M220 135 C260 150 270 170 298 174"/>
-    <path id="p3" d="M502 175 C540 170 545 140 578 130"/>
-    <path id="p4" d="M772 120 L838 120"/>
-    <path id="p5" d="M580 110 C520 120 360 120 222 120" stroke-dasharray="4 5" stroke="#ff7a1f" stroke-opacity=".6"/>
-  </g>
-  <g class="t" font-size="11" fill="#ff9d2e">
-    <text x="400" y="108" text-anchor="middle">"12 props exported, 0 issues"</text>
+  <g class="r">
+    <g class="wob"><rect x="36" y="96" width="150" height="110" rx="22" fill="#23173A"/><rect class="ink" x="30" y="90" width="150" height="110" rx="22" fill="#FFD86B"/>
+      <text x="105" y="140" text-anchor="middle" font-size="22" font-weight="900" fill="#23173A">Your AI</text>
+      <text x="105" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="#5A4B78">Claude, Cursor…</text></g>
+
+    <g class="wob b"><rect x="326" y="50" width="190" height="70" rx="20" fill="#23173A"/><rect class="ink" x="320" y="44" width="190" height="70" rx="20" fill="#FFFDF7"/>
+      <text x="415" y="76" text-anchor="middle" font-size="22" font-weight="900" fill="#23173A">search</text>
+      <text x="415" y="99" text-anchor="middle" font-size="14" font-weight="700" fill="#5A4B78">finds the right helper</text></g>
+
+    <g class="wob c"><rect x="326" y="186" width="190" height="70" rx="20" fill="#23173A"/><rect class="ink" x="320" y="180" width="190" height="70" rx="20" fill="#FF9A4D"/>
+      <text x="415" y="212" text-anchor="middle" font-size="22" font-weight="900" fill="#23173A">execute</text>
+      <text x="415" y="235" text-anchor="middle" font-size="14" font-weight="700" fill="#3A2A55">one script per task</text></g>
+
+    <g class="wob"><rect x="650" y="96" width="176" height="110" rx="22" fill="#23173A"/><rect class="ink" x="644" y="90" width="176" height="110" rx="22" fill="#5ED39A"/>
+      <text x="732" y="136" text-anchor="middle" font-size="22" font-weight="900" fill="#23173A">Blender</text>
+      <text x="732" y="162" text-anchor="middle" font-size="14" font-weight="700" fill="#23573C">loops run in here</text></g>
+
+    <g class="wob b"><rect x="878" y="106" width="96" height="90" rx="20" fill="#23173A"/><rect class="ink" x="872" y="100" width="96" height="90" rx="20" fill="#C9B8F0"/>
+      <text x="920" y="141" text-anchor="middle" font-size="19" font-weight="900" fill="#23173A">Unity</text>
+      <text x="920" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="#4B3D6B">FBX, LODs</text></g>
+
+    <g transform="translate(416 150)">
+      <rect class="thin" x="-104" y="-15" width="208" height="30" rx="15" fill="#FFFDF7"/>
+      <text x="0" y="6" text-anchor="middle" font-size="14" font-weight="800" fill="#23173A">"12 props exported, 0 issues"</text>
+    </g>
   </g>
 
-  <circle r="5" fill="#ffffff"><animateMotion dur="3s" repeatCount="indefinite" begin="0s"><mpath href="#p1"/></animateMotion></circle>
-  <circle r="5" fill="#ff9d2e"><animateMotion dur="3s" repeatCount="indefinite" begin="1s"><mpath href="#p2"/></animateMotion></circle>
-  <circle r="5" fill="#ff9d2e"><animateMotion dur="3s" repeatCount="indefinite" begin="1.6s"><mpath href="#p3"/></animateMotion></circle>
-  <circle r="5" fill="#ffffff"><animateMotion dur="3s" repeatCount="indefinite" begin="2.2s"><mpath href="#p4"/></animateMotion></circle>
-  <circle r="4" fill="#ff7a1f"><animateMotion dur="3s" repeatCount="indefinite" begin="2.6s"><mpath href="#p5"/></animateMotion></circle>
-</svg>
+  <use href="#plane" visibility="hidden"><set attributeName="visibility" to="visible" begin="0s"/><animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" begin="0s"><mpath href="#a"/></animateMotion></use>
+  <use href="#plane" visibility="hidden"><set attributeName="visibility" to="visible" begin=".9s"/><animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" begin=".9s"><mpath href="#b"/></animateMotion></use>
+  <use href="#plane" visibility="hidden"><set attributeName="visibility" to="visible" begin="1.5s"/><animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" begin="1.5s"><mpath href="#c"/></animateMotion></use>
+  <use href="#plane" visibility="hidden"><set attributeName="visibility" to="visible" begin="2s"/><animateMotion dur="1.6s" repeatCount="indefinite" rotate="auto" begin="2s"><mpath href="#d"/></animateMotion></use>
+  <use href="#plane" visibility="hidden"><set attributeName="visibility" to="visible" begin="2.2s"/><animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" begin="2.2s"><mpath href="#e"/></animateMotion></use>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpkZDVhOGM2NC04YjdhLTRiMTctOGU4Zi1mZWNiMmM5YWU4ZTIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaNz3jpaWWkDd2i+mUBhRuNoAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpjZmM0NmQ1Yi1mZTkxLTQ3MDEtYmE5Ni0xYWQyZjNkMjk0NDBscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNooya4aG2fceBWnndkG0EqCQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg8akv5nvTTyApm0Iu3gBd121ySG2f76hxOQkbPhdpP9KkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaOMiqld60+Yyt9R4RttuJpUAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIDYmH7eNz13ahTdBBqqcZPO2WOnoA8mjfzER/YSASDUiZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GROrZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmRkNWE4YzY0LThiN2EtNGIxNy04ZThmLWZlY2IyYzlhZThlMi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjk3NDFjNDY1LTcwNzAtNDUwZC05MDEzLWNmNjdhODNiYzgwYXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDxqS/me9NPICmbQi7eAF3XbXJIbZ/vqHE5CRs+F2k/0qJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg5UN6+BF8QVOW/MeG9oMNK0pWouiiN4AgeO7bb6Z8LZSiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggWgHiVOwy7d98448b4viqebdJkQp/BhN358MhyiRtB/F0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQM+VWNTHpoaGcIS/b8bneQ28OY6NAgIxQXlrlHvKgghUCgBxZgJ1AbED/UWnqSytewm6xzI4kbl2FvSvZp/DLiA=</c2pa:manifest></metadata></svg>

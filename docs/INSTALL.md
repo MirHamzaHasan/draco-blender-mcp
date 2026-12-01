@@ -26,7 +26,7 @@ Takes about 3 minutes. Everything is free.
 ### Option B: one command
 
 ```bash
-uvx --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp install-addon
+uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp install-addon
 ```
 
 This copies the addon into every Blender version it finds. Restart Blender, then do step 4 above.
@@ -36,7 +36,7 @@ This copies the addon into every Blender version it finds. Restart Blender, then
 ```bash
 git clone https://github.com/MirHamzaHasan/draco-blender-mcp
 cd draco-blender-mcp
-uvx --from . draco-blender-mcp build-addon     # writes draco_blender.zip
+uvx --python 3.12 --from . draco-blender-mcp build-addon     # writes draco_blender.zip
 ```
 
 Then install the zip as in Option A.
@@ -56,7 +56,7 @@ Leave **Auto-connect on startup** on, so you only do this once.
 **Claude Code**
 
 ```bash
-claude mcp add blender -- uvx --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp
+claude mcp add blender -- uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp
 ```
 
 Check it with `/mcp`: `blender` should be connected with 2 tools.
@@ -68,7 +68,7 @@ Check it with `/mcp`: `blender` should be connected with 2 tools.
   "mcpServers": {
     "blender": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/MirHamzaHasan/draco-blender-mcp", "draco-blender-mcp"]
+      "args": ["--python", "3.12", "--from", "git+https://github.com/MirHamzaHasan/draco-blender-mcp", "draco-blender-mcp"]
     }
   }
 }
@@ -80,9 +80,12 @@ Restart Claude Desktop.
 
 ## 4. Try it
 
-> Add a low-poly crate, keep it under 500 tris, check it and export it to `~/Desktop/crate.fbx` for Unity.
+```text
+Clear the scene, add a low-poly crate under 500 tris with a wood PBR material,
+run the check, export it to ~/Desktop/crate.fbx for Unity, and show me a 512px snapshot.
+```
 
-The assistant should call `search` once or twice, then a single `execute`.
+You should see one `search`, one `execute`, a short summary and the snapshot.
 
 ## Troubleshooting
 
@@ -92,6 +95,7 @@ The assistant should call `search` once or twice, then a single `execute`.
 | No **Draco MCP** tab | Press **N** with the mouse over the 3D Viewport. Check the addon is ticked. |
 | "Could not connect to Blender" | Click **Connect** in the Draco MCP tab. Blender must stay open. |
 | Connect does nothing | Another addon holds port 9876 (disable "MCP for Blender"), or change the port in the panel and set `BLENDER_PORT` to match. |
+| `Failed to build cryptography` | Keep `--python 3.12` in the command: it stops uv from using a conda or Intel Python. |
 | `uvx: command not found` in Claude Desktop | Use the full path: run `which uvx` (macOS/Linux) or `where uvx` (Windows) and put it in `"command"`. |
 | Addon errors | macOS: start Blender from Terminal: `/Applications/Blender.app/Contents/MacOS/Blender`. Windows: Window › Toggle System Console. Open an issue with the log. |
 | Sketchfab / Poly Pizza say "off" | Tick them under **Asset libraries** in the Draco MCP tab and paste your free API key. Poly Haven needs no key. |
