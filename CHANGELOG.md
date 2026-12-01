@@ -2,6 +2,21 @@
 
 Each release lists what changed and how it was tested.
 
+## 0.4.0 (2026-12-02)
+
+Textures without image files, and a house benchmark.
+
+- `draco.mat.preset(name, kind)`: procedural brick, roof tiles, wood, plaster, stone, grass, metal and glass
+  from Blender's own texture nodes (Object-space mapping, bump). `scale=` and `colors=` to adjust.
+- `draco.snap.viewport(angle=(yaw, pitch))` looks from a set angle and puts the view back afterwards.
+- `bench/bench_house.py`: one textured, animated house built through upstream 2.3.4 and Draco.
+  Upstream 10 calls and ~91,300 tokens read; Draco 2 calls and ~4,760 (95% less).
+- The materials skill covers presets and angled snapshots.
+- README: the house case study, with call-by-call and per-request charts and a GIF of the door.
+
+Tested: 34 tests in Blender 5.3, including every preset and the full house build (check clean, FBX with
+the animation, door at −100° on frame 30). Live on Blender 5.2.1, macOS: one `execute`, 0.18 s.
+
 ## 0.3.2 (2026-12-02)
 
 Fixes from the live benchmark (Blender 5.2.1, macOS, Claude desktop).

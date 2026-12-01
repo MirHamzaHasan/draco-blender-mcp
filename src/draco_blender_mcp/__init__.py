@@ -1,3 +1,3 @@
 """Draco Blender MCP: Code Mode MCP server for Blender (DracoArts)."""
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"

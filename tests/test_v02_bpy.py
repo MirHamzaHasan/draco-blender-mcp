@@ -158,3 +158,23 @@ def test_compact_api_on_real_bpy():
     text = compact_api(S.bpy_api_lookup("bpy.ops.mesh.bevel"))
     assert text.startswith("bpy.ops.mesh.bevel(offset_type:enum='OFFSET'")
     assert "spread:float=0.1" in text and len(text) < 900
+
+
+def test_v040_presets_and_house(tmp_path):
+    import importlib.util
+    fresh()
+    kinds = ["brick", "roof_tiles", "wood", "plaster", "stone", "grass", "metal", "glass"]
+    r = run("ms = [draco.mat.preset('P_' + k, k) for k in %r]; ms = [draco.mat.preset('P_' + k, k) for k in %r]\n"
+            "result = (len(ms), len([m for m in bpy.data.materials if m.name.startswith('P_')]), "
+            "sorted({n.type for n in bpy.data.materials['P_brick'].node_tree.nodes}))" % (kinds, kinds))
+    assert "[8,8," in r["output"] and "TEX_BRICK" in r["output"] and "BUMP" in r["output"], r
+    assert "kind must be one of" in str(run("draco.mat.preset('X', 'lava')"))
+    spec = importlib.util.spec_from_file_location("house", Path(__file__).parents[1] / "bench" / "house.py")
+    h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
+    out = tmp_path / "SM_House.fbx"
+    r = run(h.GEO + h.DRACO_MATS + h.ANIM + "print(draco.check.fix(max_tris=2000)); print(draco.check.report(max_tris=2000))\n"
+            f"print(draco.export.unity_fbx({str(out)!r}, draco.scene.objects('SM_*', 'MESH'), animations=True))", timeout=120)
+    assert "0 with issues" in r["output"] and out.exists(), r
+    assert bpy.data.actions.get("Door_Open") and len(bpy.data.materials) >= 8
+    bpy.context.scene.frame_set(30)
+    assert abs(bpy.data.objects["SM_Door"].rotation_euler.z + 1.745) < 0.02  # -100 degrees, door open

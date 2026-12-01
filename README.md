@@ -14,6 +14,8 @@ Draco Blender MCP lets Claude, Cursor or any MCP client build things in Blender.
 Instead of dozens of tools, it gives your AI two: **search** to find the right helper, and **execute** to run one Python script inside Blender.
 The heavy lifting happens in Blender, and only a short summary comes back to the chat.
 
+In the [house case study](#case-study-one-house-two-ways), a textured house with a working door took 2 calls instead of 10 and 95% fewer tokens.
+
 <p align="center"><img src="assets/tokens.svg" alt="About 6,170 tokens of tool definitions upstream versus about 430 for Draco Blender MCP" width="820"></p>
 
 ## Get started
@@ -113,10 +115,10 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 |---|---|
 | `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()` |
 | `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()` |
-| `draco.mat` | `pbr()`, `assign()`, `image_texture()`, `from_folder()` builds a PBR material from a texture folder, `count()` |
+| `draco.mat` | `pbr()`, `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `assign()`, `image_texture()`, `from_folder()` builds a PBR material from a texture folder, `count()` |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can |
 | `draco.export` | `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)` |
-| `draco.snap` | `viewport(384)` attaches a framed JPEG without gizmos, only when a script asks |
+| `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos, only when a script asks |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
 
@@ -162,16 +164,88 @@ Four things the run exposed, fixed in 0.3.2: a `bpy.ops.mesh.bevel` lookup cost 
 the level check listed the same barrel issue 21 times (now once, with a copy count), `decimate` ignored
 a Subdivision modifier and missed the budget, and `fix` left n-gons on cylinder caps.
 
+## Case study: one house, two ways
+
+<p align="center"><img src="assets/case-hero.svg" alt="Case study: one house, two ways" width="820"></p>
+
+**The question:** does Code Mode still win on a real, messy job, with textures, an animation and an export, not only on toy tasks?
+
+**The prompt**, the same for both servers:
+
+> Build a house that looks like a house: brick walls, tiled roof, chimney, wooden door and window frames, glass,
+> a path, bushes and grass, real textures, an opening door animation, check it for mobile and export it for Unity
+> with the animation.
+
+**The setup:** upstream MCP for Blender 2.3.4 and Draco 0.4, each talking to its own addon inside the same real
+Blender 5.3. Both build the same 25 meshes, 8 materials and the same door animation, so the only difference is how
+the work reaches Blender.
+
+### How each side built it
+
+<p align="center"><img src="assets/case-calls.svg" alt="Upstream takes 10 tool calls, Draco takes 2" width="820"></p>
+
+Upstream follows its own instructions: check the addon, read the scene, build one part per call, write raw
+shader node trees for each material, read the scene again to confirm, then check and export.
+Draco loads the animation skill once, then sends one script that uses `draco.mat.preset` for the textures,
+keyframes the door, runs `check.fix` and `check.report`, and exports with `export.unity_fbx(animations=True)`.
+
+### What it cost
+
+<p align="center"><img src="assets/house.svg" alt="Upstream reads about 91,300 tokens over 10 calls, Draco about 4,760 over 2 calls" width="820"></p>
+
+<p align="center"><img src="assets/case-context.svg" alt="Every request re-reads the tool definitions: upstream's ~6,000 tokens 11 times, Draco's ~720 three times" width="820"></p>
+
+The code itself is close in size: ~5,240 tokens of tool traffic upstream against ~2,160 for Draco. The big gap is the
+overhead around it. Upstream's tool definitions are ~6,000 tokens and get re-read on all 11 requests; Draco's
+are ~660, read 3 times.
+
+| | Upstream 2.3.4 | Draco 0.4 | Change |
+|---|---|---|---|
+| Tool calls | 10 | 2 | 5× fewer |
+| Tool traffic (code sent + replies) | ~5,240 tokens | ~2,160 tokens | 59% less |
+| Everything the model reads | ~91,300 tokens | ~4,760 tokens | **95% less** |
+| Mobile check | hand-written triangulate + UV loop | `check.fix` → 0 issues | |
+| Result | 25 meshes, 8 materials, Door_Open, FBX | same | |
+
+### What came out
+
+<table>
+<tr>
+<td width="58%"><img src="assets/house.jpg" alt="The house in Blender's Material Preview: brick walls, red tile roof, chimney, wooden door, framed windows, stone path, bushes, grass"></td>
+<td width="42%"><img src="assets/house-door.gif" alt="The front door swinging open on its hinge and closing again, captured frame by frame in Blender"></td>
+</tr>
+<tr>
+<td>Built live from Claude desktop on a Mac (Blender 5.2.1) in one <code>execute</code>: <b>0.18 s</b> in Blender.</td>
+<td>Door_Open: hinge on the left edge, swings 100° outward, holds, closes, loops over 80 frames.</td>
+</tr>
+</table>
+
+### What we checked
+
+- `check.report` after `check.fix`: 25 meshes, 0 with issues.
+- The FBX is 115 KB and carries the animation (`bake_anim`, Unity axes).
+- Door angle read back from Blender: 0° on frame 1, −47° on 15, −100° on 30 and 50, back to 0° on 80.
+- The server log for the live build: ~1,670 tokens sent, ~100 back.
+- `tests/test_v02_bpy.py::test_v040_presets_and_house` rebuilds the whole house on every test run.
+
+The fine print: both call sequences are scripted, so a real session can take more or fewer calls on either side.
+Tokens are characters ÷ 4. Snapshots are left out of both runs.
+One limit showed up: preset textures are procedural nodes, which FBX can't carry, so bake them to images before Unity.
+
+**Reproduce it:** set up as in `bench/bench.py`, then `UPSTREAM_DIR=../upstream-2.3.4 uv run python bench/bench_house.py`.
+The house itself lives in `bench/house.py`.
+
 ## What's been tested
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 33 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 34 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
 | v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
 | v0.3 live: `search(skill="unity")`, graph hint, rock scatter with LODs, convex collider, check, prefab export | Blender 5.2.1 on macOS, Claude desktop | Skill and hint worked; found 2 design bugs (copies flagged, 12 duplicate FBX files), fixed in 0.3.1 |
 | Live benchmark: crate, rock field, level blockout, 317k-tri optimisation, plus a bpy lookup | Blender 5.2.1 on macOS, Claude desktop | All one call each, 0.05–3.3 s; found 4 issues, fixed in 0.3.2 (see Live benchmark) |
+| House: 25 meshes, 8 procedural materials, door animation, check, Unity FBX | Blender 5.2.1 on macOS, Claude desktop; Blender 5.3 in `bench/bench_house.py` | One `execute`, 0.18 s, check clean, 115 KB FBX with the animation; door verified open at frame 30 (−100°) |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 93% fewer tokens, 4 calls instead of 9 (v0.3, with the skill list) |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 8 skills, 40 helpers, 98 links |

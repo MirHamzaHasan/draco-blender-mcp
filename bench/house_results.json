@@ -1,0 +1,139 @@
+{
+ "upstream": [
+  {
+   "tool": "get_addon_status",
+   "sent": 0,
+   "back": 274,
+   "secs": 0.038,
+   "head": "{\n  \"up_to_date\": true,\n  \"protocol_version\": 16,\n  \"expected_protocol_version\": 16,\n  \"addon_version\": [\n    2,\n    0\n  ],\n  \"capabilities\": [\n    \"bpy_api_lookup\",\n    \"describe_node_type\",\n    \"dra"
+  },
+  {
+   "tool": "get_scene_info",
+   "sent": 65,
+   "back": 71,
+   "secs": 0.008,
+   "head": "Scene 'Scene' | 1 camera, 1 light, 1 mesh | active Cube | selected Cube | mode OBJECT\n\nShowing 3 of 3 (name | type | location | size | hidden | children):\nCube | mesh | at (0.0, 0.0, 0.0) | size 2.0x2"
+  },
+  {
+   "tool": "execute_blender_code",
+   "sent": 364,
+   "back": 14,
+   "secs": 0.01,
+   "head": "Code executed successfully: ground, foundation, 4 walls\n"
+  },
+  {
+   "tool": "execute_blender_code",
+   "sent": 452,
+   "back": 14,
+   "secs": 0.054,
+   "head": "Code executed successfully: door + 5 window openings cut\n"
+  },
+  {
+   "tool": "execute_blender_code",
+   "sent": 484,
+   "back": 12,
+   "secs": 0.008,
+   "head": "Code executed successfully: roof, gables, chimney\n"
+  },
+  {
+   "tool": "execute_blender_code",
+   "sent": 756,
+   "back": 20,
+   "secs": 0.026,
+   "head": "Code executed successfully: door, knob, windows, frames, sills, step, path, bushes\n"
+  },
+  {
+   "tool": "execute_blender_code",
+   "sent": 1068,
+   "back": 15,
+   "secs": 0.014,
+   "head": "Code executed successfully: 8 materials assigned to 25 meshes\n"
+  },
+  {
+   "tool": "execute_blender_code",
+   "sent": 365,
+   "back": 14,
+   "secs": 0.009,
+   "head": "Code executed successfully: Door_Open: 80 frames, loops\n"
+  },
+  {
+   "tool": "get_scene_info",
+   "sent": 81,
+   "back": 748,
+   "secs": 0.008,
+   "head": "Scene 'Scene' | 25 mesh | active SM_Door | selected SM_Door | mode OBJECT\n\nShowing 24 of 24 (name | type | materials | animation | topology):\nSM_Roof | mesh | mat M_RoofTiles | 10 quads, 0 tris, 0 ngo"
+  },
+  {
+   "tool": "execute_blender_code",
+   "sent": 381,
+   "back": 40,
+   "secs": 0.062,
+   "head": "Code executed successfully: \nFBX export starting... '/tmp/draco_bench/house_up/SM_House.fbx'\nexport finished in 0.0394 sec.\nissues: none | exported 118124 bytes\n"
+  }
+ ],
+ "draco": [
+  {
+   "tool": "search",
+   "sent": 5,
+   "back": 434,
+   "secs": 0.017,
+   "head": "# Animation\n\n## Keyframes\n\n```python\nscene = bpy.context.scene; scene.frame_start, scene.frame_end = 1, 60; scene.render.fps = 30\nobj.location = (0, 0, 0); obj.keyframe_insert(\"location\", frame=1)\nobj"
+  },
+  {
+   "tool": "execute",
+   "sent": 1667,
+   "back": 51,
+   "secs": 0.217,
+   "head": "Door_Open: 80 frames, loops\nfixed 25 unique meshes; run report() again to confirm\n25 meshes checked (25 unique), 0 with issues - ready to export\n/tmp/draco_bench/house_dr/SM_House.fbx (25 objects, 120"
+  }
+ ],
+ "fixed": {
+  "upstream": 6000,
+  "draco": 662
+ },
+ "objects": [
+  "SM_Bush_0",
+  "SM_Bush_1",
+  "SM_Bush_2",
+  "SM_Bush_3",
+  "SM_Chimney",
+  "SM_ChimneyCap",
+  "SM_Door",
+  "SM_DoorKnob",
+  "SM_Foundation",
+  "SM_Frames",
+  "SM_Gables",
+  "SM_Ground",
+  "SM_Path",
+  "SM_Roof",
+  "SM_Sills",
+  "SM_Step",
+  "SM_Wall_Back",
+  "SM_Wall_Front",
+  "SM_Wall_Left",
+  "SM_Wall_Right",
+  "SM_Window_0",
+  "SM_Window_1",
+  "SM_Window_2",
+  "SM_Window_3",
+  "SM_Window_4"
+ ],
+ "obj_counts": {
+  "upstream": null,
+  "draco": null
+ },
+ "summary": {
+  "upstream": {
+   "calls": 10,
+   "traffic": 5238,
+   "context": 91314,
+   "secs": 0.24
+  },
+  "draco": {
+   "calls": 2,
+   "traffic": 2157,
+   "context": 4762,
+   "secs": 0.23
+  }
+ }
+}

@@ -21,8 +21,8 @@ def _view3d():
     return None
 
 
-def viewport(size=384, frame=True, shading="MATERIAL", overlays=False, fmt="jpeg"):
-    """Screenshot the 3D viewport (JPEG, longest side = size px), framed and without gizmos, attached to the result."""
+def viewport(size=384, frame=True, shading="MATERIAL", overlays=False, fmt="jpeg", angle=None):
+    """Screenshot the 3D viewport (JPEG, longest side = size px), framed, no gizmos; angle=(yaw, pitch) degrees, e.g. (35, 65) front-left."""
     found = _view3d()
     restore = []
     if found:
@@ -36,6 +36,16 @@ def viewport(size=384, frame=True, shading="MATERIAL", overlays=False, fmt="jpeg
                 space.shading.type = shading
             space.shading.show_xray = False
             space.overlay.show_overlays = overlays
+            if angle is not None:
+                import math
+                import mathutils
+
+                rv3d = space.region_3d
+                restore.append((rv3d, "view_rotation", rv3d.view_rotation.copy()))
+                restore.append((rv3d, "view_perspective", rv3d.view_perspective))
+                yaw, pitch = angle
+                rv3d.view_perspective = "PERSP"
+                rv3d.view_rotation = mathutils.Euler((math.radians(pitch), 0, math.radians(-yaw))).to_quaternion()
         with suppress(Exception), quiet(), bpy.context.temp_override(window=window, area=area, region=region):
             if frame:
                 if bpy.context.selected_objects:

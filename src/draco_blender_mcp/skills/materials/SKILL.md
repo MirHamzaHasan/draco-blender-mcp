@@ -22,6 +22,14 @@ description: PBR materials that survive Blender versions - believable values, te
 Keep base colours between ~0.02 and 0.9: nothing real is pure black or white.
 Emission: `draco.mat.pbr("Lamp", (1, 0.9, 0.7), emission=(1, 0.8, 0.5), strength=5)`.
 
+## Procedural presets (no image files)
+
+`draco.mat.preset("Walls", "brick")` builds a textured material from Blender's own texture nodes:
+`brick`, `roof_tiles`, `wood`, `plaster`, `stone`, `grass`, `metal`, `glass`.
+`scale=` changes the pattern size, `colors=` swaps the palette. They're mapped in Object space, so
+they read well on blockouts without UVs; bake them to images before exporting to Unity, since FBX
+carries no procedural nodes.
+
 ## Textures
 
 - A folder with `*_basecolor`, `*_roughness`, `*_metallic`, `*_normal(_gl)` files:
@@ -43,4 +51,5 @@ props onto one texture atlas when a scene has many of them.
 ## Checking
 
 Colours only show in Material Preview: `draco.snap.viewport()` switches to it for the capture.
+`draco.snap.viewport(768, angle=(30, 70))` looks from front-left at a set yaw and pitch, then restores the view.
 Solid view shows `material.diffuse_color`, which `pbr` keeps in sync.

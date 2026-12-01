@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="House benchmark in Blender: upstream reads about 91,300 tokens over 10 tool calls, Draco about 4,760 over 2 calls">
+  <title>Textured, animated house: ~91,300 tokens (upstream) vs ~4,760 (Draco)</title>
+  <defs>
+    <style>
+      .ink { stroke: #23173A; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+      .thin { stroke: #23173A; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+      .r { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Arial Rounded MT Bold", system-ui, sans-serif; }
+      .g1 { transform-box: fill-box; transform-origin: 0 50%; animation: grow 1.3s cubic-bezier(.3,1.4,.5,1) .3s both; }
+      .g2 { transform-box: fill-box; transform-origin: 0 50%; animation: grow .9s cubic-bezier(.3,1.8,.5,1) 1.3s both; }
+      .peek { animation: peek .6s cubic-bezier(.3,1.8,.5,1) 2s both, nod 2s ease-in-out 2.6s infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+      .late { animation: show .4s ease-out 2.2s both; }
+      .sweat { animation: drip 1.4s ease-in infinite; }
+      @keyframes grow { from { transform: scaleX(0); } }
+      @keyframes peek { from { transform: translateY(30px) scale(.4); opacity: 0; } }
+      @keyframes nod { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
+      @keyframes show { from { opacity: 0; } }
+      @keyframes drip { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+    </style>
+  </defs>
+  <rect width="900" height="300" rx="26" fill="#FFF4D6"/>
+  <g class="r">
+    <text x="40" y="54" font-size="28" font-weight="900" fill="#23173A">Tokens your AI reads to build one house</text>
+    <text x="40" y="84" font-size="17" font-weight="600" fill="#5A4B78">25 meshes, brick and tile textures, a door that opens, mobile check, Unity FBX</text>
+
+    <text x="40" y="148" font-size="19" font-weight="800" fill="#23173A">Upstream, 10 calls</text>
+    <g class="g1">
+      <rect class="ink" x="250" y="122" width="520" height="40" rx="14" fill="#C9B8F0"/>
+      <path class="thin" fill="none" d="M302 124v36M354 124v36M406 124v36M458 124v36M510 124v36M562 124v36M614 124v36M666 124v36M718 124v36"/>
+    </g>
+    <text class="late" x="786" y="150" font-size="21" font-weight="900" fill="#23173A">91,300</text>
+    <g class="late sweat" fill="#7EC8FF"><path class="thin" d="M770 108c0 0-8 10-8 15a8 8 0 0 0 16 0c0-5-8-15-8-15z"/></g>
+
+    <text x="40" y="222" font-size="19" font-weight="900" fill="#23173A">Draco, 2 calls</text>
+    <g class="g2">
+      <rect class="ink" x="250" y="196" width="28" height="40" rx="14" fill="#5ED39A"/>
+    </g>
+    <!-- Draco peeking -->
+    <g class="peek">
+      <g transform="translate(318 222)">
+        <path class="thin" fill="#FFD86B" d="M-16 -22 L-22 -42 L-6 -28 Z M16 -22 L22 -42 L6 -28 Z"/>
+        <circle class="ink" cx="0" cy="0" r="26" fill="#5ED39A"/>
+        <ellipse class="thin" cx="0" cy="10" rx="16" ry="9" fill="#9BEBC0"/>
+        <circle cx="-9" cy="-6" r="6" fill="#FFFDF7" class="thin"/>
+        <circle cx="9" cy="-6" r="6" fill="#FFFDF7" class="thin"/>
+        <circle cx="-8" cy="-5" r="3" fill="#23173A"/>
+        <circle cx="10" cy="-5" r="3" fill="#23173A"/>
+      </g>
+    </g>
+    <text class="late" x="360" y="224" font-size="21" font-weight="900" fill="#23173A">4,760, about 95% less</text>
+
+    <text x="40" y="278" font-size="14" font-weight="600" fill="#7A6C96">Measured in real Blender 5.3, counting tool definitions on every request. Run it yourself: bench/bench_house.py</text>
+  </g>
+</svg>

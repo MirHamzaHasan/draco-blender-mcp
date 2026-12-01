@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" width="900" height="280" role="img" aria-label="Case study: one house, built two ways. A cartoon brick house with smoke from the chimney and a door that swings open, with the Draco mascot waving.">
+  <title>Case study: one house, two ways</title>
+  <defs>
+    <style>
+      .ink { stroke: #23173A; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+      .thin { stroke: #23173A; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+      .r { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Arial Rounded MT Bold", system-ui, sans-serif; }
+      .pop { animation: pop .7s cubic-bezier(.3,1.6,.5,1) .1s both; transform-box: fill-box; transform-origin: 0% 100%; }
+      .pop2 { animation: pop .7s cubic-bezier(.3,1.6,.5,1) .4s both; transform-box: fill-box; transform-origin: 0% 100%; }
+      .rise { animation: rise .9s cubic-bezier(.3,1.5,.5,1) .2s both; transform-box: fill-box; transform-origin: 50% 100%; }
+      .door { animation: door 4s ease-in-out 1.2s infinite; transform-box: fill-box; transform-origin: 0% 50%; }
+      .puff { animation: puff 3s ease-out infinite; transform-box: fill-box; transform-origin: center; opacity: 0; }
+      .puff.b { animation-delay: 1s; } .puff.c { animation-delay: 2s; }
+      .wave { animation: wave 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: 20% 90%; }
+      .blink { animation: blink 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .sway { animation: sway 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+      @keyframes pop { from { transform: scale(.6) translateY(16px); opacity: 0; } }
+      @keyframes rise { from { transform: translateY(60px) scale(.5); opacity: 0; } }
+      @keyframes door { 0%,15% { transform: scaleX(1); } 35%,65% { transform: scaleX(.22) skewY(-8deg); } 85%,100% { transform: scaleX(1); } }
+      @keyframes puff { 0% { transform: translate(0,0) scale(.4); opacity: 0; } 15% { opacity: .95; } 100% { transform: translate(26px,-70px) scale(1.4); opacity: 0; } }
+      @keyframes wave { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-26deg); } }
+      @keyframes blink { 0%,90%,100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+      @keyframes sway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .puff { opacity: .8; } }
+    </style>
+  </defs>
+  <rect width="900" height="280" rx="26" fill="#BFE3FF"/>
+  <path class="ink" fill="#8FE0A8" d="M-10 236 C 200 214, 420 252, 620 230 S 820 222, 910 232 L910 290 L-10 290 Z"/>
+
+  <g class="r pop">
+    <text x="44" y="70" font-size="20" font-weight="800" fill="#4B3D6B">Case study</text>
+    <text x="44" y="122" font-size="46" font-weight="900" fill="#23173A" transform="translate(4 5)">One house, two ways</text>
+    <text x="44" y="122" font-size="46" font-weight="900" fill="#FFFDF7" stroke="#23173A" stroke-width="4.5" paint-order="stroke" stroke-linejoin="round">One house, two ways</text>
+  </g>
+  <g class="r pop2">
+    <text x="46" y="160" font-size="19" font-weight="700" fill="#23173A">Same prompt, same Blender.</text>
+    <text x="46" y="186" font-size="17" font-weight="600" fill="#4B3D6B">Upstream MCP for Blender 2.3.4 against Draco 0.4.</text>
+  </g>
+
+  <!-- house -->
+  <g class="rise">
+    <g transform="translate(560 40)">
+      <circle class="thin puff" cx="168" cy="22" r="12" fill="#FFFDF7"/>
+      <circle class="thin puff b" cx="168" cy="22" r="12" fill="#FFFDF7"/>
+      <circle class="thin puff c" cx="168" cy="22" r="12" fill="#FFFDF7"/>
+      <rect class="ink" x="154" y="28" width="30" height="50" fill="#B9B4AA"/>
+      <rect class="ink" x="148" y="22" width="42" height="12" rx="3" fill="#D6D1C6"/>
+      <rect class="ink" x="20" y="96" width="200" height="104" fill="#E07A5A"/>
+      <path class="thin" fill="none" stroke-width="2" opacity=".55" d="M24 116h192M24 136h192M24 156h192M24 176h192M60 96v20M120 96v20M180 96v20M40 116v20M100 116v20M160 116v20M60 136v20M120 136v20M180 136v20M40 156v20M100 156v20M160 156v20M60 176v24M180 176v24"/>
+      <path class="ink" fill="#D9473F" d="M0 104 L120 22 L240 104 Z"/>
+      <path class="thin" fill="none" stroke-width="2" opacity=".5" d="M40 80h160M66 60h108M92 42h56"/>
+      <rect class="ink" x="38" y="122" width="44" height="38" rx="3" fill="#BFE3FF"/>
+      <path class="thin" d="M60 122v38M38 141h44" fill="none"/>
+      <rect class="ink" x="158" y="122" width="44" height="38" rx="3" fill="#BFE3FF"/>
+      <path class="thin" d="M180 122v38M158 141h44" fill="none"/>
+      <rect class="ink" x="100" y="128" width="40" height="72" fill="#3A2A55"/>
+      <g class="door">
+        <rect class="ink" x="100" y="128" width="40" height="72" fill="#A8673A"/>
+        <circle cx="132" cy="166" r="3.5" fill="#FFD86B" class="thin"/>
+      </g>
+      <rect class="ink" x="88" y="200" width="64" height="10" rx="3" fill="#D6D1C6"/>
+      <circle class="ink sway" cx="20" cy="196" r="18" fill="#5ED39A"/>
+      <circle class="ink sway" cx="226" cy="196" r="16" fill="#5ED39A"/>
+    </g>
+  </g>
+
+  <!-- mascot -->
+  <g transform="translate(838 214)">
+    <g class="wave"><path class="thin" fill="#5ED39A" d="M18 -8 C 28 -22, 36 -30, 40 -38 C 44 -30, 34 -14, 24 -2 Z"/></g>
+    <path class="thin" fill="#FFD86B" d="M-16 -22 L-22 -42 L-6 -28 Z M16 -22 L22 -42 L6 -28 Z"/>
+    <circle class="ink" cx="0" cy="0" r="26" fill="#5ED39A"/>
+    <ellipse class="thin" cx="0" cy="10" rx="16" ry="9" fill="#9BEBC0"/>
+    <g class="blink">
+      <circle cx="-9" cy="-6" r="6" fill="#FFFDF7" class="thin"/>
+      <circle cx="9" cy="-6" r="6" fill="#FFFDF7" class="thin"/>
+      <circle cx="-8" cy="-5" r="3" fill="#23173A"/>
+      <circle cx="10" cy="-5" r="3" fill="#23173A"/>
+    </g>
+    <path class="thin" fill="none" d="M-6 8 Q0 13 6 8"/>
+  </g>
+</svg>
