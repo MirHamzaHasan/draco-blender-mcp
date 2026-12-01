@@ -1,0 +1,10 @@
+"""DracoArts helpers for Code Mode scripts.
+
+Scripts get this module as `draco`. Every public function has a one-line
+docstring summary: the MCP server's `search` tool indexes those, so keep the
+first line short and specific.
+"""
+
+from . import _runtime, scene, mesh, mat, export, check, snap, assets
+
+__all__ = ["scene", "mesh", "mat", "export", "check", "snap", "assets"]

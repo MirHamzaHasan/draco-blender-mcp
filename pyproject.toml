@@ -1,27 +1,24 @@
 [project]
-name = "mcp-for-blender"
-version = "2.3.4"
-description = "Open source Blender integration through the Model Context Protocol (not affiliated with Blender Foundation)"
+name = "draco-blender-mcp"
+version = "0.1.0"
+description = "Code Mode MCP server for Blender: two tools (search, execute), token-lean, game-asset helpers"
 readme = "README.md"
 requires-python = ">=3.10"
-authors = [
-    {name = "Siddharth Ahuja", email = "ahujasid@gmail.com"}
-]
+authors = [{ name = "Mir Hamza Hasan (DracoArts)" }]
 license = "MIT"
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
 ]
-dependencies = [
-    "mcp>=1.26.0,<2",
-    "httpx>=0.27.0",
-]
+dependencies = ["mcp>=1.26.0,<2"]
 
 [project.scripts]
-mcp-for-blender = "blender_mcp.server:main"
+draco-blender-mcp = "draco_blender_mcp.server:main"
+
+[project.urls]
+Homepage = "https://github.com/MirHamzaHasan/draco-blender-mcp"
 
 [tool.pytest.ini_options]
-python_files = ["test_*.py"]
 testpaths = ["tests"]
 
 [build-system]
@@ -29,11 +26,10 @@ requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.setuptools.package-data]
-blender_mcp = ["bundled/addon.py", "apps/*.html", "guides/*.md"]
-
-[project.urls]
-"Homepage" = "https://github.com/ahujasid/blender-mcp"
-"Bug Tracker" = "https://github.com/ahujasid/blender-mcp/issues"
+draco_blender_mcp = ["guides/*.md", "addon/draco_blender/*.py", "addon/draco_blender/draco/*.py"]

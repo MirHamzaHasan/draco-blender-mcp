@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 240" width="1000" height="240" role="img" aria-label="Flow: AI assistant calls search, then one execute script runs inside Blender, and only a short summary comes back">
+  <title>How Code Mode works</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#4a5578"/>
+    </marker>
+    <style>
+      .t { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+      .box { fill: #121a2c; stroke: #2a3350; stroke-width: 1.5; }
+      .hot { fill: #1c1410; stroke: #ff7a1f; stroke-width: 1.5; }
+      .glow { animation: glow 3s ease-in-out infinite; }
+      @keyframes glow { 0%,100% { stroke-opacity: .5; } 50% { stroke-opacity: 1; } }
+    </style>
+  </defs>
+  <rect width="1000" height="240" rx="18" fill="#0b0f1a"/>
+
+  <g class="t">
+    <rect class="box" x="30" y="70" width="190" height="100" rx="14"/>
+    <text x="125" y="112" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">AI assistant</text>
+    <text x="125" y="138" text-anchor="middle" font-size="13" fill="#7f8bb0">Claude, Cursor, Codex…</text>
+
+    <rect class="box" x="300" y="30" width="200" height="70" rx="12"/>
+    <text x="400" y="60" text-anchor="middle" font-size="16" font-weight="700" fill="#fff" class="mono">search()</text>
+    <text x="400" y="82" text-anchor="middle" font-size="12" fill="#7f8bb0">helpers · guides · bpy API</text>
+
+    <rect class="hot glow" x="300" y="140" width="200" height="70" rx="12"/>
+    <text x="400" y="170" text-anchor="middle" font-size="16" font-weight="700" fill="#ff9d2e" class="mono">execute(code)</text>
+    <text x="400" y="192" text-anchor="middle" font-size="12" fill="#c9a98a">one script per task</text>
+
+    <rect class="box" x="580" y="70" width="190" height="100" rx="14"/>
+    <text x="675" y="108" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">Blender</text>
+    <text x="675" y="132" text-anchor="middle" font-size="12" fill="#7f8bb0" class="mono">bpy + draco.*</text>
+    <text x="675" y="152" text-anchor="middle" font-size="12" fill="#7f8bb0">loops run here</text>
+
+    <rect class="box" x="840" y="70" width="130" height="100" rx="14"/>
+    <text x="905" y="112" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Unity</text>
+    <text x="905" y="136" text-anchor="middle" font-size="12" fill="#7f8bb0">FBX · GLB · LODs</text>
+  </g>
+
+  <g fill="none" stroke="#4a5578" stroke-width="2" marker-end="url(#arr)">
+    <path id="p1" d="M220 105 C260 90 270 70 298 66"/>
+    <path id="p2" d="M220 135 C260 150 270 170 298 174"/>
+    <path id="p3" d="M502 175 C540 170 545 140 578 130"/>
+    <path id="p4" d="M772 120 L838 120"/>
+    <path id="p5" d="M580 110 C520 120 360 120 222 120" stroke-dasharray="4 5" stroke="#ff7a1f" stroke-opacity=".6"/>
+  </g>
+  <g class="t" font-size="11" fill="#ff9d2e">
+    <text x="400" y="108" text-anchor="middle">"12 props exported, 0 issues"</text>
+  </g>
+
+  <circle r="5" fill="#ffffff"><animateMotion dur="3s" repeatCount="indefinite" begin="0s"><mpath href="#p1"/></animateMotion></circle>
+  <circle r="5" fill="#ff9d2e"><animateMotion dur="3s" repeatCount="indefinite" begin="1s"><mpath href="#p2"/></animateMotion></circle>
+  <circle r="5" fill="#ff9d2e"><animateMotion dur="3s" repeatCount="indefinite" begin="1.6s"><mpath href="#p3"/></animateMotion></circle>
+  <circle r="5" fill="#ffffff"><animateMotion dur="3s" repeatCount="indefinite" begin="2.2s"><mpath href="#p4"/></animateMotion></circle>
+  <circle r="4" fill="#ff7a1f"><animateMotion dur="3s" repeatCount="indefinite" begin="2.6s"><mpath href="#p5"/></animateMotion></circle>
+</svg>

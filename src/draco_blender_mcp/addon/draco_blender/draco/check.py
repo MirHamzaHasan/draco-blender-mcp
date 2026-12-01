@@ -1,0 +1,62 @@
+"""Pre-export checks for mobile game assets."""
+
+import bmesh
+import bpy
+
+from . import scene as _scene
+
+MOBILE_PROP_TRIS = 5000
+
+
+def report(objects=None, max_tris=MOBILE_PROP_TRIS, max_materials=2):
+    """Flag problems before export: tri budget, missing UVs, n-gons, unapplied scale, material count."""
+    objs = objects or [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
+    lines, bad = [], 0
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        issues = []
+        t = _scene.tris(o)
+        if t > max_tris:
+            issues.append(f"tris {t}>{max_tris}")
+        if not o.data.uv_layers:
+            issues.append("no UVs")
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        ngons = sum(1 for f in bm.faces if len(f.verts) > 4)
+        bm.free()
+        if ngons:
+            issues.append(f"{ngons} n-gons")
+        if any(abs(s - 1.0) > 1e-4 for s in o.scale) or any(abs(r) > 1e-4 for r in o.rotation_euler):
+            issues.append("unapplied rot/scale")
+        if len(o.material_slots) > max_materials:
+            issues.append(f"{len(o.material_slots)} materials")
+        if issues:
+            bad += 1
+            lines.append(f"{o.name}: " + ", ".join(issues))
+    head = f"{len(objs)} meshes checked, {bad} with issues"
+    return head + ("\n" + "\n".join(lines) if lines else " - ready to export")
+
+
+def fix(objects=None, max_tris=MOBILE_PROP_TRIS):
+    """Auto-fix what report() flags where safe: apply rot/scale, cleanup, decimate over budget, smart UV."""
+    from . import mesh as _mesh
+
+    objs = objects or [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
+    done = []
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        _mesh.apply_transforms(o)
+        _mesh.cleanup(o)
+        if _scene.tris(o) > max_tris:
+            _mesh.decimate(o, target_tris=max_tris)
+        if not o.data.uv_layers:
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.smart_project(angle_limit=1.15)
+            bpy.ops.object.mode_set(mode="OBJECT")
+        done.append(o.name)
+    return f"fixed {len(done)} meshes; run report() again to confirm"

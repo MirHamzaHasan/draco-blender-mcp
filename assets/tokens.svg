@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" width="900" height="260" role="img" aria-label="Tool schema context per session: upstream 15 tools about 6,170 tokens, Draco Blender MCP 2 tools about 430 tokens">
+  <title>Fixed context per session: ~6,170 tokens (15 tools) vs ~430 tokens (2 tools)</title>
+  <defs>
+    <style>
+      .t { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .grow1 { transform-origin: 250px 0; animation: grow 1.4s cubic-bezier(.2,.8,.2,1) .3s both; }
+      .grow2 { transform-origin: 250px 0; animation: grow 1s cubic-bezier(.2,.8,.2,1) 1.2s both; }
+      .late { animation: show .5s ease-out 2.1s both; }
+      @keyframes grow { from { transform: scaleX(0); } }
+      @keyframes show { from { opacity: 0; } }
+    </style>
+  </defs>
+  <rect width="900" height="260" rx="18" fill="#0b0f1a"/>
+  <g class="t">
+    <text x="40" y="50" font-size="20" font-weight="700" fill="#ffffff">Context spent before you type anything</text>
+    <text x="40" y="76" font-size="14" fill="#7f8bb0">Tool definitions + server instructions loaded every session (≈ chars ÷ 4)</text>
+
+    <text x="40" y="130" font-size="15" fill="#c9d1e4">Upstream · 15 tools</text>
+    <rect x="250" y="112" width="540" height="28" rx="6" fill="#3a425c" class="grow1"/>
+    <text x="800" y="132" font-size="15" font-weight="700" fill="#c9d1e4" class="late">~6,170</text>
+
+    <text x="40" y="190" font-size="15" fill="#ff9d2e" font-weight="700">Draco · 2 tools</text>
+    <rect x="250" y="172" width="37" height="28" rx="6" fill="#ff7a1f" class="grow2"/>
+    <text x="298" y="192" font-size="15" font-weight="700" fill="#ff9d2e" class="late">~430  ·  93% less</text>
+
+    <text x="40" y="238" font-size="12" fill="#5d6888">Measured from each server's list_tools output. Multi-step jobs save more: one script replaces many round trips.</text>
+  </g>
+</svg>
