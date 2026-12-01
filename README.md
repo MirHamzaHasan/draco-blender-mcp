@@ -71,7 +71,7 @@ Clear the scene, add a low-poly crate under 500 tris with a wood PBR material,
 run the check, export it to ~/Desktop/crate.fbx for Unity, and show me a 512px snapshot.
 ```
 
-You should see a single `execute` call, a short summary ending in a Δ line (`Δ +1 objects (SM_Crate); faces 0→20`) and the snapshot.
+You should see a single `execute` call, a short summary ending in a Δ line (for example `Δ +1 objects (SM_Crate); faces 0→30`) and the snapshot.
 Stuck? The [install guide](docs/INSTALL.md) has a troubleshooting table.
 
 ## How it works
@@ -127,9 +127,10 @@ Want your own numbers? The server logs the size of every call, and `uvx draco-bl
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 25 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 26 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
+| v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 94% fewer tokens, 4 calls instead of 9 |
 

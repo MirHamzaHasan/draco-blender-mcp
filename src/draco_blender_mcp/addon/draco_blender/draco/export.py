@@ -13,7 +13,8 @@ def _select(objs):
     for o in objs:
         for c in [o, *o.children_recursive]:
             c.select_set(True)
-            names.append(c.name)
+            if c.name not in names:
+                names.append(c.name)
     if objs:
         bpy.context.view_layer.objects.active = objs[0]
     return names

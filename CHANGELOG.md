@@ -2,6 +2,16 @@
 
 Each release lists what changed and how it was tested.
 
+## 0.2.1 (2026-12-02)
+
+Fixes from the first live v0.2 run (Blender 5.2.1, macOS, Claude desktop).
+
+- `mesh.lightmap_uv` and `check.fix` no longer leak Blender's unwrap log into replies.
+- `check.report` and `check.fix` skip colliders (`_Collider`, `UCX_`, `UBX_`, `USP_`), which don't need UVs.
+- Export lines no longer count a collider twice ("2 objects", not "3").
+
+Tested: 26 tests in Blender 5.3; the live run itself (grid, collider, lightmap, check, 6 prefabs, snapshot) in one `execute`.
+
 ## 0.2.0 (2026-12-02)
 
 Fewer calls and smaller replies.

@@ -1,5 +1,7 @@
 """Pre-export checks for mobile game assets."""
 
+import re
+
 import bmesh
 import bpy
 
@@ -8,13 +10,18 @@ from . import scene as _scene
 MOBILE_PROP_TRIS = 5000
 
 
+def _is_collider(o):
+    return bool(re.search(r"_Collider$", o.name) or o.name.startswith(("UCX_", "UBX_", "USP_")))
+
+
 def report(objects=None, max_tris=MOBILE_PROP_TRIS, max_materials=2):
     """Flag problems before export: tri budget, missing UVs, n-gons, unapplied scale, material count."""
     objs = objects or [o for o in bpy.context.scene.objects if o.type == "MESH"]
     objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
+    objs = [o for o in objs if not _is_collider(o)]
     lines, bad = [], 0
     for o in objs:
-        if o.type != "MESH":
+        if o.type != "MESH" or _is_collider(o):
             continue
         issues = []
         t = _scene.tris(o)
@@ -47,16 +54,19 @@ def fix(objects=None, max_tris=MOBILE_PROP_TRIS):
     objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
     done = []
     for o in objs:
-        if o.type != "MESH":
+        if o.type != "MESH" or _is_collider(o):
             continue
         _mesh.apply_transforms(o)
         _mesh.cleanup(o)
         if _scene.tris(o) > max_tris:
             _mesh.decimate(o, target_tris=max_tris)
         if not o.data.uv_layers:
-            bpy.ops.object.mode_set(mode="EDIT")
-            bpy.ops.mesh.select_all(action="SELECT")
-            bpy.ops.uv.smart_project(angle_limit=1.15)
-            bpy.ops.object.mode_set(mode="OBJECT")
+            from ._runtime import quiet
+
+            with quiet():
+                bpy.ops.object.mode_set(mode="EDIT")
+                bpy.ops.mesh.select_all(action="SELECT")
+                bpy.ops.uv.smart_project(angle_limit=1.15)
+                bpy.ops.object.mode_set(mode="OBJECT")
         done.append(o.name)
     return f"fixed {len(done)} meshes; run report() again to confirm"

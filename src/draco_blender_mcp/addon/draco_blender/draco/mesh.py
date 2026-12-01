@@ -151,9 +151,12 @@ def lightmap_uv(obj, margin=0.02):
     uv = me.uv_layers.get("Lightmap") or me.uv_layers.new(name="Lightmap")
     me.uv_layers.active = uv
     _select_only(obj)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.lightmap_pack(PREF_CONTEXT="ALL_FACES", PREF_MARGIN_DIV=margin)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    from ._runtime import quiet
+
+    with quiet():
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.lightmap_pack(PREF_CONTEXT="ALL_FACES", PREF_MARGIN_DIV=margin)
+        bpy.ops.object.mode_set(mode="OBJECT")
     me.uv_layers.active = me.uv_layers[0]
     return f"{obj.name}: UV maps {[u.name for u in me.uv_layers]}"

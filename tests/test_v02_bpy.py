@@ -92,3 +92,19 @@ for line in draco.export.unity_prefab_set(r"{tmp_path}"): print(line)
 """)
     assert r["ok"], r
     assert sorted(p.name for p in tmp_path.iterdir()) == ["Crate.fbx", "Rock.fbx"]
+
+
+def test_v021_live_findings(tmp_path):
+    """From the first live v0.2 run on macOS: unwrap log leak, collider flagged, double-counted export."""
+    fresh()
+    r = run(f"""
+bpy.ops.mesh.primitive_cube_add(size=1); c = bpy.context.object; c.name = "Crate"
+draco.mesh.collider(c); print(draco.mesh.lightmap_uv(c))
+print(draco.check.report())
+for line in draco.export.unity_prefab_set(r"{tmp_path}"): print(line)
+""")
+    assert r["ok"], r
+    out = r["output"]
+    assert "Starting unwrap" not in out and "Packing Boxes" not in out
+    assert "0 with issues" in out and "Collider: no UVs" not in out
+    assert "(2 objects" in out
