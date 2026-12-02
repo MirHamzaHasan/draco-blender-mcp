@@ -91,3 +91,54 @@ print(draco.ref.load({p!r}, view='camera')); draco.ref.load({p!r}, view='camera'
 print(len(cam.data.background_images), cam.data.show_background_images)
 """)
     assert "behind camera Cam" in out and "\n1 True\n" in out, out
+
+
+BOX = """
+import bmesh
+def box(name, size, at=(0, 0, 0)):
+    me = bpy.data.meshes.new(name); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(at[0], at[1], at[2] + size[2] / 2), verts=bm.verts); bm.to_mesh(me); bm.free(); return o
+def silhouette_ref(path, view, target, height):
+    # a transparent reference whose foreground is exactly the target's outline
+    r = draco.ref.load(path, view=view, height=height); draco.ref._find(view)
+    gw, gh = r.data.size
+    m = draco.ref._raster(*draco.ref._mesh_data([target]), draco.ref._plane(r), gw, gh)
+    import numpy as np
+    px = np.zeros((gh, gw, 4), np.float32); px[m] = (0.2, 0.3, 0.8, 1); r.data.pixels.foreach_set(px.ravel())
+    draco.ref._MASKS.clear(); return r
+"""
+
+
+def test_ref_score_rises_as_model_gets_closer(tmp_path):
+    run("draco.scene.clear()")
+    front, side = _png(tmp_path / "front.png", 200, 200), _png(tmp_path / "side.png", 200, 200)
+    out = run(BOX + f"""
+t = box('Target', (1.0, 2.0, 1.2))
+silhouette_ref({front!r}, 'front', t, 2.0); silhouette_ref({side!r}, 'side', t, 2.0)
+print(draco.ref.score()); print(draco.ref.score('front'))
+t.scale = (1.4, 1, 0.8); print(draco.ref.score('front'))
+t.scale = (1.2, 1, 0.9); print(draco.ref.score('front'))
+bpy.data.objects.remove(t); print(draco.ref.score('front'))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "outline match 100% (front)" and lines[1] == "outline match 100% (side)", out
+    assert lines[2] == lines[0], out  # stable
+    bad, closer = (int(lines[i].split()[2][:-1]) for i in (3, 4))
+    assert bad < closer < 100, out
+    assert "% too wide" in lines[3] and "% too short" in lines[3], out
+    assert lines[5] == "outline match 0% (front)", out
+
+
+def test_ref_score_plain_background(tmp_path):
+    run("draco.scene.clear()")
+    img = bpy.data.images.new("plain", 100, 200)  # white photo with a dark 50x160 block, no alpha
+    import numpy as np
+    px = np.ones((200, 100, 4), np.float32); px[0:160, 25:75, :3] = 0.1
+    img.pixels.foreach_set(px.ravel()); img.filepath_raw, img.file_format = str(tmp_path / "plain.png"), "PNG"
+    img.save(); bpy.data.images.remove(img)
+    out = run(BOX + f"""
+draco.ref.load({str(tmp_path / 'plain.png')!r}, view='front', height=2.0)
+box('Door', (0.5, 0.2, 1.6)); print(draco.ref.score())
+""")
+    assert out.splitlines()[0] == "outline match 100% (front)", out

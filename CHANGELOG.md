@@ -11,6 +11,8 @@ Each release lists what changed and how it was tested.
 - `draco.snap.compare(view)`: the reference on the left, the model on the right in one image, same orthographic
   view, cropped to the reference rectangle so both panels line up pixel for pixel. Checked live in Blender 5.2.1
   with front and side references. (#2)
+- `draco.ref.score(view)`: outline match between the model's silhouette and each reference as a percentage, with a
+  hint such as `model 12% too wide`. Silhouettes are rasterised in numpy, so it needs no viewport. (#3)
 - README: generator lineup, what baking writes, and before/after snapshots of every bug live testing caught.
 
 ## 0.5.0 (2026-12-02)

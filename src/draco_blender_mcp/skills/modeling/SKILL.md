@@ -20,6 +20,11 @@ description: Game props from primitives and bmesh - blockout, inset and bevel de
 on the ground. Load a front and a side view, then build in the matching orthographic views: references show only
 in axis-aligned views, so perspective snapshots stay clean. `view="camera"` puts it behind the scene camera.
 
+`draco.ref.score()` returns `outline match 71% (front): model 12% too wide` for every reference, from silhouettes
+computed in numpy: no screenshot, a few tokens. Refine until each view passes 90%, then check once with
+`draco.snap.compare()`. It reads the foreground from transparency, or from the colour that differs from the image
+border: cut-outs and plain backgrounds score reliably, busy photos do not (cut the subject out first).
+
 ## bmesh recipes
 
 ```python
