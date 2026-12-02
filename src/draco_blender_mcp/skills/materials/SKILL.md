@@ -58,6 +58,11 @@ Procedural nodes and several materials per object don't survive FBX. Bake them:
   (and the other maps), gives the object a fresh non-overlapping UV layout and one `M_<name>` material.
 - `draco.mat.atlas([a, b, c], name="Village", size=2048)` does the same for many objects into one shared
   texture and one material, so Unity can batch them.
+- More maps: `"ao"` (ambient occlusion), `"curvature"` (edges white, creases dark, flat 0.5; for edge wear masks)
+  are written as files only. `"lighting"` bakes the scene's lights and shadows into the texture (pre-lit): the
+  material becomes `M_<name>_Prelit`, shows as emission in Blender, and the Unity import script makes it Unlit, so a
+  static scene costs no real-time lights on mobile. `draco.mat.atlas(level_objs, name="Level", maps=("lighting",))`
+  for a whole level; light it first, and re-bake when it changes.
 - Textures land next to the .blend (or a temp `textures` folder until it's saved); pass `folder=` to choose.
 - Texel density: an atlas shares its pixels, so fine patterns (real-size bricks) turn into stripes. Use a
   bigger pattern (`preset("Walls", "brick", scale=0.4)`), bake big surfaces on their own, or raise `size`.

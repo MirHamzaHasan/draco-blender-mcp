@@ -39,6 +39,8 @@ once. Texture memory is uncompressed RGBA8 with mipmaps; ASTC/ETC2 on the phone 
 - Many props, one material: `draco.mat.atlas(objs, name="Props")` bakes them onto one texture, or
   `draco.mat.to_palette(objs)` turns them into flat colours on the shared palette (the cheapest option).
 - `draco.mat.count(obj)` gives the draw calls an object costs.
+- No real-time lights for static scenery: `draco.mat.atlas(objs, name="Level", maps=("lighting",))` bakes the light and
+  shadows into one texture that Unity renders unlit (materials skill).
 - Linked copies (`draco.scene.grid`, `scatter`) let Unity batch identical meshes.
 - Merge static clutter that never moves into one mesh per area.
 

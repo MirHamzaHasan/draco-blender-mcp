@@ -4,6 +4,12 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- AO, curvature and lighting bakes: `draco.mat.bake` and `atlas` take `maps=("ao", "curvature", "lighting")`. A lighting
+  bake gives an `M_<name>_Prelit` material, and the Unity import script (v6) makes it Unlit with the baked texture. In
+  Unity 6000.3 a ground and a box baked under a sun imported as Unlit/Texture and showed the box's shadow with no
+  lights in the scene. Fixed while testing: Blender adds the bake margin per object, so in an `atlas` one object's
+  margin painted over the next object's island (box colours along the ground's edge). Bakes now run without
+  Blender's margin and fill it once afterwards, into empty pixels only. (#52)
 - `draco.mat.project(obj, image, camera)`: projects a photo or concept art through a camera onto a mesh and bakes it
   into the object's own texture; faces out of view keep their colour. On a subdivided cube, 48 of 96 faces were in
   view, 90% of their baked texels matched the photo within 0.08, and the back faces stayed grey. A render of a

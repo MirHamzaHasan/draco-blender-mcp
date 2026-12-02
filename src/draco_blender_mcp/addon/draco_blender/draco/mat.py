@@ -173,7 +173,10 @@ def preset(name, kind, scale=1.0, colors=None):
 
 # colour and roughness are baked as emission of the Principled input itself, so glass and metal keep
 # their real base colour (Blender's diffuse-colour pass turns them black)
-_BAKE = {"color": ("Base Color", "BaseColor"), "roughness": ("Roughness", "Roughness"), "normal": (None, "Normal")}
+# kind: (Principled input to emit, file label, bake type); "curvature" emits Cycles pointiness instead
+_BAKE = {"color": ("Base Color", "BaseColor", "EMIT"), "roughness": ("Roughness", "Roughness", "EMIT"),
+         "normal": (None, "Normal", "NORMAL"), "ao": (None, "AO", "AO"), "curvature": ("curvature", "Curvature", "EMIT"),
+         "lighting": (None, "Lighting", "COMBINED")}
 
 
 def _emit_input(m, socket_name):
@@ -188,7 +191,13 @@ def _emit_input(m, socket_name):
     old = [l.from_socket for l in out.inputs["Surface"].links]
     em = nodes.new("ShaderNodeEmission")
     em.inputs["Strength"].default_value = 1.0
-    if b is not None:
+    if socket_name == "curvature":  # pointiness 0.5 is flat; stretch so edges go white and creases dark
+        geo, rng = nodes.new("ShaderNodeNewGeometry"), nodes.new("ShaderNodeMapRange")
+        rng.inputs["From Min"].default_value, rng.inputs["From Max"].default_value = 0.4, 0.6
+        links.new(geo.outputs["Pointiness"], rng.inputs["Value"])
+        links.new(rng.outputs["Result"], em.inputs["Color"])
+        em["draco_extra"] = [geo.name, rng.name]
+    elif b is not None:
         src = b.inputs[socket_name]
         if src.links:
             links.new(src.links[0].from_socket, em.inputs["Color"])
@@ -204,6 +213,8 @@ def _emit_input(m, socket_name):
 def _emit_restore(undo):
     for m, em, out, old in undo:
         links = m.node_tree.links
+        for n in em.get("draco_extra", []):
+            m.node_tree.nodes.remove(m.node_tree.nodes[n])
         m.node_tree.nodes.remove(em)
         for s in old:
             links.new(s, out.inputs["Surface"])
@@ -244,9 +255,34 @@ def _edit_uv(objs, op):
         bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def _dilate(img, n):
+    """Bake margin for all objects at once: grow the baked pixels (alpha 1) n px into the empty ones only."""
+    import numpy as np
+
+    w, h = img.size
+    a = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(a)
+    a = a.reshape(h, w, 4)
+    for _ in range(n):
+        done = a[..., 3] > 0
+        if done.all():
+            break
+        acc, cnt = np.zeros((h, w, 3), np.float32), np.zeros((h, w), np.float32)
+        for step in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            acc += np.roll(a[..., :3] * done[..., None], step, (0, 1))
+            cnt += np.roll(done, step, (0, 1))
+        grow = ~done & (cnt > 0)
+        a[grow, :3] = acc[grow] / cnt[grow, None]
+        a[grow, 3] = 1
+    a[..., 3] = 1
+    img.pixels.foreach_set(a.ravel())
+
+
 def _bake(objs, name, size, folder, maps, margin):
     import math
     import os
+
+    import numpy as np
 
     from ._runtime import quiet
 
@@ -278,10 +314,11 @@ def _bake(objs, name, size, folder, maps, margin):
     paths = {}
     try:
         for kind in maps:
-            socket, label = _BAKE[kind]
+            socket, label, kind_type = _BAKE[kind]
             img = bpy.data.images.new(f"T_{name}_{label}", size, size, alpha=False)
-            if kind != "color":
+            if kind not in ("color", "lighting"):
                 img.colorspace_settings.name = "Non-Color"
+            img.pixels.foreach_set(np.zeros(size * size * 4, np.float32))  # alpha 0 = not baked, for _dilate
             added = []
             for m in {s.material for o in objs for s in o.material_slots if s.material}:
                 _nodes_on(m)
@@ -298,11 +335,13 @@ def _bake(objs, name, size, folder, maps, margin):
                 if socket:
                     for m, _ in added:
                         undo += _emit_input(m, socket)
+                sc.cycles.samples = 4 if kind_type in ("EMIT", "NORMAL") else 64  # light and AO need more rays
+                kw = {"pass_filter": {"DIRECT", "INDIRECT", "DIFFUSE", "TRANSMISSION", "EMIT"}} \
+                    if kind_type == "COMBINED" else {}  # no view-dependent gloss in a lightmap
                 with quiet():
-                    if socket:
-                        bpy.ops.object.bake(type="EMIT", margin=margin, use_clear=True)
-                    else:
-                        bpy.ops.object.bake(type="NORMAL", margin=margin, use_clear=True)
+                    # Blender's own margin is per object and paints over the neighbouring objects' islands
+                    bpy.ops.object.bake(type=kind_type, margin=0, use_clear=False, **kw)
+                _dilate(img, margin)
             finally:
                 _emit_restore(undo)
                 for m, n in added:
@@ -322,11 +361,13 @@ def _bake(objs, name, size, folder, maps, margin):
             me.uv_layers[0].active_render = True
             if "DracoSrcUV" in me.uv_layers:
                 me.uv_layers.remove(me.uv_layers["DracoSrcUV"])
-    m = bpy.data.materials.get(f"M_{name}")
-    if m is not None:
-        bpy.data.materials.remove(m)
+    for old in (f"M_{name}", f"M_{name}_Prelit"):
+        if old in bpy.data.materials:
+            bpy.data.materials.remove(bpy.data.materials[old])
     m = pbr(f"M_{name}", roughness=0.8)
-    if "color" in paths:
+    if "lighting" in paths:
+        _prelit(m, paths["lighting"])
+    elif "color" in paths:
         image_texture(m, paths["color"], "Base Color")
     if "roughness" in paths:
         image_texture(m, paths["roughness"], "Roughness", non_color=True)
@@ -338,8 +379,24 @@ def _bake(objs, name, size, folder, maps, margin):
     return f"M_{name}: {len(objs)} mesh{'es' if len(objs) != 1 else ''}, 1 material, {size}px ({files}) in {folder}"
 
 
+def _prelit(m, path):
+    """Lighting already in the texture: renders as an emission in Blender; the inactive Principled output is what
+    FBX/glTF export, and the Unity import script swaps materials named *_Prelit to an unlit shader."""
+    image_texture(m, path, "Base Color")
+    nt = m.node_tree
+    plain = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+    em, out = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(tex.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    out.is_active_output = True
+    plain.label = "Export"
+    m.name = m.name + "_Prelit"
+
+
 def bake(obj, size=1024, maps=("color",), folder=None, name=None, margin=8):
-    """Bake an object's materials (procedural or several) into image textures and one material for Unity; maps: color, roughness, normal."""
+    """Bake an object's materials (procedural or several) into image textures and one material for Unity; maps: color,
+    roughness, normal, ao, curvature, lighting (light and shadow from the scene: unlit, pre-lit material)."""
     obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
     base = name or obj.name.removeprefix("SM_")
     return _bake([obj], base, size, folder, maps, margin)

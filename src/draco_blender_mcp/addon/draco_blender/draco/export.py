@@ -317,7 +317,7 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
 
 
 _POSTPROCESSOR = """// Draco Blender MCP: import settings for everything exported into Assets/Draco.
-// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v5
+// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v6
 using UnityEditor;
 using UnityEngine;
 
@@ -425,6 +425,16 @@ public class DracoAssetPostprocessor : AssetPostprocessor
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.mipmapEnabled = false;  // mips bleed neighbouring cells into each other
         }
+    }
+
+    // M_*_Prelit from draco.mat.bake(maps=("lighting",)): light and shadow are in the texture, so render it unlit
+    void OnPreprocessMaterialDescription(UnityEditor.AssetImporters.MaterialDescription d, Material m, AnimationClip[] clips)
+    {
+        UnityEditor.AssetImporters.TexturePropertyDescription t;
+        if (!Ours(assetPath) || !d.materialName.EndsWith("_Prelit") || !d.TryGetProperty("DiffuseColor", out t) || t.texture == null) return;
+        var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+        m.shader = Shader.Find(urp ? "Universal Render Pipeline/Unlit" : "Unlit/Texture");
+        m.mainTexture = t.texture;
     }
 
     // T_FX_<Name>_<cols>x<rows>.png from draco.render.flipbook -> {name, cols, rows}
@@ -549,7 +559,7 @@ def unity_setup(project):
         with open(path, encoding="utf-8") as f:
             old = f.read()
         # ours and older: update it; edited by hand (header gone) or current: leave it
-        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v5" in old:
+        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v6" in old:
             return f"{path} already there"
     with open(path, "w", encoding="utf-8") as f:
         f.write(_POSTPROCESSOR)

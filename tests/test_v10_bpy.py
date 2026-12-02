@@ -1076,3 +1076,33 @@ print(len(c.data.materials), round(float(np.percentile(seen_err, 90)), 2) < 0.08
     lines = [ln for ln in out.splitlines() if not ln.startswith("FBX version")]
     assert lines[0] == "48/96 faces in view", out
     assert lines[1] == "1 True True 48", out
+
+
+def test_lighting_ao_curvature_bake_prelit(tmp_path):
+    out = run(f"""
+import numpy as np
+draco.scene.clear()
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=12, y_subdivisions=12, size=6); g = bpy.context.object; g.name = "SM_Ground"
+draco.mat.assign(g, draco.mat.pbr("M_Ground", (0.6, 0.6, 0.55, 1)))
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5)); b = bpy.context.object; b.name = "SM_Box"
+draco.mat.assign(b, draco.mat.pbr("M_Box", (0.8, 0.3, 0.2, 1)))
+bpy.ops.object.light_add(type="SUN", rotation=(0.6, 0.4, 0)); bpy.context.object.data.energy = 3
+print(draco.mat.atlas([g, b], name="Yard", size=256, maps=("lighting", "ao", "curvature"), folder={str(tmp_path)!r}).split(" in ")[0])
+m = g.data.materials[0]
+outs = [n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL"]
+print(m.name, [(o.is_active_output, o.inputs[0].links[0].from_node.type) for o in outs])
+img = next(n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+px = np.array(img.pixels[:]).reshape(256, 256, 4)[..., :3].mean(-1)
+uv = g.data.uv_layers[0].data
+lum = []
+for p in g.data.polygons:
+    u = sum(uv[i].uv.x for i in p.loop_indices) / 4; v = sum(uv[i].uv.y for i in p.loop_indices) / 4
+    lum.append(px[int(v * 256), int(u * 256)])
+print("shadow", round(min(lum) / max(lum), 2) < 0.4, round(float(np.median(lum)), 1) > 0.5)
+print(sorted(bpy.data.images[f"T_Yard_{{k}}"].colorspace_settings.name for k in ("Lighting", "AO", "Curvature")))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "M_Yard: 2 meshes, 1 material, 256px (T_Yard_Lighting.png, T_Yard_AO.png, T_Yard_Curvature.png)", out
+    assert lines[1] == "M_Yard_Prelit [(False, 'BSDF_PRINCIPLED'), (True, 'EMISSION')]", out
+    assert lines[2] == "shadow True True", out
+    assert lines[3] == "['Non-Color', 'Non-Color', 'sRGB']", out

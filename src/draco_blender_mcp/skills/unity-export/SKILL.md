@@ -26,6 +26,8 @@ Group from these suffixes). Colliders `Name_Collider` (Unity) or `UCX_Name_00` (
   property `unity_rigidbody`).
 - `draco.mesh.lightmap_uv(obj)` adds the second UV map Unity uses for baked lighting
   (or tick "Generate Lightmap UVs" in the import settings instead).
+- Pre-lit instead of Unity lightmapping: `draco.mat.atlas(objs, name="Level", maps=("lighting",))`. Materials named
+  `*_Prelit` import as Unlit (URP Unlit when URP is active), lighting already in the texture.
 
 ## Straight into a Unity project
 
