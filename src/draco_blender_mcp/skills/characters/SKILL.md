@@ -35,6 +35,17 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
   hip height. The imported file is cleaned out of the scene afterwards.
 - Another rig in the scene works too: `draco.rig.apply_action(rig, other_rig)`.
 
+## Shape keys (blendshapes)
+
+- `draco.shape.slider(obj, "Heavy", scale=(1.3, 1.3, 1))`: character-creator sliders and prop variants.
+- `draco.shape.damage(obj, "Damaged", dents=3, seed=0)`: a dented state to blend in at runtime.
+- `draco.shape.key(obj, "Smile", fn, group="Mouth")`: anything else; `fn` maps the (N,3) rest coords to new
+  ones, `group` limits it to a vertex group (expressions, visemes).
+- `draco.shape.drive(obj, "Damaged", obj, "damage")` links a key to a custom property for previews in Blender.
+
+They export in the same FBX and show up as blendshapes on Unity's SkinnedMeshRenderer, names intact. Blender's
+FBX exporter drops shape keys from objects with modifiers: bake other modifiers first.
+
 ## Unity
 
 `draco.export.to_unity(project)` writes `SK_Name.fbx` (the mesh and skeleton) and one

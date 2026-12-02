@@ -2,7 +2,9 @@
 
 Each release lists what changed and how it was tested.
 
-## Unreleased
+## 0.6.0 (2026-12-02)
+
+Reference matching: build to a picture and measure how close it is.
 
 - `draco.ref.load(path, view='front', height=2.0)`: a reference photo or concept art in the scene (front, back,
   left, right/side, top, or behind the scene camera), sized in metres and standing on the ground. References sit
@@ -16,6 +18,8 @@ Each release lists what changed and how it was tested.
 - `draco.ref.fit()`: fits the model's proportions to the references with a 3x3x3 linear lattice (box fit, then hill
   climbing on silhouette overlap). A deliberately wrong car blockout goes from 61% to 93-99% per view in 4.1 s,
   topology unchanged. Lattices are left out of exports. (#4)
+- `draco.shape`: `key`, `slider`, `damage`, `drive`, `summary`. Shape keys survive the Unity FBX with names
+  intact (round-trip tested). (#5)
 - README: generator lineup, what baking writes, and before/after snapshots of every bug live testing caught.
 
 ## 0.5.0 (2026-12-02)

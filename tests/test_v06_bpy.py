@@ -169,3 +169,28 @@ print(sorted(o.name for o in draco.export._resolve(None)))
     assert float(took) < 5 and same == "True", out
     assert int(lines[5]) >= 90, out  # worst view, scored at full res on Blender's own lattice result
     assert lines[6] == "['Car']", out
+
+
+def test_shape_keys_slider_damage_drive_and_fbx(tmp_path):
+    run("draco.scene.clear()")
+    fbx = str(tmp_path / "crate.fbx")
+    out = run(f"""
+import numpy as np
+o = draco.make.crate(seed=2, name='Crate')
+draco.shape.slider(o, 'Heavy', scale=(1.3, 1.3, 1.0)); draco.shape.damage(o, 'Damaged', seed=1)
+rest = np.array([v.co[:] for v in o.data.vertices]); kb = o.data.shape_keys.key_blocks
+heavy = np.array([v.co[:] for v in kb['Heavy'].data]); dmg = np.array([v.co[:] for v in kb['Damaged'].data])
+print(round(float(np.ptp(heavy[:, 0]) / np.ptp(rest[:, 0])), 2), round(float(heavy[:, 2].min() - rest[:, 2].min()), 4),
+      int((np.linalg.norm(dmg - rest, axis=1) > 1e-4).sum()) > 0, len(o.data.vertices) == len(dmg))
+draco.shape.drive(o, 'Damaged', o, 'damage'); o['damage'] = 0.7; bpy.context.view_layer.update()
+bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+print(round(kb['Damaged'].value, 2), draco.shape.summary(o))
+draco.export.unity_fbx({fbx!r}, [o])
+draco.scene.clear(); bpy.ops.import_scene.fbx(filepath={fbx!r})
+m = next(x for x in bpy.context.scene.objects if x.type == 'MESH')
+print(sorted(k.name for k in m.data.shape_keys.key_blocks))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "1.3 0.0 True True", out  # wider, still on the ground; dents moved vertices
+    assert lines[1].startswith("0.7 Crate: Heavy=0.00, Damaged=0.70"), out
+    assert "['Basis', 'Damaged', 'Heavy']" in lines, out  # names survive FBX
