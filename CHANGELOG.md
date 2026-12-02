@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.terrain()` and `draco.export.heightmap(obj, path)`: eroded noise terrain, and any terrain mesh
+  as a 16-bit RAW (Unity) or PNG heightmap with the import settings to use. Unity 6000.3 imported the RAW
+  through its own Import Raw wizard and matched Blender's heights at 8 points, corners included, within 2 mm. (#43)
 - `draco.camera.sequence(shots)` and `draco.render.video(path)`: cutscene cameras with eased dolly, push, orbit,
   rise and static moves plus shake, one camera per shot, markers to cut, shot length from `seconds` or a line of
   dialogue. A 3-shot, 11 s cut rendered to MP4 in Blender 5.2.1 as a background job. Job progress now also

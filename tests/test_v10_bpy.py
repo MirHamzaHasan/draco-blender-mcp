@@ -360,3 +360,27 @@ print(draco.render.video(r"{tmp_path / 'cut.mp4'}", size=64, engine='workbench')
     assert all(c[2] < 0.3 and c[3] < 0.3 for c in cams[:2]), out  # moves ease in and out
     assert cams[2][4] and not cams[0][4], out  # only the shaky shot's aim moves
     assert "video 96 frames 114x64" in lines[2] and (tmp_path / "cut.mp4").stat().st_size > 0, out
+
+
+def test_terrain_heightmap_round_trips(tmp_path):
+    import numpy as np
+
+    out = run(f"""
+draco.scene.clear()
+t = draco.make.terrain(size=50, height=10, resolution=33, seed=1)
+import numpy as np
+co = np.zeros(33 * 33 * 3); t.data.vertices.foreach_get("co", co)
+np.save(r"{tmp_path / 'z.npy'}", co.reshape(33, 33, 3)[:, :, 2])
+print(len(t.data.polygons), round(max(t.dimensions), 2))
+print(draco.export.heightmap(t, r"{tmp_path / 'h.raw'}", resolution=33))
+draco.export.heightmap(t, r"{tmp_path / 'h.png'}", resolution=33)
+""")
+    lines = out.splitlines()
+    assert lines[0] == "1024 50.0", out
+    assert "Resolution 33" in lines[1] and "50.0 x 10.00 x 50.0" in lines[1], out
+    z = np.load(tmp_path / "z.npy")  # rows run along +Y, like the RAW
+    raw = np.fromfile(tmp_path / "h.raw", "<u2").reshape(33, 33) / 65535 * 10
+    assert (tmp_path / "h.raw").stat().st_size == 33 * 33 * 2
+    assert np.abs(raw - z).max() < 0.01, np.abs(raw - z).max()  # edges and corners included
+    png = (tmp_path / "h.png").read_bytes()
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and png[16:26] == (33).to_bytes(4, "big") * 2 + b"\x10\x00"  # 16-bit gray

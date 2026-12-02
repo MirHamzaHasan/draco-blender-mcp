@@ -50,6 +50,14 @@ closed one). A list of points is smoothed through every point; a curve object is
 ones close. One ring per metre (`step=`). U runs across the profile and V along the path in profile
 widths, so a road texture tiles every 4 m without stretching on the bends. Paths stay upright to world Z.
 
+## Terrain
+
+`draco.make.terrain(size=100, height=20, resolution=129, seed=0, erosion=30)` builds a noise landscape
+with thermal erosion and UVs. `draco.export.heightmap(obj, "h.raw", resolution=129)` raycasts any terrain
+mesh into a 16-bit grid and returns the Unity settings (Terrain > Import Raw: Depth 16, Byte Order Windows,
+the printed size). Resolution must be 2^n+1 for Unity. A `.png` path writes 16-bit grayscale for other
+engines (row order not checked in Unreal yet).
+
 ## Lighting and camera
 
 - Poly Haven HDRI for ambient light (`draco.assets.polyhaven(id, "hdris")`), strength 0.5–1.5,

@@ -179,6 +179,50 @@ def threemf(path, objects=None):
         z.writestr("3D/3dmodel.model", model)
     return f"{path} ({len(parts)} objects, {os.path.getsize(path) // 1024} KB)"
 
+
+def heightmap(obj, path, resolution=513):
+    """Terrain heights as a 16-bit grid: .raw for Unity (little-endian, first row = south edge), .png for Unreal.
+    Returns the import settings. Unity wants resolution 2^n+1 (129, 257, 513, 1025...)."""
+    import numpy as np
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    deps = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(obj, deps)
+    pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    inv = obj.matrix_world.inverted()
+    n = int(resolution)
+    h = np.zeros((n, n))
+    e = (hi - lo) * 1e-5  # rays exactly on the outer edge can slip past the mesh
+    for j, y in enumerate(np.linspace(lo.y + e.y, hi.y - e.y, n)):  # row 0 = smallest Y = Unity's z = 0
+        for i, x in enumerate(np.linspace(lo.x + e.x, hi.x - e.x, n)):
+            hit = tree.ray_cast(inv @ Vector((x, y, hi.z + 1)), inv.to_3x3() @ Vector((0, 0, -1)))
+            h[j, i] = (obj.matrix_world @ hit[0]).z if hit[0] is not None else lo.z
+    q = np.round((h - lo.z) / max(hi.z - lo.z, 1e-9) * 65535).astype("<u2")
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    if path.lower().endswith(".png"):
+        import struct
+        import zlib
+
+        # shortcut: rows flipped for Unreal (its Y runs opposite to Blender's); not checked in Unreal yet
+        rows = b"".join(b"\x00" + r.astype(">u2").tobytes() for r in q[::-1])
+
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+        with open(path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 16, 0, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(rows, 6)) + chunk(b"IEND", b""))
+    else:
+        q.tofile(path)
+    w, d, ht = hi.x - lo.x, hi.y - lo.y, hi.z - lo.z
+    return (f"{path}: {n}x{n} 16-bit; Unity: Import Raw, Depth 16, Resolution {n}, Byte Order Windows, "
+            f"Terrain Size {w:.1f} x {ht:.2f} x {d:.1f} (width x height x length); lowest point at z={lo.z:.2f}")
+
+
 _VIEWER = """<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__NAME__</title>

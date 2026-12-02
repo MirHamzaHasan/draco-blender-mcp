@@ -462,3 +462,42 @@ def logo(svg=None, text=None, image=None, depth=0.1, bevel=0.01, size=1.0, font=
         cell = mat._cell_uv(m, color)
         mat._uv_faces(obj, [(i, cell) for i in range(len(obj.data.polygons))])
     return obj
+
+
+def terrain(size=100.0, height=20.0, resolution=129, seed=0, roughness=0.5, erosion=30, name=None):
+    """Noise terrain size x size m, peaks up to height m, resolution verts a side; erosion = thermal passes that soften slopes."""
+    import numpy as np
+    from mathutils import noise
+
+    n = int(resolution)
+    xs = np.linspace(-size / 2, size / 2, n)
+    off = Vector((seed * 13.7, seed * 7.3, 0))
+    h = np.array([[noise.hetero_terrain(Vector((x / size * 3, y / size * 3, 0)) + off, 1.0 - roughness * 0.6, 2.0, 6, 0.6)
+                   for x in xs] for y in xs], np.float64)
+    # thermal erosion: material slides from steep cells to lower neighbours
+    talus = 4.0 / n
+    h = (h - h.min()) / max(h.max() - h.min(), 1e-9)
+    for _ in range(int(erosion)):
+        for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+            d = h - np.roll(h, (dy, dx), (0, 1))
+            move = np.where(d > talus, (d - talus) * 0.25, 0.0)
+            h -= move
+            h += np.roll(move, (-dy, -dx), (0, 1))
+    h = (h - h.min()) / max(h.max() - h.min(), 1e-9) * height
+    me = bpy.data.meshes.new(name or f"SM_Terrain_{seed}")
+    gx, gy = np.meshgrid(xs, xs)
+    me.vertices.add(n * n)
+    me.vertices.foreach_set("co", np.stack([gx, gy, h], -1).ravel().astype(np.float32))
+    idx = np.arange(n * n).reshape(n, n)
+    quads = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], -1).reshape(-1, 4)
+    me.loops.add(quads.size)
+    me.loops.foreach_set("vertex_index", quads.ravel().astype(np.int32))
+    me.polygons.add(len(quads))
+    me.polygons.foreach_set("loop_start", np.arange(0, quads.size, 4, dtype=np.int32))
+    me.polygons.foreach_set("loop_total", np.full(len(quads), 4, np.int32))
+    uv = me.uv_layers.new(name="UVMap")
+    uv.data.foreach_set("uv", (((np.stack([gx, gy], -1).reshape(-1, 2)[quads.ravel()]) + size / 2) / size).ravel().astype(np.float32))
+    me.update(calc_edges=True)
+    obj = bpy.data.objects.new(me.name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
