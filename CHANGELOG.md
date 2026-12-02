@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.osm(path)`: an OpenStreetMap .osm export becomes buildings at their tagged heights (or levels x 3 m) and
+  asphalt roads. Exact footprints, heights and spacing on a test block; meshes closed and facing out even for
+  clockwise ways. `draco.render.product` no longer z-fights with flat objects on the floor. (#74)
 - `draco.scripts.to_addon(name, path, params)`: a saved script becomes an installable add-on zip with a sidebar panel
   and its params as operator settings. Installed and enabled in a separate Blender 5.2.1 (its own user folder), then
   run with new settings. (#69)

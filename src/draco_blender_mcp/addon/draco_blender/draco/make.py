@@ -660,3 +660,64 @@ def molecule(path, scale=1.0, name=None):
     formula = "".join(f"{e.capitalize()}{counts[e] if counts[e] > 1 else ''}" for e in order)
     obj["draco_formula"], obj["draco_atoms"], obj["draco_bonds"] = formula, len(atoms), len(bonds)
     return obj
+
+
+def _osm_height(tags, default):
+    for key, k in (("height", 1.0), ("building:height", 1.0), ("building:levels", 3.0)):
+        try:
+            return float(tags[key].split()[0].rstrip("m")) * k
+        except (KeyError, ValueError, IndexError):
+            pass
+    return default
+
+
+def osm(path, default_height=6.0, roads=True, name="OSM"):
+    """City block from an OpenStreetMap .osm file (export one at openstreetmap.org > Export): buildings extruded to
+    `height` or `building:levels` x 3 m, roads as draco.make.sweep strips. Metres around the data's centre, +Y north.
+    Returns the building objects."""
+    import xml.etree.ElementTree as ET
+
+    root = ET.parse(path).getroot()
+    nodes = {n.get("id"): (float(n.get("lat")), float(n.get("lon"))) for n in root.iter("node")}
+    if not nodes:
+        raise ValueError(f"no nodes in {path}")
+    lat0 = sum(v[0] for v in nodes.values()) / len(nodes)
+    lon0 = sum(v[1] for v in nodes.values()) / len(nodes)
+    k = math.cos(math.radians(lat0))
+    # shortcut: equirectangular projection around the centre, fine for a few km; use UTM for city-sized areas
+
+    def xy(i):
+        lat, lon = nodes[i]
+        return Vector((math.radians(lon - lon0) * 6378137 * k, math.radians(lat - lat0) * 6378137, 0))
+
+    wall = mat.pbr(f"M_{name}_Building", (0.78, 0.76, 0.72, 1), roughness=0.8)
+    asphalt = mat.pbr(f"M_{name}_Road", (0.08, 0.08, 0.09, 1), roughness=0.9)
+    buildings = []
+    for w in root.iter("way"):
+        tags = {t.get("k"): t.get("v") for t in w.iter("tag")}
+        refs = [r.get("ref") for r in w.iter("nd") if r.get("ref") in nodes]
+        if "building" in tags and len(refs) >= 4 and refs[0] == refs[-1]:
+            pts = [xy(i) for i in refs[:-1]]
+            h = _osm_height(tags, default_height)
+            bm = bmesh.new()
+            face = bm.faces.new([bm.verts.new(p) for p in pts])
+            bmesh.ops.recalc_face_normals(bm, faces=[face])
+            if face.normal.z < 0:
+                face.normal_flip()
+            top = bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]
+            bmesh.ops.translate(bm, verts=[v for v in top if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, h))
+            face.normal_flip()  # the original face is now the floor, facing down
+            me = bpy.data.meshes.new(f"SM_{name}_{tags.get('name', w.get('id'))}")
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(wall)
+            o = bpy.data.objects.new(me.name, me)
+            bpy.context.scene.collection.objects.link(o)
+            o["osm_height"] = h
+            buildings.append(o)
+        elif roads and "highway" in tags and len(refs) >= 2:
+            pts = [xy(i) for i in refs]
+            width = {"motorway": 12, "primary": 10, "secondary": 8, "residential": 6, "footway": 2, "path": 1.5}.get(tags["highway"], 5)
+            road = sweep([tuple(p) for p in pts], "road", width=width, name=f"SM_{name}_Road_{w.get('id')}")
+            road.data.materials.append(asphalt)
+    return buildings

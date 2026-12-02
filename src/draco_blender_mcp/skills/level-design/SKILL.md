@@ -58,6 +58,12 @@ mesh into a 16-bit grid and returns the Unity settings (Terrain > Import Raw: De
 the printed size). Resolution must be 2^n+1 for Unity. A `.png` path writes 16-bit grayscale for other
 engines (row order not checked in Unreal yet).
 
+## Real places from OpenStreetMap
+
+Export an area at openstreetmap.org (Export > .osm file), then `draco.make.osm("map.osm")`: buildings extruded to
+their `height` tag or `building:levels` x 3 m (`default_height=6` otherwise), roads as asphalt `sweep` strips sized by
+type. Metres around the data's centre, +Y north. Good for a few city blocks; bigger areas drift (flat projection).
+
 ## Lighting and camera
 
 - Poly Haven HDRI for ambient light (`draco.assets.polyhaven(id, "hdris")`), strength 0.5–1.5,

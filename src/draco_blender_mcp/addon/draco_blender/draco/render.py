@@ -516,7 +516,7 @@ def product(objects=None, path=None, size=1024, bg="#ffffff", yaw=35, pitch=15, 
     bm.free()
     floor = bpy.data.objects.new("DracoFloor", me)
     bpy.context.scene.collection.objects.link(floor)
-    floor.location = (sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts), lo)
+    floor.location = (sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts), lo - span * 1e-3)  # flat parts would z-fight
     floor.is_shadow_catcher = True
     path = _out(path, "product")
     sc = bpy.context.scene

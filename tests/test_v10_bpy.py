@@ -599,3 +599,50 @@ finally:
     lines = out.splitlines()
     assert lines[0] == "Ring Of Cubes Cubes in a row {'FINISHED'}", out
     assert lines[1] == "4 {0.25} Draco", out  # operator settings override the defaults
+
+
+def _osm(path):
+    import math
+
+    lat0, lon0 = 51.5, -0.12
+    m_lat, m_lon = 1 / 111319.49, 1 / (111319.49 * math.cos(math.radians(lat0)))
+    nodes, ways = [], []
+
+    def node(x, y):
+        nodes.append(f'<node id="{len(nodes) + 1}" lat="{lat0 + y * m_lat:.9f}" lon="{lon0 + x * m_lon:.9f}"/>')
+        return len(nodes)
+
+    def way(wid, ids, tags):
+        ways.append(f'<way id="{wid}">' + "".join(f'<nd ref="{i}"/>' for i in ids)
+                    + "".join(f'<tag k="{k}" v="{v}"/>' for k, v in tags.items()) + "</way>")
+
+    def rect(x, y, w, d, cw=False):
+        ids = [node(x, y), node(x + w, y), node(x + w, y + d), node(x, y + d)][::-1 if cw else 1]
+        return ids + [ids[0]]
+
+    way(10, rect(-30, 10, 20, 10), {"building": "yes", "height": "12 m", "name": "Tower"})
+    way(11, rect(0, 10, 15, 15, cw=True), {"building": "residential", "building:levels": "5"})
+    way(12, rect(20, 10, 10, 8), {"building": "yes"})
+    way(13, rect(-30, -20, 10, 10)[:-1], {"building": "yes"})  # not closed: skipped
+    way(14, [node(-40, 0), node(0, 0), node(40, 2)], {"highway": "residential"})
+    path.write_text('<?xml version="1.0"?><osm version="0.6">' + "".join(nodes + ways) + "</osm>")
+
+
+def test_osm_block_with_building_heights(tmp_path):
+    _osm(tmp_path / "b.osm")
+    out = run(f"""
+import bmesh
+draco.scene.clear()
+b = draco.make.osm(r"{tmp_path / 'b.osm'}")
+bpy.context.view_layer.update()
+for o in b:
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    print(o.name, [round(v, 1) for v in o.dimensions], all(e.is_manifold for e in bm.edges), bm.calc_volume(signed=True) > 0)
+t, r = bpy.data.objects['SM_OSM_Tower'], bpy.data.objects['SM_OSM_11']
+print(round(min((r.matrix_world @ v.co).x for v in r.data.vertices) - max((t.matrix_world @ v.co).x for v in t.data.vertices), 2),
+      [o.name for o in bpy.data.objects if 'Road' in o.name])
+""")
+    lines = out.splitlines()
+    assert lines[:3] == ["SM_OSM_Tower [20.0, 10.0, 12.0] True True", "SM_OSM_11 [15.0, 15.0, 15.0] True True",
+                         "SM_OSM_12 [10.0, 8.0, 6.0] True True"], out  # height, levels x 3 m, default; outward even if clockwise
+    assert lines[3] == "10.0 ['SM_OSM_Road_14']", out  # 10 m apart as mapped
