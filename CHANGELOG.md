@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.flag()`: a flag on a pole, skinned to a bone chain, with a seamless looping wave. `draco.export.to_unity`
+  now exports rigs without Mixamo bones as Generic, with the clip inside and Loop Time on, instead of forcing a
+  Humanoid `SK_`. In Unity 6000.3 the flag imported as Generic with `loopTime=True`, and its tip pose at the end of
+  the clip matched the start exactly. (#64)
 - Unity import script v4: a `T_FX_<Name>_<cols>x<rows>.png` flipbook dropped under `Assets/Draco` now becomes a
   material and an `FX_<Name>` particle prefab that plays the sheet. In Unity 6000.3, the explosion and fire sheets
   from `draco.render.flipbook` rendered frame by frame through their prefabs. `unity_setup` updates older copies of

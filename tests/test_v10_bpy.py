@@ -925,3 +925,23 @@ except ValueError as e:
     assert lines[1] == "64 64 True True", lines  # every cell has flame, and it's warm (red over blue)
     assert lines[2] == "True []", lines  # emitter, domain, material and frame range all cleaned up
     assert lines[3] == "kind is one of fire, smoke, explosion", lines
+
+
+def test_flag_loops_and_exports_as_generic_rig(tmp_path):
+    (tmp_path / "Assets").mkdir()
+    out = run(f"""
+import json
+draco.scene.clear()
+r = draco.make.flag(frames=24)
+sc = bpy.context.scene
+def tip(f):
+    sc.frame_set(f); e = bpy.data.objects["SM_Flag"].evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh()
+    p = tuple(round(c, 4) for c in max(m.vertices, key=lambda v: (v.co.x, v.co.z)).co); e.to_mesh_clear(); return p
+print(sc.frame_start, sc.frame_end, tip(1) == tip(25), tip(1) != tip(7), max(abs(tip(f)[1]) for f in range(1, 25)) > 0.1)
+print(draco.export.to_unity({str(tmp_path)!r}, [r]).splitlines()[1])
+print(json.load(open({str(tmp_path / 'Assets' / 'Draco' / 'Models' / 'Flag_Rig.fbx.draco.json')!r})))
+""")
+    lines = [l for l in out.splitlines() if not l.startswith("FBX version")]
+    assert lines[0] == "1 25 True True True", out  # last frame = first: seamless; it moves in between
+    assert lines[1] == "Flag_Rig.fbx (Generic, clip Flag_Rig_Wave)", out  # not forced to a Humanoid SK_
+    assert lines[2] == "{'loop': True, 'events': []}", out

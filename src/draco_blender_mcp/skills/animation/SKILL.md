@@ -60,6 +60,13 @@ chain (or a list of bone names) over the scene range: the tip trails moves, swin
 (0.15) pulls it back each frame, `damping` (0.4) takes out bounce; floppier ears and hair want 0.08 / 0.25. Keys
 are plain rotations, so they export to Unity. Run it again after changing the body animation.
 
+## Flags, banners, cloth loops
+
+`rig = draco.make.flag(width=1.5, height=1.0, frames=48, sway=12)` builds a flag on a pole as one skinned mesh on a
+bone chain, with a seamless looping wave (the last frame is the first). It costs a few bones at runtime instead of
+a cloth sim. `draco.export.to_unity(project, [rig])` writes `Flag_Rig.fbx` as a Generic rig with Loop Time on. Any
+rig without Mixamo bones goes this way, as one FBX with its clip inside.
+
 ## Mechanical rigs (no skinning)
 
 Doors, wheels, turrets and robots: parent rigid parts to bones or empties

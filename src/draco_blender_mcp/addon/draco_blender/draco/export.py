@@ -530,6 +530,21 @@ def to_unity(project, objects=None, folder="Models", name=None):
     rigs = [o for o in objs if o.type == "ARMATURE"]
     props = [o for o in objs if o.type == "MESH" and not (o.parent and o.parent.type == "ARMATURE")]
     lines, files = [], []
+    for g in [r for r in rigs if "mixamorig:Hips" not in r.data.bones]:  # flags, doors, machines: Generic, clip inside
+        act = g.animation_data.action if g.animation_data else None
+        sc = bpy.context.scene
+        span = sc.frame_start, sc.frame_end
+        if act:
+            sc.frame_start, sc.frame_end = (int(round(x)) for x in act.frame_range)
+        fname = f"{g.name}.fbx"
+        unity_fbx(os.path.join(dest, fname), [g], animations=act is not None, path_mode="STRIP")
+        sc.frame_start, sc.frame_end = span
+        if act:
+            with open(os.path.join(dest, fname + ".draco.json"), "w") as f:
+                json.dump(_clip._unity_info(act), f)
+        files.append(fname)
+        lines.append(f"{fname} (Generic" + (f", clip {act.name}" if act else "") + ")")
+    rigs = [r for r in rigs if "mixamorig:Hips" in r.data.bones]
     for r in rigs:
         sk = r.name if r.name.startswith("SK_") else f"SK_{r.name}"
         clips = _clips(r)

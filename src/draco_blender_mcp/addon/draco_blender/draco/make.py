@@ -877,3 +877,73 @@ def building(rooms, grid=2.0, height=3.0, wall=0.2, name="Building", furnish=Fal
     col["draco_doors"] = sum(1 for v in piece.values() if v == "Wall_Door")
     col["draco_windows"] = sum(1 for v in piece.values() if v == "Wall_Window")
     return col
+
+
+def flag(width=1.5, height=1.0, pole=3.0, frames=48, sway=12.0, bones=6, color=(0.75, 0.1, 0.1, 1), name="Flag"):
+    """A flag on a pole that waves in a seamless loop, baked to a bone chain so it costs nothing at runtime: cloth
+    and pole in one skinned mesh SM_<name>, armature <name>_Rig with clip <name>_Rig_Wave (`frames` long, each
+    bone swinging up to `sway` degrees). draco.export.to_unity exports it as a Generic rig whose clip loops. Returns the rig."""
+    from . import rig as _rig
+
+    top, seg = pole - 0.05, width / bones
+    arm = bpy.data.armatures.new(f"{name}_Rig")
+    r = bpy.data.objects.new(f"{name}_Rig", arm)
+    bpy.context.scene.collection.objects.link(r)
+    bpy.context.view_layer.objects.active = r
+    bpy.ops.object.mode_set(mode="EDIT")
+    root = arm.edit_bones.new("Root")
+    root.head, root.tail = (0, 0, 0), (0, 0, 0.3)
+    prev = root
+    for i in range(bones):
+        b = arm.edit_bones.new(f"Cloth{i + 1}")
+        b.head, b.tail = (i * seg, 0, top - height / 2), ((i + 1) * seg, 0, top - height / 2)
+        b.roll, b.parent, b.use_connect = 0.0, prev, i > 0
+        prev = b
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    bm = bmesh.new()
+    cols, rows = bones * 4, 6
+    grid = [[bm.verts.new((x * width / cols, 0, top - height + z * height / rows)) for z in range(rows + 1)]
+            for x in range(cols + 1)]
+    for x in range(cols):
+        for z in range(rows):
+            bm.faces.new((grid[x][z], grid[x + 1][z], grid[x + 1][z + 1], grid[x][z + 1]))
+    back = bmesh.ops.duplicate(bm, geom=list(bm.faces))["geom"]  # back side: the cloth shows from behind in Unity too
+    bmesh.ops.reverse_faces(bm, faces=[g for g in back if isinstance(g, bmesh.types.BMFace)])
+    cloth = len(bm.verts)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=0.03, radius2=0.03, depth=pole,
+                          matrix=Matrix.Translation((-0.03, 0, pole / 2)))
+    me = bpy.data.meshes.new(f"SM_{name}")
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat.pbr(f"M_{name}", color, roughness=0.8))
+    me.materials.append(mat.pbr(f"M_{name}_Pole", (0.55, 0.55, 0.58, 1), metallic=1.0, roughness=0.4))
+    for p in me.polygons:
+        p.material_index = 1 if p.vertices[0] >= cloth else 0
+    o = bpy.data.objects.new(f"SM_{name}", me)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = r
+    o.modifiers.new("Armature", "ARMATURE").object = r
+    groups = [o.vertex_groups.new(name=n) for n in ["Root"] + [f"Cloth{i + 1}" for i in range(bones)]]
+    for v in me.vertices:
+        if v.index >= cloth or v.co.x <= 1e-6:
+            groups[0].add([v.index], 1.0, "REPLACE")  # pole and the hem on it stay put
+            continue
+        k = min(int(v.co.x / seg), bones - 1)
+        t = v.co.x / seg - k
+        groups[k + 1].add([v.index], 1.0 - 0.5 * t if k + 1 < bones else 1.0, "REPLACE")
+        if k + 1 < bones:
+            groups[k + 2].add([v.index], 0.5 * t, "REPLACE")  # blend into the next bone: no kinks at joints
+
+    act = _rig._start_action(r, "Wave")
+    for i in range(bones):
+        pb = r.pose.bones[f"Cloth{i + 1}"]
+        pb.rotation_mode = "XYZ"
+        amp = math.radians(sway) * (0.5 + 0.5 * i / bones)  # wider towards the free end
+        for k in range(13):  # one full period: the last key repeats the first, so the loop is seamless
+            ph = 2 * math.pi * (k / 12 - i * 0.12)
+            pb.rotation_euler = (0.25 * amp * math.sin(2 * ph), 0, amp * math.sin(ph))
+            pb.keyframe_insert("rotation_euler", frame=1 + frames * k / 12)
+    _rig._loop(r, frames + 1)
+    act["draco_generic"] = True
+    return r
