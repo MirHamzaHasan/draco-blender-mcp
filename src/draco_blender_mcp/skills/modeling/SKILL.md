@@ -14,6 +14,12 @@ description: Game props from primitives and bmesh - blockout, inset and bevel de
 4. `draco.mesh.origin_to_bottom(obj)` so it sits on the floor in the engine.
 5. UVs: primitives have them; scripted meshes need `smart_project` (see below).
 
+## Building to a reference
+
+`draco.ref.load(path, view="front", height=1.8)` puts a photo or concept art in the scene at real size, standing
+on the ground. Load a front and a side view, then build in the matching orthographic views: references show only
+in axis-aligned views, so perspective snapshots stay clean. `view="camera"` puts it behind the scene camera.
+
 ## bmesh recipes
 
 ```python

@@ -77,6 +77,19 @@ def viewport(size=384, frame=True, shading="MATERIAL", overlays=False, fmt="jpeg
     return f"snapshot {size}px attached"
 
 
+def _save_jpeg(canvas, name):
+    """Write a (h, w, 4) float RGBA array to a temp JPEG; returns its path."""
+    h, w = canvas.shape[:2]
+    out = bpy.data.images.new(name, w, h, alpha=False)
+    out.pixels.foreach_set(canvas.ravel())
+    path = os.path.join(tempfile.gettempdir(), f"{name}_{time.time_ns()}.jpg")
+    out.filepath_raw = path
+    out.file_format = "JPEG"
+    out.save()
+    bpy.data.images.remove(out)
+    return path
+
+
 SHEET_VIEWS = {"front": (0, 88), "right": (-90, 88), "top": (0, 0), "3/4": (35, 65)}
 
 
@@ -116,13 +129,7 @@ def sheet(size=768, views=("front", "right", "top", "3/4"), shading="MATERIAL", 
             canvas[y:y + ih, x:x + iw] = px.reshape(ih, iw, 4)
         canvas[h - 1:h + 1, :, :3] = 1.0  # thin white gutters
         canvas[:, w - 1:w + 1, :3] = 1.0
-        out = bpy.data.images.new("draco_sheet", 2 * w, 2 * h, alpha=False)
-        out.pixels.foreach_set(canvas.ravel())
-        path = os.path.join(tempfile.gettempdir(), f"draco_sheet_{time.time_ns()}.jpg")
-        out.filepath_raw = path
-        out.file_format = "JPEG"
-        out.save()
-        bpy.data.images.remove(out)
+        path = _save_jpeg(canvas, "draco_sheet")
     finally:
         for img in imgs:
             bpy.data.images.remove(img)
@@ -131,3 +138,72 @@ def sheet(size=768, views=("front", "right", "top", "3/4"), shading="MATERIAL", 
                 os.remove(p)
     _runtime.add_image(path)
     return f"sheet {2 * w}x{2 * h} attached ({', '.join(str(v) for v in views[:4])})"
+
+
+def compare(view=None, size=512, shading="MATERIAL"):
+    """Reference on the left, the model on the right, one image, same view and framing; view picks the reference (front/side/...)."""
+    import numpy as np
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    from mathutils import Vector
+
+    from . import ref as _ref
+
+    r = _ref._find(view)
+    if r is None:
+        return f"compare failed: no {view + ' ' if view else ''}reference, add one with draco.ref.load"
+    found = _view3d()
+    if not found:
+        return "compare failed: No 3D viewport found"
+    _, area, region = found
+    rv3d = area.spaces.active.region_3d
+    saved = [(a, getattr(rv3d, a)) for a in ("view_perspective", "view_rotation", "view_location", "view_distance")]
+    saved = [(a, v.copy() if hasattr(v, "copy") else v) for a, v in saved]
+    refs = [o for o in bpy.context.scene.objects if "draco_ref" in o and not o.hide_get()]
+    pts = _ref._corners(r)
+    for o in refs:
+        o.hide_set(True)
+    try:
+        # look straight at the reference, the way it faces, with its whole rectangle in frame
+        rv3d.view_perspective = "ORTHO"
+        rv3d.view_rotation = r.matrix_world.to_quaternion()
+        rv3d.view_location = sum(pts, Vector()) / 4
+        rv3d.view_distance = max((pts[1] - pts[0]).length, (pts[3] - pts[0]).length) * 1.2
+        path, err = _capture(size * 2, False, shading, False, "png")
+        if err:
+            return f"compare failed: {err}"
+        px = [location_3d_to_region_2d(region, rv3d, p) for p in pts]
+    finally:
+        for o in refs:
+            o.hide_set(False)
+        for a, v in saved:
+            setattr(rv3d, a, v)
+    shot = bpy.data.images.load(path)
+    tmp = r.data.copy()
+    try:
+        sw, sh = shot.size
+        k = sw / region.width
+        x0, x1 = (max(0, min(sw, round(f(p.x for p in px) * k))) for f in (min, max))
+        y0, y1 = (max(0, min(sh, round(f(p.y for p in px) * k))) for f in (min, max))
+        cw, ch = x1 - x0, y1 - y0
+        if cw < 2 or ch < 2:
+            return "compare failed: reference is out of view"
+        model = np.empty(sw * sh * 4, dtype=np.float32)
+        shot.pixels.foreach_get(model)
+        model = model.reshape(sh, sw, 4)[y0:y1, x0:x1]
+        tmp.scale(cw, ch)
+        pic = np.empty(cw * ch * 4, dtype=np.float32)
+        tmp.pixels.foreach_get(pic)
+        pic = pic.reshape(ch, cw, 4)
+        pic[..., :3] = pic[..., :3] * pic[..., 3:] + (1 - pic[..., 3:])  # transparent -> white
+        canvas = np.ones((ch, 2 * cw + 4, 4), dtype=np.float32)  # 4px white gutter
+        canvas[:, :cw] = pic
+        canvas[:, cw + 4:] = model
+        canvas[..., 3] = 1
+        out = _save_jpeg(canvas, "draco_compare")
+    finally:
+        bpy.data.images.remove(shot)
+        bpy.data.images.remove(tmp)
+        with suppress(OSError):
+            os.remove(path)
+    _runtime.add_image(out)
+    return f"compare {r['draco_ref']} {2 * cw + 4}x{ch} attached (reference left, model right)"

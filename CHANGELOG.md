@@ -4,6 +4,13 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.ref.load(path, view='front', height=2.0)`: a reference photo or concept art in the scene (front, back,
+  left, right/side, top, or behind the scene camera), sized in metres and standing on the ground. References sit
+  in a `References` collection, can't be selected, don't render, and are left out of exports. Tested in bpy 5.0
+  (`tests/test_v06_bpy.py`). (#1)
+- `draco.snap.compare(view)`: the reference on the left, the model on the right in one image, same orthographic
+  view, cropped to the reference rectangle so both panels line up pixel for pixel. Checked live in Blender 5.2.1
+  with front and side references. (#2)
 - README: generator lineup, what baking writes, and before/after snapshots of every bug live testing caught.
 
 ## 0.5.0 (2026-12-02)
