@@ -8,6 +8,9 @@ Each release lists what changed and how it was tested.
   mirrored scale in one call; reports what it fixed, whether the mesh is watertight, and a units hint. (#17)
 - `draco.mesh.remesh(obj, target_faces, mode='quad'|'voxel')`: a cracked 5,120-triangle soup becomes 1,356
   faces, 100% quads (target 1,500); voxel size is derived from surface area so both modes land near the target. (#12)
+- `draco.mat.bake_detail(high, low)`: selected-to-active normal and AO bake with cage extrusion and ray distance
+  from the model size; the normal map is wired into the low-poly material. Checked live in Blender 5.2.1. (#11)
+- Fix: `draco.snap.viewport()` framing no longer leaves the user's viewport zoomed and moved.
 
 ## 0.7.0 (2026-12-02)
 

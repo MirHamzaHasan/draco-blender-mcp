@@ -67,3 +67,35 @@ def test_remesh_voxel_mode_hits_target_roughly():
     out = run("o = draco.make.rock(seed=4, name='R'); print(draco.mesh.remesh(o, target_faces=3000, mode='voxel'))")
     faces = int(out.split("-> ")[1].split()[0])
     assert "voxel)" in out and 1500 <= faces <= 6000, out
+
+
+def _px(path):
+    import numpy as np
+    img = bpy.data.images.load(path); img.colorspace_settings.name = "Non-Color"
+    px = np.empty(img.size[0] * img.size[1] * 4, np.float32); img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return px.reshape(-1, 4)
+
+
+def test_bake_detail_normal_and_ao_onto_decimated_copy(tmp_path):
+    run("draco.scene.clear()")
+    out = run(f"""
+import bmesh, math
+me = bpy.data.meshes.new('High'); hi = bpy.data.objects.new('High', me); bpy.context.scene.collection.objects.link(hi)
+bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=64, radius=1)
+for v in bm.verts:  # sculpt-like bumps
+    v.co *= 1 + 0.04 * math.sin(v.co.x * 14) * math.sin(v.co.y * 14) * math.sin(v.co.z * 14)
+bm.to_mesh(me); bm.free()
+lo = hi.copy(); lo.data = me.copy(); lo.name = 'Low'; bpy.context.scene.collection.objects.link(lo)
+print(draco.mesh.decimate(lo, target_tris=600))
+print(draco.mat.bake_detail(hi, lo, size=128, folder={str(tmp_path)!r}))
+m = lo.material_slots[0].material
+print(any(n.type == 'NORMAL_MAP' for n in m.node_tree.nodes), bpy.context.scene.render.engine)
+""", timeout=300)
+    assert "baked T_Low_Normal.png, T_Low_AO.png (128px)" in out and "True BLENDER_EEVEE" in out, out
+    n = _px(str(tmp_path / "T_Low_Normal.png"))
+    used = n[:, 2] > 0.3  # pixels inside UV islands
+    assert n[used, 2].mean() > 0.8, n[used].mean(axis=0)  # tangent space: mostly blue
+    assert n[used, 0].std() > 0.03 and n[used, 1].std() > 0.03, n[used].std(axis=0)  # bumps came through
+    ao = _px(str(tmp_path / "T_Low_AO.png"))
+    assert ao[used, 0].std() > 0.01 and 0.3 < ao[used, 0].mean() < 1.0, (ao[used, 0].mean(), ao[used, 0].std())

@@ -472,3 +472,76 @@ def to_palette(objects):
         _uv_faces(o, face_uvs)
         n += 1
     return f"{n} mesh{'es' if n != 1 else ''} -> {m.name} ({len(_palette_colors(m))} colours in T_Palette)"
+
+
+def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=None, extrusion=None, ray=None,
+                margin=16):
+    """High-to-low bake: normal (tangent) and AO from a detailed mesh onto its low-poly; cage and ray distance set from size."""
+    import math
+    import os
+
+    from ._runtime import quiet
+
+    high = bpy.data.objects[high] if isinstance(high, str) else high
+    low = bpy.data.objects[low] if isinstance(low, str) else low
+    bad = [m for m in maps if m not in ("normal", "ao")]
+    if bad:
+        raise ValueError(f"maps can be 'normal' and 'ao', not {bad}")
+    name = name or low.name.removeprefix("SM_")
+    folder = _out_folder(folder, "textures")
+    if not low.data.uv_layers:
+        low.data.uv_layers.new(name="UVMap")
+        _edit_uv([low], lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02))
+    if not any(s.material for s in low.material_slots):
+        assign(low, pbr(f"M_{name}", roughness=0.6))
+    diag = max(low.dimensions.length, 1e-3)
+    sc = bpy.context.scene
+    b = sc.render.bake
+    saved = (sc.render.engine, sc.cycles.samples, b.use_selected_to_active, b.cage_extrusion, b.max_ray_distance,
+             b.normal_space, b.margin)
+    sc.render.engine = "CYCLES"
+    b.use_selected_to_active = True
+    b.cage_extrusion = extrusion if extrusion is not None else diag * 0.02
+    b.max_ray_distance = ray if ray is not None else diag * 0.06
+    b.normal_space = "TANGENT"
+    b.margin = margin
+    hidden = high.hide_render
+    high.hide_render = False
+    paths = {}
+    try:
+        for kind in maps:
+            sc.cycles.samples = 32 if kind == "ao" else 4
+            img = bpy.data.images.new(f"T_{name}_{'Normal' if kind == 'normal' else 'AO'}", size, size, alpha=False)
+            img.colorspace_settings.name = "Non-Color"
+            added = []
+            for m in {s.material for s in low.material_slots if s.material}:
+                _nodes_on(m)
+                n = m.node_tree.nodes.new("ShaderNodeTexImage")
+                n.image = img
+                m.node_tree.nodes.active = n
+                added.append((m, n))
+            bpy.ops.object.select_all(action="DESELECT")
+            high.select_set(True)
+            low.select_set(True)
+            bpy.context.view_layer.objects.active = low
+            try:
+                with quiet():
+                    bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "AO", use_selected_to_active=True,
+                                        use_clear=True)
+            finally:
+                for m, n in added:
+                    m.node_tree.nodes.remove(n)
+            path = os.path.join(folder, f"{img.name}.png")
+            img.filepath_raw, img.file_format = path, "PNG"
+            img.save()
+            bpy.data.images.remove(img)
+            paths[kind] = path
+    finally:
+        sc.render.engine, sc.cycles.samples = saved[:2]
+        b.use_selected_to_active, b.cage_extrusion, b.max_ray_distance, b.normal_space, b.margin = saved[2:]
+        high.hide_render = hidden
+    if "normal" in paths:
+        for m in {s.material for s in low.material_slots if s.material}:
+            image_texture(m, paths["normal"], "Normal", non_color=True)
+    return f"{name}: baked {', '.join(os.path.basename(p) for p in paths.values())} ({size}px) from {high.name} in {folder}" + \
+        ("; normal map wired into the material" if "normal" in paths else "")

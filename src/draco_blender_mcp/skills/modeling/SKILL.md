@@ -68,7 +68,7 @@ Keep the original, work on a copy:
 
 | Goal | Approach |
 |---|---|
-| Static game prop | `draco.mesh.decimate(obj, target_tris=...)`, bake normals from the original |
+| Static game prop | `draco.mesh.decimate(low, target_tris=...)`, then `draco.mat.bake_detail(high, low)`: normal + AO maps, cage and ray distance set for you, normal map wired in |
 | Hard-surface | Decimate planar: modifier `decimate_type="DISSOLVE"` |
 | Watertight solid | `draco.mesh.remesh(obj, target_faces=3000, mode="voxel")` |
 | Clean quads (UVs, rigging, sculpt) | `draco.mesh.remesh(obj, target_faces=4000)`: voxel, then QuadriFlow |

@@ -32,6 +32,9 @@ def _capture(size=384, frame=True, shading="MATERIAL", overlays=False, fmt="jpeg
             restore.append((space.shading, "type", space.shading.type))
             restore.append((space.shading, "show_xray", space.shading.show_xray))
             restore.append((space.overlay, "show_overlays", space.overlay.show_overlays))
+            rv3d = space.region_3d  # framing moves the user's view; put it back afterwards
+            restore.append((rv3d, "view_location", rv3d.view_location.copy()))
+            restore.append((rv3d, "view_distance", rv3d.view_distance))
             if shading:
                 space.shading.type = shading
             space.shading.show_xray = False
