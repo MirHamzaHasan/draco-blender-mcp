@@ -4,6 +4,8 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.render.product(obj, path)`: the model on white (or any `bg`) with one soft key shadow through a temporary Cycles
+  shadow catcher. Fill and rim lights cast no shadow, so the background stays clean. (#58)
 - 9:16 clips in one call: `aspect="9:16"` on `draco.render.turntable()` and `draco.render.video()` (size = short side).
   Fixed `turntable()` rendering black frames: it read the studio camera's matrix before Blender updated it and
   pinned the camera at the origin. Fixed `draco.camera.sequence` aiming at where an object was before it moved in the

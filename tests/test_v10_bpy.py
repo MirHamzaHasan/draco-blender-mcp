@@ -551,3 +551,23 @@ print(img.source, tuple(img.size), int((px[..., :3].max(-1) > 0.2).sum()))
     assert lines[2] == "6 4", out
     src, size, lit = lines[3].split(" (")[0], lines[3].split(" (")[1].split(")")[0], int(lines[3].split()[-1])
     assert src == "MOVIE" and size == "64, 114" and lit > 150, out  # the character is on screen, not a black frame
+
+
+def test_product_shot_on_white_with_soft_shadow(tmp_path):
+    out = run(f"""
+import numpy as np
+draco.scene.clear()
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5)); c = bpy.context.object
+draco.mat.assign(c, draco.mat.pbr('M_Red', (0.8, 0.05, 0.05, 1)))
+print(draco.render.product(c, r"{tmp_path / 'p.png'}", size=128, samples=16, preview=False))
+p = draco.render._load(r"{tmp_path / 'p.png'}")
+grey = p[..., :3].max(-1) - p[..., :3].min(-1) < 0.05  # floor and shadow pixels, not the red cube
+v = p[..., 0][grey]
+print(p[0, 0, :3].min() > 0.98, p[0, -1, :3].min() > 0.98, p[..., 3].min() == 1.0)
+print(v.min() < 0.85, ((v > 0.3) & (v < 0.95)).sum() > 100)
+print('DracoFloor' in bpy.data.objects, bpy.context.scene.render.engine)
+""", timeout=180)
+    lines = out.splitlines()
+    assert lines[1] == "True True True", out  # white in front (rows run bottom-up), opaque
+    assert lines[2] == "True True", out  # a shadow, with a soft gradient of greys
+    assert lines[3].startswith("False") and "CYCLES" not in lines[3], out

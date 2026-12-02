@@ -499,3 +499,40 @@ def panorama(path=None, location=None, size=2048, samples=64):
     px = _load(path)
     _preview(px)
     return f"panorama {size}x{size // 2} -> {path}"
+
+
+def product(objects=None, path=None, size=1024, bg="#ffffff", yaw=35, pitch=15, samples=64, preview=True):
+    """Product shot: soft studio light, the model on `bg` (white) with its soft contact shadow (Cycles shadow catcher)."""
+    import bmesh
+
+    keep = _objs(objects)
+    pts = _corners(keep)
+    lo = min(p.z for p in pts)
+    span = max((p - q).length for p in pts for q in pts[:8]) or 1.0
+    me = bpy.data.meshes.new("DracoFloor")
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, size=span * 10)
+    bm.to_mesh(me)
+    bm.free()
+    floor = bpy.data.objects.new("DracoFloor", me)
+    bpy.context.scene.collection.objects.link(floor)
+    floor.location = (sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts), lo)
+    floor.is_shadow_catcher = True
+    path = _out(path, "product")
+    sc = bpy.context.scene
+    saved = sc.cycles.samples
+    try:
+        sc.cycles.samples = samples
+        with _studio(keep | {floor}, (size, size), yaw, pitch, pts=pts, engine="cycles"):
+            for name in ("DracoStudioFill", "DracoStudioRim"):  # one soft key shadow, like a softbox overhead
+                bpy.data.objects[name].data.use_shadow = False
+            _render(path)
+    finally:
+        sc.cycles.samples = saved
+        bpy.data.objects.remove(floor)
+        bpy.data.meshes.remove(me)
+    px = _over(_load(path), bg)
+    _save(px, path)
+    if preview:
+        _preview(px)
+    return f"product {size}x{size} on {bg} -> {path}"
