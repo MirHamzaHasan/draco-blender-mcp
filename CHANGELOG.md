@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.mat.vertex_ao(objects)`: Cycles AO from the whole scene times a height gradient, baked into vertex colours
+  and multiplied into Base Color; exported as COLOR_0 in GLB. A primitives scene with no textures and no lights
+  went from flat to readable form in Eevee, with contact shadows on the ground. (#51)
 - `draco.make.terrain()` and `draco.export.heightmap(obj, path)`: eroded noise terrain, and any terrain mesh
   as a 16-bit RAW (Unity) or PNG heightmap with the import settings to use. Unity 6000.3 imported the RAW
   through its own Import Raw wizard and matched Blender's heights at 8 points, corners included, within 2 mm. (#43)

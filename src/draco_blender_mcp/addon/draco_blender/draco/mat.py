@@ -549,3 +549,62 @@ def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=N
             image_texture(m, paths["normal"], "Normal", non_color=True)
     return f"{name}: baked {', '.join(os.path.basename(p) for p in paths.values())} ({size}px) from {high.name} in {folder}" + \
         ("; wired into the material" if {"normal", "color"} & set(paths) else "")
+
+
+def vertex_ao(objects, distance=1.0, samples=64, gradient=0.3, name="AO"):
+    """Bake ambient occlusion (from the whole scene) times a bottom-dark height gradient into a colour attribute,
+    multiplied into each material's Base Color. Shading with no textures: survives FBX/GLB as vertex colours."""
+    import numpy as np
+
+    from ._runtime import quiet
+
+    objs = _unique_meshes(objects)
+    sc = bpy.context.scene
+    world = sc.world or bpy.data.worlds.new("World")
+    sc.world = world
+    saved = (sc.render.engine, sc.cycles.samples, world.light_settings.distance, sc.render.bake.target)
+    sc.render.engine, sc.cycles.samples, world.light_settings.distance = "CYCLES", samples, distance
+    for o in objs:
+        attr = o.data.color_attributes.get(name) or o.data.color_attributes.new(name, "BYTE_COLOR", "POINT")
+        o.data.color_attributes.active_color = attr
+        if not o.material_slots:
+            assign(o, pbr(f"M_{o.name.removeprefix('SM_')}"))
+    try:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        with quiet():
+            bpy.ops.object.bake(type="AO", target="VERTEX_COLORS", use_clear=True)
+    finally:
+        sc.render.engine, sc.cycles.samples, world.light_settings.distance, sc.render.bake.target = saved
+    for o in objs:
+        attr = o.data.color_attributes[name]
+        col = np.zeros(len(attr.data) * 4, np.float32)
+        attr.data.foreach_get("color", col)
+        col = col.reshape(-1, 4)
+        z = np.array([(o.matrix_world @ v.co).z for v in o.data.vertices])
+        t = (z - z.min()) / np.ptp(z) if np.ptp(z) > 1e-4 else np.ones_like(z)  # flat ground: no gradient
+        col[:, :3] *= (1 - gradient * (1 - t))[:, None]
+        col[:, 3] = 1
+        attr.data.foreach_set("color", col.ravel())
+        for m in {s.material for s in o.material_slots if s.material}:
+            _nodes_on(m)
+            nt = m.node_tree
+            if f"draco_{name}" in nt.nodes:
+                continue
+            # shortcut: other objects sharing this material without the attribute render black; run vertex_ao on them too
+            bsdf = _bsdf(m)
+            ca = nt.nodes.new("ShaderNodeVertexColor")
+            ca.layer_name = name
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.name, mix.data_type, mix.blend_type = f"draco_{name}", "RGBA", "MULTIPLY"
+            mix.inputs["Factor"].default_value = 1.0
+            base = bsdf.inputs["Base Color"]
+            if base.is_linked:
+                nt.links.new(base.links[0].from_socket, mix.inputs["A"])
+            else:
+                mix.inputs["A"].default_value = base.default_value
+            nt.links.new(ca.outputs["Color"], mix.inputs["B"])
+            nt.links.new(mix.outputs["Result"], base)
+    return f"{len(objs)} meshes: AO (distance {distance} m) x height gradient baked into colour attribute '{name}'"

@@ -42,6 +42,14 @@ once. Texture memory is uncompressed RGBA8 with mipmaps; ASTC/ETC2 on the phone 
 - Linked copies (`draco.scene.grid`, `scatter`) let Unity batch identical meshes.
 - Merge static clutter that never moves into one mesh per area.
 
+## Shading with no textures
+
+`draco.mat.vertex_ao(objs, distance=1.5)` bakes ambient occlusion from the whole scene (contact shadows on the
+ground, dark corners) times a bottom-dark height gradient into a colour attribute `AO`, and multiplies it into each
+material's Base Color. Flat colour + vertex AO reads as solid form with no lights and no textures, the cheapest
+mobile look. Detail is only as fine as the mesh: subdivide big flat faces first or the shading smears. In Unity
+the colours arrive as mesh vertex colours; use a shader that multiplies them (URP Simple Lit does not).
+
 ## LODs
 
 `draco.mesh.lod(obj, ratios=(1, 0.5, 0.25))` for anything seen from far away; tiny props need

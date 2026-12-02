@@ -384,3 +384,30 @@ draco.export.heightmap(t, r"{tmp_path / 'h.png'}", resolution=33)
     assert np.abs(raw - z).max() < 0.01, np.abs(raw - z).max()  # edges and corners included
     png = (tmp_path / "h.png").read_bytes()
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and png[16:26] == (33).to_bytes(4, "big") * 2 + b"\x10\x00"  # 16-bit gray
+
+
+def test_vertex_ao_darkens_contact_and_wires_material(tmp_path):
+    out = run(f"""
+import numpy as np
+draco.scene.clear()
+bpy.ops.mesh.primitive_plane_add(size=6); g = bpy.context.object
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5)); c = bpy.context.object
+for o in (g, c):
+    m = o.modifiers.new('s', 'SUBSURF'); m.levels = 3; m.subdivision_type = 'SIMPLE'
+    bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='s')
+print(draco.mat.vertex_ao([g, c], distance=1.0, samples=16))
+def ao(o):
+    a = np.zeros(len(o.data.vertices) * 4); o.data.color_attributes['AO'].data.foreach_get('color', a); return a.reshape(-1, 4)[:, 0]
+d = np.array([max(abs(v.co.x), abs(v.co.y)) for v in g.data.vertices]); z = np.array([v.co.z for v in c.data.vertices])
+print(ao(g)[(d > 0.7) & (d < 0.8)].mean() < 0.9, ao(g)[d > 2.5].mean() > 0.97, ao(c)[z < -0.4].mean() < ao(c)[z > 0.49].mean())
+b = next(n for n in c.material_slots[0].material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+print(b.inputs['Base Color'].links[0].from_node.blend_type, bpy.context.scene.render.engine)
+draco.export.glb(r"{tmp_path / 'ao.glb'}")
+""", timeout=120)
+    lines = out.splitlines()
+    assert lines[1] == "True True True", out  # ground darkens by the cube, open ground and cube top stay lit
+    assert lines[2].startswith("MULTIPLY") and "CYCLES" not in lines[2], out  # engine restored
+    import json, struct
+    b = (tmp_path / "ao.glb").read_bytes()
+    j = json.loads(b[20:20 + struct.unpack("<I", b[12:16])[0]])
+    assert all("COLOR_0" in p["attributes"] for m in j["meshes"] for p in m["primitives"])
