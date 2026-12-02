@@ -2,7 +2,10 @@
 
 Each release lists what changed and how it was tested.
 
-## Unreleased
+## 0.9.0 (2026-12-02)
+
+v0.9 Animation: a clip library, mocap from video, faces with lip sync, spring bones, vehicle rigs, planted feet
+with root motion, clip tools, and a Unity import that now builds a valid Humanoid avatar.
 
 - Clip library: `draco.rig.run` (loop), `jump`, `attack`, `hit` (start and end at rest) and `death` (ends lying
   down), next to `walk` and `idle`. All six export as `SK_Hero@Clip.fbx`; poses checked live in Blender 5.2.1. (#19)
