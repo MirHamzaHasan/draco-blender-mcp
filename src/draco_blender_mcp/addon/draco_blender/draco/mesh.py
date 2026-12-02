@@ -182,3 +182,53 @@ def lightmap_uv(obj, margin=0.02):
         bpy.ops.object.mode_set(mode="OBJECT")
     me.uv_layers.active = me.uv_layers[0]
     return f"{obj.name}: UV maps {[u.name for u in me.uv_layers]}"
+
+
+def repair(obj, merge_distance=0.0001, fill_holes=True, apply_scale=True):
+    """Fix doubles, loose bits, degenerate faces, holes, flipped normals and unapplied scale; reports what changed and if it is watertight."""
+    done = []
+    if apply_scale and (tuple(obj.scale) != (1, 1, 1) or tuple(obj.rotation_euler) != (0, 0, 0)):
+        negative = obj.scale.x * obj.scale.y * obj.scale.z < 0
+        apply_transforms(obj)
+        done.append("applied scale" + (" (was mirrored)" if negative else ""))
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    n = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge_distance)
+    if n - len(bm.verts):
+        done.append(f"merged {n - len(bm.verts)} doubles")
+    n = len(bm.verts)
+    loose = [e for e in bm.edges if not e.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="EDGES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_edges], context="VERTS")
+    if loose or n - len(bm.verts):
+        done.append(f"removed {len(loose)} loose edges, {n - len(bm.verts)} loose verts")
+    n = len(bm.faces)
+    bmesh.ops.dissolve_degenerate(bm, dist=merge_distance, edges=bm.edges[:])
+    if n - len(bm.faces):
+        done.append(f"dissolved {n - len(bm.faces)} degenerate faces")
+    if fill_holes:
+        edges = [e for e in bm.edges if e.is_boundary]
+        if edges:
+            filled = bmesh.ops.holes_fill(bm, edges=edges, sides=0)["faces"]
+            done.append(f"filled {len(filled)} holes ({len(edges)} edges)")
+    bm.faces.ensure_lookup_table()
+    before = [f.normal.copy() for f in bm.faces]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    flipped = sum(1 for f, b in zip(bm.faces, before) if f.normal.dot(b) < 0)
+    if flipped:
+        done.append(f"flipped {flipped} normals")
+    bad = sum(1 for e in bm.edges if not e.is_manifold)
+    watertight = bad == 0 and all(not e.is_boundary for e in bm.edges)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    size = max(obj.dimensions)
+    hint = ""
+    if size > 50:
+        hint = f"; {size:.0f} m across, probably centimetres: obj.scale = (0.01,) * 3 then repair again"
+    elif 0 < size < 0.01:
+        hint = f"; {size * 1000:.1f} mm across, check the units"
+    return (f"repair {obj.name}: {', '.join(done) or 'nothing to fix'}; "
+            f"{'watertight' if watertight else f'not watertight ({bad} non-manifold edges)'}{hint}")

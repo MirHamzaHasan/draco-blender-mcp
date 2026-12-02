@@ -60,7 +60,10 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 ## Imported, generated or scanned meshes
 
-They arrive dense, triangulated and often non-manifold. Keep the original, work on a copy:
+They arrive dense, triangulated and often non-manifold. Start with `draco.mesh.repair(obj)`: it applies
+scale, merges doubles, removes loose bits and degenerate faces, fills holes and makes normals consistent,
+then reports what it did and whether the mesh is watertight (needed for 3D printing and voxel remeshing).
+Keep the original, work on a copy:
 `low = src.copy(); low.data = src.data.copy()`.
 
 | Goal | Approach |

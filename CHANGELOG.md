@@ -2,6 +2,11 @@
 
 Each release lists what changed and how it was tested.
 
+## Unreleased
+
+- `draco.mesh.repair(obj)`: doubles, loose geometry, degenerate faces, holes, flipped normals and unapplied or
+  mirrored scale in one call; reports what it fixed, whether the mesh is watertight, and a units hint. (#17)
+
 ## 0.7.0 (2026-12-02)
 
 Render studio and background jobs.
