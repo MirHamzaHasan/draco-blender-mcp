@@ -714,3 +714,30 @@ print(len(imp), sum(1 for o in imp if o.animation_data and o.animation_data.acti
     assert lines[1] == "6 objects dropped and baked over frames 1-37 37", out  # scene range = the drop, for FBX
     assert lines[2] == "True True True True False", out  # fell, rests on the floor, simulation cleaned up
     assert lines[4] == "6 6 {2.5}", out  # FBX keeps every piece, its fall and the Unity rigidbody tag
+
+
+def test_building_from_three_room_plan():
+    out = run("""
+import math
+draco.scene.clear()
+col = draco.make.building({"living": (0, 0, 3, 2), "kitchen": (3, 0, 2, 2), "bedroom": (0, 2, 3, 2)})
+print(col['draco_doors'], col['draco_windows'], sum('Floor' in o.name for o in col.objects))
+doors = sorted((round(o.location.x), round(o.location.y), round(math.degrees(o.rotation_euler.z))) for o in col.objects if 'Door' in o.name)
+print(doors)
+posts = [(round(o.location.x), round(o.location.y)) for o in col.objects if 'Post' in o.name]
+ends = set()
+for o in col.objects:
+    if 'Wall' in o.name:
+        x, y = round(o.location.x), round(o.location.y); turn = round(math.degrees(o.rotation_euler.z))
+        ends |= {(x, y), (x + 2, y) if turn == 0 else (x, y + 2)}
+print(len(posts) == len(set(posts)), set(posts) == ends, 'SM_Building_Wall' in bpy.data.objects)
+try:
+    draco.make.building({"a": (0, 0, 2, 2), "b": (1, 1, 2, 2)})
+except ValueError as e:
+    print(e)
+""")
+    lines = out.splitlines()
+    assert lines[0] == "3 9 16", out  # 6 + 4 + 6 floor cells
+    assert lines[1] == "[(2, 4, 0), (4, 0, 0), (6, 2, 90)]", out  # living-bedroom, front (south middle), living-kitchen
+    assert lines[2] == "True True False", out  # one post at every wall end, kit originals cleaned up
+    assert lines[3] == "b overlaps a at cell (1, 1)", out

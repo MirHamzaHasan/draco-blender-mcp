@@ -763,3 +763,65 @@ def kit(grid=2.0, height=3.0, wall=0.2, name="Kit"):
         o.location = (i * g * 1.5, -g * 2, 0)
         out[piece] = o
     return out
+
+
+def building(rooms, grid=2.0, height=3.0, wall=0.2, name="Building"):
+    """Rooms to a walled building in one call, from draco.make.kit pieces. rooms = {"living": (x, y, w, d), ...} in grid
+    cells. Each run of wall two rooms share gets a door in its middle. Outside walls alternate plain and window,
+    with a front door in the middle of the south side. Returns the collection."""
+    rooms = dict(rooms) if isinstance(rooms, dict) else {f"room{i + 1}": r for i, r in enumerate(rooms)}
+    owner = {}
+    for rn, (x, y, w, d) in rooms.items():
+        for i in range(x, x + w):
+            for j in range(y, y + d):
+                if (i, j) in owner:
+                    raise ValueError(f"{rn} overlaps {owner[(i, j)]} at cell {(i, j)}")
+                owner[(i, j)] = rn
+    # unit edges: ("x", i, j) runs from (i, j) to (i + 1, j); ("y", i, j) from (i, j) to (i, j + 1)
+    sides = {}
+    for (i, j), rn in owner.items():
+        for e in (("x", i, j), ("x", i, j + 1), ("y", i, j), ("y", i + 1, j)):
+            sides.setdefault(e, []).append(rn)
+    piece = {}
+    shared = {}
+    for e, who in sides.items():
+        if len(who) == 2 and who[0] == who[1]:
+            continue  # inside one room: no wall
+        if len(who) == 2:
+            shared.setdefault(tuple(sorted(who)), []).append(e)
+        else:
+            piece[e] = "Wall"
+    for run in shared.values():
+        run.sort()
+        for e in run:
+            piece[e] = "Wall"
+        piece[run[len(run) // 2]] = "Wall_Door"
+    outside = sorted(e for e, who in sides.items() if len(who) == 1)
+    for k, e in enumerate(outside):
+        piece[e] = "Wall_Window" if k % 2 else "Wall"
+    south = min(j for (a, _, j) in outside if a == "x")
+    front = [e for e in outside if e[0] == "x" and e[2] == south]
+    piece[front[len(front) // 2]] = "Wall_Door"
+
+    col = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(col)
+    k = kit(grid, height, wall, name=name)
+
+    def put(kind, x, y, rot=0.0):
+        o = k[kind].copy()
+        col.objects.link(o)
+        o.location, o.rotation_euler = (x * grid, y * grid, 0), (0, 0, rot)
+
+    for (i, j) in owner:
+        put("Floor", i, j)
+    posts = set()
+    for (a, i, j), kind in piece.items():
+        put(kind, i, j, 0.0 if a == "x" else math.pi / 2)
+        posts |= {(i, j), (i + 1, j) if a == "x" else (i, j + 1)}
+    for p in posts:
+        put("Post", *p)
+    for o in k.values():
+        bpy.data.objects.remove(o)
+    col["draco_doors"] = sum(1 for v in piece.values() if v == "Wall_Door")
+    col["draco_windows"] = sum(1 for v in piece.values() if v == "Wall_Window")
+    return col

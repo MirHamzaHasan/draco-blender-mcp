@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.building(rooms)`: a plan of rooms on the grid becomes floors, walls, posts, a door per shared wall, a
+  front door and windows, built from `draco.make.kit` pieces. A 3-room plan puts its 3 doors in the expected places,
+  with a post at every wall end. Overlapping rooms are refused. Roofs and stairs aren't covered yet. (#40)
 - Destruction: `draco.mesh.fracture(obj, pieces)` makes convex Voronoi chunks with an inside material,
   `draco.physics.drop(chunks)` bakes a rigid-body fall to keyframes, and `draco.physics.rigidbody(chunks, mass)` tags them
   for Unity. The import script (now v3) adds a Rigidbody and a convex MeshCollider. In Unity 6000.3, the baked

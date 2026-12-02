@@ -33,6 +33,10 @@ Keep a 1.8 m capsule named `PlayerScale` in the scene.
   grid points wherever walls meet. Place copies with `o = k["Wall"].copy()` (mesh stays linked) and link them
   to the scene, then `draco.scene.snap(objs, grid=2)` rounds positions to the grid and yaw to 90°.
 - Your own pieces: same rule, origin at a corner or bottom-centre so they snap.
+- Whole floor plan in one call: `draco.make.building({"living": (0, 0, 3, 2), "kitchen": (3, 0, 2, 2)}, grid=2)`, rooms
+  as (x, y, width, depth) in grid cells. Each wall two rooms share gets a door in its middle. Outside walls
+  alternate plain and window, with the front door mid-south. Returns a collection with `draco_doors` and
+  `draco_windows` counts. No roof or stairs yet.
 - `draco.scene.grid(piece, rows, cols, spacing=4)` lays out linked copies (one mesh, many objects).
 - `draco.scene.scatter(rock, 40, area=(30, 30), seed=7, min_distance=1.5)` for natural clutter with
   random yaw and scale. Keep gameplay-critical props placed exactly.
