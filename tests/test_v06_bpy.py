@@ -142,3 +142,30 @@ draco.ref.load({str(tmp_path / 'plain.png')!r}, view='front', height=2.0)
 box('Door', (0.5, 0.2, 1.6)); print(draco.ref.score())
 """)
     assert out.splitlines()[0] == "outline match 100% (front)", out
+
+
+def test_ref_fit_wrong_car_blockout(tmp_path):
+    run("draco.scene.clear()")
+    paths = {v: _png(tmp_path / f"{v}.png", w, h) for v, w, h in (("front", 256, 256), ("side", 512, 256), ("top", 512, 512))}
+    out = run(BOX + f"""
+import time
+t = draco.make.vehicle(seed=1, name='Target')
+silhouette_ref({paths['front']!r}, 'front', t, 3.0); silhouette_ref({paths['side']!r}, 'side', t, 3.0)
+silhouette_ref({paths['top']!r}, 'top', t, 6.0)
+car = draco.make.vehicle(seed=1, name='Car'); bpy.data.objects.remove(t)
+for v in car.data.vertices:  # deliberately wrong: too long, too narrow, cabin far too tall
+    v.co.x *= 0.75; v.co.y *= 1.3; v.co.z += 0.4 * max(0.0, v.co.z - 0.9)
+counts = (len(car.data.vertices), len(car.data.polygons))
+t0 = time.perf_counter(); print(draco.ref.fit()); took = time.perf_counter() - t0
+print('took', round(took, 1), counts == (len(car.data.vertices), len(car.data.polygons)))
+draco.ref._MASKS.clear()
+print(min(int(l.split()[2][:-1]) for l in draco.ref.score().splitlines()))
+print(sorted(o.name for o in draco.export._resolve(None)))
+""", timeout=60)
+    lines = out.splitlines()
+    print(out)
+    assert lines[0].startswith("fit 1 object(s): outline match"), out
+    took, same = lines[4].split()[1:]
+    assert float(took) < 5 and same == "True", out
+    assert int(lines[5]) >= 90, out  # worst view, scored at full res on Blender's own lattice result
+    assert lines[6] == "['Car']", out

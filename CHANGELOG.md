@@ -13,6 +13,9 @@ Each release lists what changed and how it was tested.
   with front and side references. (#2)
 - `draco.ref.score(view)`: outline match between the model's silhouette and each reference as a percentage, with a
   hint such as `model 12% too wide`. Silhouettes are rasterised in numpy, so it needs no viewport. (#3)
+- `draco.ref.fit()`: fits the model's proportions to the references with a 3x3x3 linear lattice (box fit, then hill
+  climbing on silhouette overlap). A deliberately wrong car blockout goes from 61% to 93-99% per view in 4.1 s,
+  topology unchanged. Lattices are left out of exports. (#4)
 - README: generator lineup, what baking writes, and before/after snapshots of every bug live testing caught.
 
 ## 0.5.0 (2026-12-02)

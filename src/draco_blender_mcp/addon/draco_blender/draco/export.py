@@ -22,7 +22,7 @@ def _select(objs):
 
 def _resolve(objects):
     if objects is None:
-        return list(bpy.context.selected_objects) or [o for o in bpy.context.scene.objects if o.parent is None and "draco_ref" not in o]
+        return list(bpy.context.selected_objects) or [o for o in bpy.context.scene.objects if o.parent is None and "draco_ref" not in o and o.type != "LATTICE"]
     return [bpy.data.objects[o] if isinstance(o, str) else o for o in objects]
 
 
