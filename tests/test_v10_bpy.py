@@ -1145,3 +1145,33 @@ o = draco.stairs.straight(steps=10)
 print(o.name, round(o.dimensions.z, 2), round(o.dimensions.y, 2), o.data.materials[0].name)
 """)
     assert out.splitlines()[:2] == ["['stairs']", "SM_Stairs 1.8 2.8 M_Stairs"], out
+
+
+def test_geometry_nodes_building_and_scatter():
+    out = run("""
+import collections
+draco.scene.clear()
+b = draco.nodes.building(width=10, depth=6, floors=4)
+e = b.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh()
+print(collections.Counter(m.materials[p.material_index].name for p in m.polygons)["M_Building_Glass"], tuple(round(v, 1) for v in e.dimensions))
+e.to_mesh_clear()
+draco.nodes.set_input(b.modifiers[0], "Floors", 6)
+print(round(b.evaluated_get(bpy.context.evaluated_depsgraph_get()).dimensions.z, 1))
+bpy.ops.mesh.primitive_plane_add(size=20); g = bpy.context.object
+col = bpy.data.collections.new("Nature"); bpy.context.scene.collection.children.link(col)
+for o in (draco.make.tree(seed=1), draco.make.rock(seed=2)):
+    for c in o.users_collection: c.objects.unlink(o)
+    col.objects.link(o)
+bpy.context.view_layer.layer_collection.children["Nature"].exclude = True
+draco.nodes.scatter(g, col, density=0.3, seed=3, scale=(0.8, 1.2))
+dg = bpy.context.evaluated_depsgraph_get()
+inst = [(i.object.name, i.matrix_world.to_scale().x) for i in dg.object_instances if i.is_instance and i.parent and i.parent.name == g.name]
+print(90 < len(inst) < 150, sorted({n for n, s in inst}), 0.8 <= min(s for n, s in inst) and max(s for n, s in inst) <= 1.2)
+draco.mesh.bake_modifiers(g)
+print(len(g.data.polygons) > 1000, len(g.modifiers))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "48 (10.0, 6.0, 12.0)", out
+    assert lines[1] == "18.0", out
+    assert lines[2] == "True ['SM_Rock_2', 'SM_Tree_1'] True", out
+    assert lines[3] == "True 0", out

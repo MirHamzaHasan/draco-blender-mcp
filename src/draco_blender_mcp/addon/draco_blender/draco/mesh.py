@@ -76,6 +76,15 @@ def bake_modifiers(obj):
     states = [(m, m.show_viewport) for m in keep]
     for m in keep:
         m.show_viewport = False
+    realize = None
+    if any(m.type == "NODES" for m in obj.modifiers):  # Geometry Nodes instances (scatter) only count once realized
+        from .nodes import _group
+
+        realize, gin, gout = _group("DracoRealize", [])
+        r = realize.nodes.new("GeometryNodeRealizeInstances")
+        realize.links.new(gin.outputs[0], r.inputs[0])
+        realize.links.new(r.outputs[0], gout.inputs[0])
+        obj.modifiers.new("DracoRealize", "NODES").node_group = realize
     deps = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(obj.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
     for m, v in states:
@@ -83,6 +92,8 @@ def bake_modifiers(obj):
     old = obj.data
     for m in [m for m in obj.modifiers if m.type != "ARMATURE"]:
         obj.modifiers.remove(m)
+    if realize is not None:
+        bpy.data.node_groups.remove(realize)
     obj.data = me
     if old.users == 0:
         bpy.data.meshes.remove(old)

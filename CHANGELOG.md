@@ -4,6 +4,13 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Geometry Nodes helpers: `draco.nodes.scatter()` (instances from an object or a random pick from a collection, upright,
+  random yaw and size, per-m2 density) and `draco.nodes.building()` (a block with a recessed window per bay and
+  floor), both live modifiers with named inputs. `draco.nodes.set_input(mod, name, value)` sets those inputs on any
+  version: Blender 5.2 moved them from `mod[id]` to `mod.properties.inputs`. `draco.mesh.bake_modifiers` now realizes
+  Geometry Nodes instances, so scatters reach FBX. Same results on Blender 5.0.1 and 5.2.1: 48 windows for 10 x 6 m by
+  4 floors, 18 m after Floors is set to 6, about 120 instances at 0.3/m2 on 400 m2, and wall and glass materials intact
+  through FBX and glTF. Not run on 4.2. (#37)
 - Community plugins: a folder with `helpers.py` and/or `SKILL.md` in `~/.draco-blender-mcp/plugins/` (or a
   `DRACO_BLENDER_PLUGINS` path) becomes `draco.<folder>` in Blender and a skill on the server. `search`, the helper
   list in the server instructions and the knowledge graph pick it up. A sample `plugins/stairs` is tested in both: search
