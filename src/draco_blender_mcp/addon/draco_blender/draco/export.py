@@ -132,6 +132,53 @@ def usd(path, objects=None, animations=True):
         )
     return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
 
+
+def stl(path, objects=None):
+    """Binary STL for printing, in millimetres (slicers read STL numbers as mm), modifiers applied."""
+    objs = _resolve(objects)
+    names = _select(objs)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with quiet():
+        bpy.ops.wm.stl_export(filepath=path, export_selected_objects=True, global_scale=1000.0, apply_modifiers=True,
+                              forward_axis="Y", up_axis="Z")
+    return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
+
+
+def threemf(path, objects=None):
+    """3MF for printing: one object per mesh in millimetres, world placement baked, triangulated."""
+    import zipfile
+
+    deps = bpy.context.evaluated_depsgraph_get()
+    parts, items = [], []
+    for i, o in enumerate([o for o in _resolve(objects) if o.type == "MESH"], 1):
+        ev = o.evaluated_get(deps)
+        me = ev.to_mesh()
+        me.calc_loop_triangles()
+        m = o.matrix_world
+        vs = "".join('<vertex x="%.4f" y="%.4f" z="%.4f"/>' % tuple(c * 1000 for c in m @ v.co) for v in me.vertices)
+        ts = "".join('<triangle v1="%d" v2="%d" v3="%d"/>' % tuple(t.vertices) for t in me.loop_triangles)
+        ev.to_mesh_clear()
+        name = o.name.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+        parts.append(f'<object id="{i}" name="{name}" type="model"><mesh><vertices>{vs}</vertices>'
+                     f'<triangles>{ts}</triangles></mesh></object>')
+        items.append(f'<item objectid="{i}"/>')
+    if not parts:
+        raise ValueError("no meshes to export")
+    model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+             f'<resources>{"".join(parts)}</resources><build>{"".join(items)}</build></model>')
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/'
+                   'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.'
+                   'relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-'
+                   '3dmodel+xml"/></Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/'
+                   'package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.'
+                   'microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+        z.writestr("3D/3dmodel.model", model)
+    return f"{path} ({len(parts)} objects, {os.path.getsize(path) // 1024} KB)"
+
 _VIEWER = """<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__NAME__</title>

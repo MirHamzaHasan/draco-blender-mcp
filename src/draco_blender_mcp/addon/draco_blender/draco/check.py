@@ -160,3 +160,50 @@ def asset_report(path=None, objects=None):
     lines.append(f"total: {total['tris']} tris, {total['draw_calls']} draw calls, {total['textures']} textures "
                  f"{total['texture_mb']} MB" + (f"; report: {path}" if path else ""))
     return "\n".join(lines)
+
+
+def printable(obj, min_wall=0.8, overhang=45, unit="mm"):
+    """3D-print check: open edges, walls thinner than min_wall, overhangs past `overhang` degrees, volume. Sizes in unit."""
+    import math
+
+    from mathutils.bvhtree import BVHTree
+
+    from .mesh import UNITS
+
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    k = UNITS[unit]
+    bm = bmesh.new()
+    bm.from_object(obj, bpy.context.evaluated_depsgraph_get())
+    bm.transform(obj.matrix_world)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.normal_update()
+    open_edges = sum(1 for e in bm.edges if not e.is_manifold)
+    tree = BVHTree.FromBMesh(bm)
+    zmin = min(v.co.z for v in bm.verts)
+    thin, thin_area, thinnest, over_area, area = 0, 0.0, None, 0.0, 0.0
+    limit = -math.cos(math.radians(90 - overhang))
+    for f in bm.faces:
+        a = f.calc_area()
+        area += a
+        c, n = f.calc_center_median(), f.normal
+        # thickness: shoot a ray inward from just under the surface to the opposite wall
+        hit = tree.ray_cast(c - n * 1e-5, -n, min_wall * k * 4)
+        if hit[0] is not None:
+            t = (hit[0] - c).length
+            if t < min_wall * k:
+                thin += 1
+                thin_area += a
+                thinnest = t if thinnest is None else min(thinnest, t)
+        if n.z < limit and min(v.co.z for v in f.verts) > zmin + 1e-4:
+            over_area += a
+    vol = bm.calc_volume(signed=True) / k ** 3 if not open_edges else None
+    bm.free()
+    lines = [f"{obj.name}: " + ("watertight" if not open_edges else f"NOT watertight: {open_edges} open edges")]
+    if vol is not None:
+        lines.append(f"volume {vol:.1f} {unit}3" + (" (normals inside out)" if vol < 0 else ""))
+    lines.append(f"thin walls: {thin} faces, {thin_area / area:.0%} of the surface under {min_wall} {unit}"
+                 + (f", thinnest {thinnest / k:.2f} {unit}" if thinnest is not None else "") if thin else
+                 f"no walls under {min_wall} {unit}")
+    lines.append(f"overhangs past {overhang} deg: {over_area / area:.0%} of the surface (needs supports)" if over_area
+                 else f"no overhangs past {overhang} deg")
+    return "\n".join(lines)

@@ -4,6 +4,11 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- 3D printing: `draco.check.printable(obj)` reports watertightness, volume, walls under `min_wall` and overhangs;
+  `draco.mesh.hollow(obj, wall=2)`; `draco.export.threemf()` and `stl()` in millimetres. A 30 mm block with a
+  0.5 mm fin and a shelf reports the fin (thinnest 0.50 mm) and the shelf's underside; a hollowed 20 mm cube
+  measures 3904 mm3 with 2.00 mm walls. lib3mf 2.5 reads the 3MF in strict mode with no warnings, both
+  objects manifold and oriented. (#46)
 - `draco.make.logo()`: an SVG, a line of text, or a traced PNG becomes one extruded, bevelled, closed mesh,
   exactly `size` wide, with SVG colours as materials. A ring-and-star SVG gives 492 tris; a traced PNG of a ring
   and a holed square gives 416 tris with both holes kept; all are manifold with outward normals. (#42, #48)

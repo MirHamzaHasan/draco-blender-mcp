@@ -297,3 +297,35 @@ print(len(bpy.data.curves), sorted(o.name for o in bpy.data.objects))
     assert lines[1].startswith("SM_Text_Draco 2.0 True True"), out
     assert lines[2] == "SM_badge 2.0 True True 0 True", out  # traced ring and holed square: both holes survive
     assert lines[3] == "0 ['SM_Logo', 'SM_Text_Draco', 'SM_badge']", out  # no curves left behind
+
+
+def test_print_checks_hollow_and_3mf(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    out = run(f"""
+draco.scene.clear()
+bpy.ops.mesh.primitive_cube_add(size=0.03, location=(0, 0, 0.015)); base = bpy.context.object; base.name = 'Base'
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.01, 0.04)); fin = bpy.context.object; fin.scale = (0.02, 0.0005, 0.02)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0.025, 0, 0.025)); shelf = bpy.context.object; shelf.scale = (0.02, 0.02, 0.004)
+for o in (fin, shelf):
+    m = base.modifiers.new('U', 'BOOLEAN'); m.operation = 'UNION'; m.object = o; m.solver = 'EXACT'
+    bpy.context.view_layer.objects.active = base; bpy.ops.object.modifier_apply(modifier=m.name); bpy.data.objects.remove(o)
+print(draco.check.printable(base))
+bpy.ops.mesh.primitive_cube_add(size=0.02, location=(0.08, 0, 0.01)); box = bpy.context.object; box.name = 'Box'
+draco.mesh.hollow(box, wall=2.0); print(draco.check.printable(box, min_wall=2.5))
+draco.export.threemf(r"{tmp_path / 'p.3mf'}", [base, box]); draco.export.stl(r"{tmp_path / 'p.stl'}", [box])
+draco.scene.clear(); bpy.ops.wm.stl_import(filepath=r"{tmp_path / 'p.stl'}"); print(tuple(round(v, 2) for v in bpy.context.object.dimensions))
+""")
+    lines = [l for l in out.splitlines() if not l.startswith(("Timer", "STL"))]
+    assert lines[:4] == ["Base: watertight", "volume 28800.0 mm3",
+                         "thin walls: 4 faces, 11% of the surface under 0.8 mm, thinnest 0.50 mm",
+                         "overhangs past 45 deg: 5% of the surface (needs supports)"], out
+    assert lines[5] == "volume 3904.0 mm3" and lines[6].endswith("thinnest 2.00 mm"), out  # 20 mm cube, 2 mm walls
+    assert lines[8] == "(20.0, 20.0, 20.0)", out  # STL in millimetres
+    z = zipfile.ZipFile(tmp_path / "p.3mf")
+    assert {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"} <= set(z.namelist())
+    model = ET.fromstring(z.read("3D/3dmodel.model"))
+    ns = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+    assert model.get("unit") == "millimeter" and len(model.findall(".//m:object", ns)) == 2
+    xs = [float(v.get("x")) for v in model.findall(".//m:vertex", ns)]
+    assert max(xs) == 90.0 and min(xs) == -15.0  # world placement baked, in mm

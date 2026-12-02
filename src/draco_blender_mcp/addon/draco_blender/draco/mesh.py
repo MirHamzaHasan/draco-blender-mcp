@@ -24,6 +24,17 @@ def apply_transforms(obj, location=False, rotation=True, scale=True):
 UNITS = {"mm": 0.001, "cm": 0.01, "m": 1.0, "in": 0.0254, "ft": 0.3048}
 
 
+def hollow(obj, wall=2.0, unit="mm"):
+    """Hollow a closed mesh for printing: an inner shell `wall` thick (saves resin/filament; add a drain hole yourself)."""
+    m = obj.modifiers.new("Hollow", "SOLIDIFY")
+    m.thickness = wall * UNITS[unit] / max(obj.scale)
+    m.offset = -1.0  # grow inward, keep the outside exactly where it was
+    m.use_even_offset = True
+    _select_only(obj)
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    return obj
+
+
 def set_size(obj, x=None, y=None, z=None, unit="mm", uniform=False):
     """Make a mesh exactly x/y/z long (in unit) along its own axes, scale baked in; uniform=True scales all axes by one given size."""
     import mathutils

@@ -48,6 +48,14 @@ and bakes the scale in (`uniform=True` with one size keeps proportions). `draco.
 digits=2)` reports size, surface area and volume per mesh; open meshes get no volume. Units: mm, cm, m,
 in, ft. Blender works in metres, so 1 mm is 0.001.
 
+## 3D printing
+
+Model in metres at real size (`set_size(..., unit="mm")`), then `print(draco.check.printable(obj, min_wall=0.8))`:
+watertight or not, volume, walls thinner than `min_wall` mm with the thinnest, and overhang area past 45 deg
+(the bed face is skipped). `draco.mesh.hollow(obj, wall=2)` leaves a 2 mm shell (add a drain hole for resin).
+Export `draco.export.threemf("part.3mf", objs)` (millimetres, placement kept) or `draco.export.stl(path)`
+(numbers in mm, what slicers expect).
+
 ## bmesh recipes
 
 ```python
