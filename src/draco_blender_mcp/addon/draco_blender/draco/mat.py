@@ -162,3 +162,313 @@ def preset(name, kind, scale=1.0, colors=None):
         links.new(fac_out, bn.inputs["Height"])
         links.new(bn.outputs["Normal"], b.inputs["Normal"])
     return m
+
+
+# --- baking: procedural / multi-material -> image textures Unity can use -------------------------
+
+# colour and roughness are baked as emission of the Principled input itself, so glass and metal keep
+# their real base colour (Blender's diffuse-colour pass turns them black)
+_BAKE = {"color": ("Base Color", "BaseColor"), "roughness": ("Roughness", "Roughness"), "normal": (None, "Normal")}
+
+
+def _emit_input(m, socket_name):
+    """Temporarily wire a Principled input into an Emission shader on the output. Returns an undo list."""
+    nt = m.node_tree
+    nodes, links = nt.nodes, nt.links
+    out = next((n for n in nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None) or \
+        next((n for n in nodes if n.type == "OUTPUT_MATERIAL"), None)
+    b = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if out is None:
+        return []
+    old = [l.from_socket for l in out.inputs["Surface"].links]
+    em = nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 1.0
+    if b is not None:
+        src = b.inputs[socket_name]
+        if src.links:
+            links.new(src.links[0].from_socket, em.inputs["Color"])
+        else:
+            v = src.default_value
+            em.inputs["Color"].default_value = (*v[:3], 1) if hasattr(v, "__len__") else (v, v, v, 1)
+    else:
+        em.inputs["Color"].default_value = (*m.diffuse_color[:3], 1)
+    links.new(em.outputs["Emission"], out.inputs["Surface"])
+    return [(m, em, out, old)]
+
+
+def _emit_restore(undo):
+    for m, em, out, old in undo:
+        links = m.node_tree.links
+        m.node_tree.nodes.remove(em)
+        for s in old:
+            links.new(s, out.inputs["Surface"])
+
+
+def _out_folder(folder, sub):
+    import os
+    import tempfile
+
+    if folder is None:
+        base = os.path.dirname(bpy.data.filepath) if bpy.data.filepath else tempfile.gettempdir()
+        folder = os.path.join(base, sub)
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def _unique_meshes(objects):
+    seen, out = set(), []
+    for o in objects:
+        o = bpy.data.objects[o] if isinstance(o, str) else o
+        if o.type == "MESH" and o.data not in seen:
+            seen.add(o.data)
+            out.append(o)
+    return out
+
+
+def _edit_uv(objs, op):
+    from ._runtime import quiet
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    with quiet():
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        op()
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def _bake(objs, name, size, folder, maps, margin):
+    import math
+    import os
+
+    from ._runtime import quiet
+
+    objs = _unique_meshes(objs)
+    if not objs:
+        return "nothing to bake: no meshes"
+    bad = [m for m in maps if m not in _BAKE]
+    if bad:
+        raise ValueError(f"maps can be {sorted(_BAKE)}, not {bad}")
+    sc = bpy.context.scene
+    saved = (sc.render.engine, sc.cycles.samples if hasattr(sc, "cycles") else None)
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = 4  # a few samples per pixel anti-alias fine patterns like bricks
+    folder = _out_folder(folder, "textures")
+    blank = None
+    for o in objs:
+        if not any(s.material for s in o.material_slots):
+            blank = blank or pbr("M_DracoBlank")
+            assign(o, blank)
+        me = o.data
+        if not me.uv_layers:
+            me.uv_layers.new(name="UVMap")
+        me.uv_layers.active = me.uv_layers[0]
+        src = me.uv_layers.new(name="DracoSrcUV")  # keeps the old layout for sampling
+        src.active_render = True
+        me.uv_layers.active = me.uv_layers[0]  # the bake writes here
+    # one shared, non-overlapping layout across every object
+    _edit_uv(objs, lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.01))
+    paths = {}
+    try:
+        for kind in maps:
+            socket, label = _BAKE[kind]
+            img = bpy.data.images.new(f"T_{name}_{label}", size, size, alpha=False)
+            if kind != "color":
+                img.colorspace_settings.name = "Non-Color"
+            added = []
+            for m in {s.material for o in objs for s in o.material_slots if s.material}:
+                _nodes_on(m)
+                n = m.node_tree.nodes.new("ShaderNodeTexImage")
+                n.image = img
+                m.node_tree.nodes.active = n
+                added.append((m, n))
+            bpy.ops.object.select_all(action="DESELECT")
+            for o in objs:
+                o.select_set(True)
+            bpy.context.view_layer.objects.active = objs[0]
+            undo = []
+            try:
+                if socket:
+                    for m, _ in added:
+                        undo += _emit_input(m, socket)
+                with quiet():
+                    if socket:
+                        bpy.ops.object.bake(type="EMIT", margin=margin, use_clear=True)
+                    else:
+                        bpy.ops.object.bake(type="NORMAL", margin=margin, use_clear=True)
+            finally:
+                _emit_restore(undo)
+                for m, n in added:
+                    m.node_tree.nodes.remove(n)
+            path = os.path.join(folder, f"T_{name}_{label}.png")
+            img.filepath_raw = path
+            img.file_format = "PNG"
+            img.save()
+            paths[kind] = path
+    finally:
+        sc.render.engine = saved[0]
+        if saved[1] is not None:
+            sc.cycles.samples = saved[1]
+        for o in objs:
+            me = o.data
+            me.uv_layers[0].active_render = True
+            if "DracoSrcUV" in me.uv_layers:
+                me.uv_layers.remove(me.uv_layers["DracoSrcUV"])
+    m = bpy.data.materials.get(f"M_{name}")
+    if m is not None:
+        bpy.data.materials.remove(m)
+    m = pbr(f"M_{name}", roughness=0.8)
+    if "color" in paths:
+        image_texture(m, paths["color"], "Base Color")
+    if "roughness" in paths:
+        image_texture(m, paths["roughness"], "Roughness", non_color=True)
+    if "normal" in paths:
+        image_texture(m, paths["normal"], "Normal", non_color=True)
+    for o in objs:
+        assign(o, m)
+    files = ", ".join(os.path.basename(p) for p in paths.values())
+    return f"M_{name}: {len(objs)} mesh{'es' if len(objs) != 1 else ''}, 1 material, {size}px ({files}) in {folder}"
+
+
+def bake(obj, size=1024, maps=("color",), folder=None, name=None, margin=8):
+    """Bake an object's materials (procedural or several) into image textures and one material for Unity; maps: color, roughness, normal."""
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    base = name or obj.name.removeprefix("SM_")
+    return _bake([obj], base, size, folder, maps, margin)
+
+
+def atlas(objects, name="Atlas", size=2048, maps=("color",), folder=None, margin=8):
+    """Pack many objects' materials into one shared texture and one material (one draw call batch on mobile)."""
+    return _bake(list(objects), name, size, folder, maps, margin)
+
+
+# --- palette: one tiny texture + one material for a whole low-poly game --------------------------
+
+PALETTE = {
+    "white": (0.85, 0.85, 0.82), "light": (0.6, 0.6, 0.58), "stone": (0.32, 0.32, 0.31), "dark": (0.04, 0.04, 0.05),
+    "wood": (0.33, 0.18, 0.08), "dark_wood": (0.15, 0.07, 0.03), "brick": (0.5, 0.14, 0.08), "roof": (0.45, 0.06, 0.04),
+    "sand": (0.72, 0.6, 0.38), "yellow": (0.95, 0.7, 0.08), "orange": (0.9, 0.3, 0.04), "grass": (0.12, 0.35, 0.06),
+    "leaf": (0.05, 0.22, 0.04), "water": (0.03, 0.25, 0.45), "sky": (0.35, 0.6, 0.85), "pink": (0.9, 0.35, 0.5),
+    "skin": (0.8, 0.5, 0.35), "blue": (0.05, 0.12, 0.6), "red": (0.7, 0.03, 0.03), "purple": (0.3, 0.08, 0.5),
+}
+_GRID = 8  # 8 x 8 cells = 64 colours
+
+
+def _srgb(c):
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def _palette_colors(m):
+    import json
+
+    return [tuple(c) for c in json.loads(m.get("draco_palette", "[]"))]
+
+
+def _palette_paint_image(m, img):
+    import numpy as np
+
+    cols = _palette_colors(m)
+    size = img.size[0]
+    cell = size // _GRID
+    px = np.zeros((size, size, 4), dtype=np.float32)
+    px[..., 3] = 1.0
+    for i, c in enumerate(cols):
+        x, y = i % _GRID, i // _GRID
+        px[y * cell:(y + 1) * cell, x * cell:(x + 1) * cell, :3] = [_srgb(v) for v in c[:3]]
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+    if img.filepath_raw:
+        img.save()
+
+
+def palette(name="M_Palette", size=256, folder=None):
+    """Get or create the shared palette material: one small texture of flat colours (T_Palette.png), point-filtered."""
+    import json
+    import os
+
+    m = bpy.data.materials.get(name)
+    if m is not None and m.get("draco_palette"):
+        return m
+    m = pbr(name, roughness=0.85)
+    m["draco_palette"] = json.dumps([list(c) for c in PALETTE.values()])
+    img = bpy.data.images.get("T_Palette") or bpy.data.images.new("T_Palette", size, size, alpha=False)
+    img.filepath_raw = os.path.join(_out_folder(folder, "textures"), "T_Palette.png")
+    img.file_format = "PNG"
+    _palette_paint_image(m, img)
+    tex = image_texture(m, img.filepath_raw, "Base Color")
+    tex.interpolation = "Closest"
+    return m
+
+
+def _cell_uv(m, color):
+    """UV centre of a palette cell; named colour, or an RGB that gets added if new."""
+    import json
+
+    cols = _palette_colors(m)
+    if isinstance(color, str):
+        if color not in PALETTE:
+            raise ValueError(f"unknown colour {color!r}; use one of {sorted(PALETTE)} or an RGB tuple")
+        rgb = PALETTE[color]
+    else:
+        rgb = tuple(round(float(v), 3) for v in color[:3])
+    try:
+        i = next(k for k, c in enumerate(cols) if max(abs(a - b) for a, b in zip(c, rgb)) < 0.01)
+    except StopIteration:
+        if len(cols) >= _GRID * _GRID:  # full: nearest existing colour
+            i = min(range(len(cols)), key=lambda k: sum((a - b) ** 2 for a, b in zip(cols[k], rgb)))
+        else:
+            cols.append(rgb)
+            m["draco_palette"] = json.dumps([list(c) for c in cols])
+            img = bpy.data.images.get("T_Palette")
+            if img is not None:
+                _palette_paint_image(m, img)
+            i = len(cols) - 1
+    x, y = i % _GRID, i // _GRID
+    return ((x + 0.5) / _GRID, (y + 0.5) / _GRID)
+
+
+def _uv_faces(obj, face_uvs):
+    me = obj.data
+    uv = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name="UVMap")
+    for p, (u, v) in face_uvs:
+        for li in me.polygons[p].loop_indices:
+            uv.data[li].uv = (u, v)
+
+
+def paint(obj, color, faces=None):
+    """Colour an object (or face indices) from the palette: named colour like 'brick' or any RGB. One material per object."""
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    m = palette()
+    if list(obj.data.materials) != [m]:
+        assign(obj, m)
+    uv = _cell_uv(m, color)
+    idx = range(len(obj.data.polygons)) if faces is None else faces
+    _uv_faces(obj, [(i, uv) for i in idx])
+    return obj
+
+
+def _base_color(m):
+    if m is None:
+        return (0.8, 0.8, 0.8)
+    if m.node_tree is not None:
+        b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b is not None:
+            return tuple(b.inputs["Base Color"].default_value[:3])
+    return tuple(m.diffuse_color[:3])
+
+
+def to_palette(objects):
+    """Convert objects to the one palette material, keeping each face's material colour (flat colours, 1 draw call)."""
+    objs = _unique_meshes(objects)
+    m = palette()
+    n = 0
+    for o in objs:
+        mats = [s.material for s in o.material_slots]
+        cells = [_cell_uv(m, _base_color(x)) for x in mats] or [_cell_uv(m, (0.8, 0.8, 0.8))]
+        face_uvs = [(p.index, cells[min(p.material_index, len(cells) - 1)]) for p in o.data.polygons]
+        assign(o, m)
+        _uv_faces(o, face_uvs)
+        n += 1
+    return f"{n} mesh{'es' if n != 1 else ''} -> {m.name} ({len(_palette_colors(m))} colours in T_Palette)"

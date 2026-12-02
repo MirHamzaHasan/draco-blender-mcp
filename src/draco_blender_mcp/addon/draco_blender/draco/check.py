@@ -14,6 +14,16 @@ def _is_collider(o):
     return bool(re.search(r"_Collider$", o.name) or o.name.startswith(("UCX_", "UBX_", "USP_")))
 
 
+def _moves(o):
+    """Animated, skinned, or parented to something that moves: its transform is part of the animation."""
+    while o is not None:
+        if (o.animation_data and o.animation_data.action) or o.type == "ARMATURE" or \
+                any(m.type == "ARMATURE" for m in getattr(o, "modifiers", [])):
+            return True
+        o = o.parent
+    return False
+
+
 def report(objects=None, max_tris=MOBILE_PROP_TRIS, max_materials=2):
     """Flag problems before export: tri budget, missing UVs, n-gons, unapplied scale, material count."""
     objs = objects or [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -39,7 +49,8 @@ def report(objects=None, max_tris=MOBILE_PROP_TRIS, max_materials=2):
         if ngons:
             issues.append(f"{ngons} n-gons")
         # Linked copies (shared mesh) keep rotation/scale on purpose: that's their placement.
-        if len(users) == 1 and (any(abs(v - 1.0) > 1e-4 for v in o.scale) or any(abs(r) > 1e-4 for r in o.rotation_euler)):
+        # Animated and skinned objects keep theirs too: it's what the animation moves.
+        if len(users) == 1 and not _moves(o) and (any(abs(v - 1.0) > 1e-4 for v in o.scale) or any(abs(r) > 1e-4 for r in o.rotation_euler)):
             issues.append("unapplied rot/scale")
         if len(o.material_slots) > max_materials:
             issues.append(f"{len(o.material_slots)} materials")
@@ -62,9 +73,9 @@ def fix(objects=None, max_tris=MOBILE_PROP_TRIS):
         if o.type != "MESH" or _is_collider(o) or o.data in seen:
             continue
         seen.add(o.data)
-        if o.data.users == 1:
+        if o.data.users == 1 and not _moves(o):  # never bake an animated pose into the mesh
             _mesh.apply_transforms(o)
-        if o.modifiers:
+        if any(m.type != "ARMATURE" for m in o.modifiers):
             _mesh.bake_modifiers(o)
         _mesh.cleanup(o)
         _mesh.triangulate(o, ngons_only=True)

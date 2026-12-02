@@ -42,11 +42,33 @@ carries no procedural nodes.
   walls and floors; small ones repeat visibly.
 - Roughness, metallic and normal images must be Non-Color.
 
+## Baking for Unity
+
+Procedural nodes and several materials per object don't survive FBX. Bake them:
+
+- `draco.mat.bake(obj, size=1024, maps=("color", "roughness", "normal"))` writes `T_<name>_BaseColor.png`
+  (and the other maps), gives the object a fresh non-overlapping UV layout and one `M_<name>` material.
+- `draco.mat.atlas([a, b, c], name="Village", size=2048)` does the same for many objects into one shared
+  texture and one material, so Unity can batch them.
+- Textures land next to the .blend (or a temp `textures` folder until it's saved); pass `folder=` to choose.
+- Texel density: an atlas shares its pixels, so fine patterns (real-size bricks) turn into stripes. Use a
+  bigger pattern (`preset("Walls", "brick", scale=0.4)`), bake big surfaces on their own, or raise `size`.
+- Glass and metal keep their colour: colour and roughness are baked straight from the material inputs.
+
+## Palette style (one material for a whole game)
+
+- `draco.mat.palette()` is a 256px texture of flat colours (`T_Palette.png`) and one material, `M_Palette`.
+- `draco.mat.paint(obj, "brick")` colours an object, `faces=[...]` part of it. Names: white, light, stone,
+  dark, wood, dark_wood, brick, roof, sand, yellow, orange, grass, leaf, water, sky, pink, skin, blue, red,
+  purple; any RGB tuple adds a new swatch (64 max).
+- `draco.mat.to_palette(objs)` converts existing objects, keeping each face's material colour.
+- Every `draco.make.*` prop already uses it.
+
 ## For mobile
 
 Each material slot is a draw call in Unity. Aim for 1 material per prop, 2 at most
 (`draco.check.report(max_materials=2)` flags more). Share materials across props, and pack small
-props onto one texture atlas when a scene has many of them.
+props onto one texture atlas when a scene has many of them (`draco.mat.atlas`), or use the palette.
 
 ## Checking
 

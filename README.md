@@ -15,6 +15,7 @@ Instead of dozens of tools, it gives your AI two: **search** to find the right h
 The heavy lifting happens in Blender, and only a short summary comes back to the chat.
 
 In the [house case study](#case-study-one-house-two-ways), a textured house with a working door took 2 calls instead of 10 and 95% fewer tokens.
+New in 0.5: [a village, a walking character and a Unity-ready export from one script](#from-nothing-to-unity-in-one-call).
 
 <p align="center"><img src="assets/tokens.svg" alt="About 6,170 tokens of tool definitions upstream versus about 430 for Draco Blender MCP" width="820"></p>
 
@@ -76,6 +77,67 @@ run the check, export it to ~/Desktop/crate.fbx for Unity, and show me a 512px s
 You should see a single `execute` call, a short summary ending in a Δ line (for example `Δ +1 objects (SM_Crate); faces 0→30`) and the snapshot.
 Stuck? The [install guide](docs/INSTALL.md) has a troubleshooting table.
 
+## From nothing to Unity in one call
+
+<p align="center"><img src="assets/v05-pipeline.svg" alt="Make, rig, bake, check, Unity: one script, 0.45 seconds in Blender" width="820"></p>
+
+Version 0.5 adds what a solo mobile developer usually has to buy or hire for: props on demand, a rigged and
+animated character, textures Unity can read, and an export that lands straight in the project.
+This is the whole script behind the picture below, run live from Claude desktop:
+
+```python
+for i, x in enumerate((-9, 0, 9)):
+    draco.make.house(seed=i).location = (x, 7, 0)
+for i in range(8):
+    draco.make.tree(seed=i).location = (-14 + i * 4, 13 + (i % 2) * 2, 0)
+draco.make.vehicle(seed=2).location = (8, -1, 0)          # + rocks, a crate and a fence
+hero = draco.make.character(seed=3, name="SM_Hero")
+draco.rig.humanoid(hero); rig = bpy.data.objects["SK_Hero"]
+draco.rig.idle(rig); draco.rig.walk(rig)
+draco.check.fix(max_tris=500); print(draco.check.report(max_tris=500))
+print(draco.export.to_unity("~/Games/MyGame", folder="Village"))
+```
+
+```text
+18 meshes checked (18 unique), 0 with issues - ready to export
+Assets/Draco/Village: 20 FBX, 747 KB
+SK_Hero.fbx (Humanoid) + clips Idle, Walk
+17 prop FBX: SM_Crate_1, SM_Fence_0, SM_House_0, SM_House_1, SM_House_2, SM_Rock_0 +11 more
+Textures: T_Palette.png
+```
+
+<table>
+<tr>
+<td width="62%"><img src="assets/v05-village.jpg" alt="A low-poly village: three houses, trees, rocks, a crate, a fence, a red car and a character, all one palette material"></td>
+<td width="38%"><img src="assets/v05-walk.gif" alt="The blocky character walking: legs, knees and arms swing, each block follows its bone"></td>
+</tr>
+<tr>
+<td>17 props and a character, one shared palette material, 0.45 s in Blender.</td>
+<td><code>rig.humanoid</code> + <code>rig.walk</code>: 23 Mixamo-named bones, a looping 32-frame walk.</td>
+</tr>
+<tr>
+<td><img src="assets/v05-baked.jpg" alt="The case-study house after baking: 20 meshes on one 2048px texture, glass still light blue, door closed"></td>
+<td><img src="assets/v05-sheet.jpg" alt="Contact sheet: the character from the front, right, top and three-quarter view in one image"></td>
+</tr>
+<tr>
+<td>The textured house baked by <code>mat.atlas</code>: 20 meshes, one 2048px texture, one material.</td>
+<td><code>snap.sheet()</code>: four views in one image, so one look checks the whole model.</td>
+</tr>
+</table>
+
+| New | What it does |
+|---|---|
+| `draco.make.*` | `house`, `tree`, `rock`, `crate`, `fence`, `vehicle`, `character`: one line each, about 60–250 triangles, origin on the ground, same seed gives the same prop. `pack(kind, 20)` lays out variants to pick from. |
+| `draco.rig` | `humanoid(obj)` fits a Mixamo-named skeleton to a standing mesh and skins it (blocky models get rigid parts). `walk()` and `idle()` key looping clips. `apply_action(rig, "Run.fbx")` retargets a Mixamo download, matched by bone name and scaled to the rig. |
+| `draco.mat` | `bake(obj)` and `atlas(objs)` turn procedural or several materials into image textures and one material; glass and metal keep their colour. `palette()`, `paint(obj, "brick")` and `to_palette(objs)` put a whole game on one 256px texture. |
+| `draco.snap.sheet()` | Front, right, top and 3/4 views in one image; with a selection, everything else is hidden. |
+| `draco.export.to_unity(project)` | Writes into `Assets/Draco/Models`: one FBX per prop (or `name=` for one prefab), `SK_Name.fbx` plus `SK_Name@Clip.fbx` per animation, textures once. Installs an import script on first use: Humanoid for `SK_` files, point-filtered palette, mobile mesh settings. |
+
+What the live runs caught, fixed before release: Blender's automatic weights smeared blocky characters
+(now each block follows one bone), a mesh moved earlier in the same script rigged around the wrong
+pivot, `check.fix` could bake an animated pose or a skeleton into the mesh (animated and skinned objects
+are left alone now), glass and metal baked black, and `to_unity` listed every file (now a summary).
+
 ## How it works
 
 <p align="center"><img src="assets/flow.svg" alt="Your AI calls search, then sends one script with execute; Blender runs it and returns a one-line summary" width="100%"></p>
@@ -94,18 +156,19 @@ your AI loads a full playbook, 380 to 630 tokens, when the task needs it.
 |---|---|
 | `code-mode` | One script per task, the Δ line, saved scripts, snapshots, bpy that works on every version |
 | `modeling` | Blockout, inset and bevel detail, modifiers, UVs, cleaning and remeshing downloaded meshes |
-| `materials` | PBR values, texture folders, Poly Haven sets, tiling, material count on mobile |
-| `unity-export` | Naming, LODs, colliders, lightmap UVs, one FBX per prefab, Unity import settings |
-| `level-design` | Player metrics, blockout, modular kits, grid and scatter, lighting, cameras |
+| `materials` | PBR values, procedural presets, baking and atlases, the palette, texture folders, Poly Haven sets |
+| `unity-export` | Naming, LODs, colliders, lightmap UVs, one FBX per prefab, straight into a Unity project |
+| `level-design` | Player metrics, blockout, instant props, modular kits, grid and scatter, lighting, cameras |
 | `assets` | Poly Haven, Sketchfab and Poly Pizza, licences, fixing scale after import |
 | `mobile-optimization` | Triangle and texture budgets, draw calls, LODs, the check-fix loop |
 | `animation` | Keyframes on any Blender version, game clips and loops, mechanical rigs, export |
+| `characters` | A quick humanoid, Mixamo-named skeleton and skinning, walk and idle, Mixamo retargeting, Unity Humanoid |
 
 A small knowledge graph is built from the source every time the server starts: which skills use
 which helpers, which helpers call each other, and which Blender operators they run.
 `search` uses it to add a one-line "related" hint, and `draco-blender-mcp graph` writes it to JSON.
 
-<p align="center"><img src="assets/graph.svg" alt="Knowledge graph: 8 skills link to 8 helper modules, which run Blender operators" width="100%"></p>
+<p align="center"><img src="assets/graph.svg" alt="Knowledge graph: 9 skills link to 10 helper modules, which run Blender operators" width="100%"></p>
 
 ## Helpers
 
@@ -115,10 +178,12 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 |---|---|
 | `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()` |
 | `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()` |
-| `draco.mat` | `pbr()`, `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `assign()`, `image_texture()`, `from_folder()` builds a PBR material from a texture folder, `count()` |
+| `draco.mat` | `pbr()`, `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()` |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can |
-| `draco.export` | `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)` |
-| `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos, only when a script asks |
+| `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)` |
+| `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image |
+| `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed |
+| `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
 
@@ -144,6 +209,7 @@ print(draco.export.unity_fbx("/path/to/UnityProject/Assets/Models/Crate.fbx"))
 | Everything the model reads | ~83,800 | ~5,950 |
 
 The call sequences are scripted, so a real session can take more or fewer calls on either side. Tokens are counted as characters ÷ 4.
+Measured on 0.4. Version 0.5 adds 23 helpers and a skill to the always-loaded instructions for 57 more tokens (~720 in total), still under an eighth of upstream's.
 
 Want your own numbers? The server logs the size of every call, and `uvx draco-blender-mcp stats` sums them up. Nothing leaves your machine; set `DRACO_MCP_NO_STATS=1` to turn the log off.
 
@@ -239,18 +305,20 @@ The house itself lives in `bench/house.py`.
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 34 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 43 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
 | v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
 | v0.3 live: `search(skill="unity")`, graph hint, rock scatter with LODs, convex collider, check, prefab export | Blender 5.2.1 on macOS, Claude desktop | Skill and hint worked; found 2 design bugs (copies flagged, 12 duplicate FBX files), fixed in 0.3.1 |
 | Live benchmark: crate, rock field, level blockout, 317k-tri optimisation, plus a bpy lookup | Blender 5.2.1 on macOS, Claude desktop | All one call each, 0.05–3.3 s; found 4 issues, fixed in 0.3.2 (see Live benchmark) |
 | House: 25 meshes, 8 procedural materials, door animation, check, Unity FBX | Blender 5.2.1 on macOS, Claude desktop; Blender 5.3 in `bench/bench_house.py` | One `execute`, 0.18 s, check clean, 115 KB FBX with the animation; door verified open at frame 30 (−100°) |
+| v0.5 generators, palette, bake and atlas, rig and walk, Mixamo-style retarget, `to_unity` | Blender 5.3, `tests/test_v05_bpy.py` | Retarget reproduces the source motion exactly across different sizes and bone rolls, and works through an FBX round trip; the live bugs below have regression tests |
+| v0.5 live: village + rigged character + Unity export in one call; textured house baked to one atlas; contact sheet | Blender 5.2.1 on macOS, Claude desktop | 0.45 s, ~870 tokens sent, ~390 back; found 5 bugs (see "From nothing to Unity"), all fixed and re-run |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 93% fewer tokens, 4 calls instead of 9 (v0.3, with the skill list) |
-| Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 8 skills, 40 helpers, 98 links |
+| Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 9 skills, 62 helpers, 140 links |
 
-Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, importing the exported FBX into Unity, and the Sketchfab and Poly Pizza downloads (they need API keys).
+Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, importing the exported FBX into Unity (including the import script `to_unity` writes), a real Mixamo download (tested with our own FBX walk), and the Sketchfab and Poly Pizza downloads (they need API keys).
 Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Settings

@@ -2,6 +2,30 @@
 
 Each release lists what changed and how it was tested.
 
+## 0.5.0 (2026-12-02)
+
+From nothing to Unity in one call.
+
+- `draco.make`: `house`, `tree`, `rock`, `crate`, `fence`, `vehicle`, `character` and `pack`. Low-poly,
+  palette-coloured, origin on the ground, deterministic by seed.
+- `draco.rig`: `humanoid` (Mixamo-named skeleton fitted to the mesh, skinning with a nearest-bone safety net,
+  rigid blocks for blocky models), `walk`, `idle`, and `apply_action` to retarget from an FBX or another rig.
+- `draco.mat`: `bake` and `atlas` (procedural or many materials into image textures and one material, colour
+  and roughness baked straight from the material inputs), `palette`, `paint`, `to_palette`.
+- `draco.snap.sheet`: four views in one image, isolating the selection.
+- `draco.export.to_unity` and `unity_setup`: export into a Unity project with a shared Textures folder,
+  `SK_Name@Clip.fbx` per animation and an import script (Humanoid, palette filtering, mobile mesh settings).
+  `unity_prefab_set` now exports animation on animated props.
+- `check.fix` leaves animated and skinned objects' transforms alone; `mesh.bake_modifiers` keeps Armature
+  modifiers live.
+- New `characters` skill; materials, level-design, unity-export, code-mode and mobile-optimization updated.
+
+Live bugs found and fixed: smeared weights on blocky characters, a rig built around a stale position,
+`check.fix` baking an animated pose, glass and metal baking black, a long file list from `to_unity`.
+
+Tested: 43 tests in Blender 5.3 (9 new for 0.5, each live bug included). Live on Blender 5.2.1, macOS:
+village + rigged character + Unity export in one call, 0.45 s, ~870 tokens sent.
+
 ## 0.4.0 (2026-12-02)
 
 Textures without image files, and a house benchmark.

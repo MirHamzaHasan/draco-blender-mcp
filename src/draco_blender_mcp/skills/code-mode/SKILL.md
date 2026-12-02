@@ -29,6 +29,7 @@ variables inside the script. `draco.scripts.list()` shows what's saved. `draco.s
 
 `draco.snap.viewport()` attaches a framed 384px JPEG without gizmos. Take one at the end of a task,
 not after every step. `viewport(768)` when detail matters.
+`draco.snap.sheet()` puts front, right, top and 3/4 views in one image: the cheapest full check of a model.
 
 ## bpy that works everywhere
 

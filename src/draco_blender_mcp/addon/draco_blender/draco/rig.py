@@ -1,0 +1,362 @@
+"""Characters: a Mixamo-named humanoid skeleton fitted to a mesh, skinning, walk/idle cycles, retargeting.
+
+Bone names match Mixamo ("mixamorig:Hips" ...), so Unity's Humanoid avatar maps them automatically and
+Mixamo animations retarget onto the rig with apply_action().
+"""
+
+import math
+
+import bpy
+from mathutils import Matrix, Quaternion, Vector
+
+from ._runtime import quiet
+
+P = "mixamorig:"
+
+# name, parent, head, tail  (fractions: x of half-width W, y of height H, z of height H)
+_SPINE = [
+    ("Hips", None, (0, 0, 0.53), (0, 0, 0.60)),
+    ("Spine", "Hips", (0, 0, 0.60), (0, 0, 0.68)),
+    ("Spine1", "Spine", (0, 0, 0.68), (0, 0, 0.75)),
+    ("Spine2", "Spine1", (0, 0, 0.75), (0, 0, 0.82)),
+    ("Neck", "Spine2", (0, 0, 0.82), (0, 0, 0.87)),
+    ("Head", "Neck", (0, 0, 0.87), (0, 0, 0.97)),
+    ("HeadTop_End", "Head", (0, 0, 0.97), (0, 0, 1.0)),
+]
+
+
+def _layout(H, W, tpose):
+    """Joint positions (relative to the feet centre) for a humanoid of height H and half-span W."""
+    bones = [(n, p, Vector((0, 0, h[2] * H)), Vector((0, 0, t[2] * H))) for n, p, h, t in _SPINE]
+    hip_x, sh_x = 0.09 * H, 0.06 * H
+    for side, s in (("Left", 1), ("Right", -1)):
+        bones.append((f"{side}UpLeg", "Hips", Vector((s * hip_x, 0, 0.5 * H)), Vector((s * hip_x, 0, 0.27 * H))))
+        bones.append((f"{side}Leg", f"{side}UpLeg", Vector((s * hip_x, 0, 0.27 * H)), Vector((s * hip_x, 0.01 * H, 0.05 * H))))
+        bones.append((f"{side}Foot", f"{side}Leg", Vector((s * hip_x, 0.01 * H, 0.05 * H)), Vector((s * hip_x, -0.07 * H, 0.015 * H))))
+        bones.append((f"{side}ToeBase", f"{side}Foot", Vector((s * hip_x, -0.07 * H, 0.015 * H)), Vector((s * hip_x, -0.11 * H, 0.015 * H))))
+        z = 0.8 * H
+        bones.append((f"{side}Shoulder", "Spine2", Vector((s * 0.02 * H, 0, z)), Vector((s * 0.15 * H, 0, z))))
+        if tpose:
+            reach = max(W, 0.3 * H)
+            e = 0.15 * H + (reach - 0.15 * H) * 0.5
+            hd = 0.15 * H + (reach - 0.15 * H) * 0.88
+            pts = [Vector((s * 0.15 * H, 0, z)), Vector((s * e, 0.005 * H, z)), Vector((s * hd, 0, z)), Vector((s * reach, 0, z))]
+        else:
+            x = s * max(W - 0.04 * H, 0.17 * H)
+            pts = [Vector((s * 0.17 * H, 0, z - 0.02 * H)), Vector((x, 0.01 * H, 0.62 * H)), Vector((x, 0, 0.47 * H)), Vector((x, 0, 0.4 * H))]
+        for n, (a, b) in zip(("Arm", "ForeArm", "Hand"), zip(pts, pts[1:])):
+            bones.append((f"{side}{n}", f"{side}Shoulder" if n == "Arm" else f"{side}{'Arm' if n == 'ForeArm' else 'ForeArm'}", a, b))
+    return bones
+
+
+def _dist_to_segment(p, a, b):
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-12)))
+    return (a + ab * t - p).length
+
+
+def _islands(me):
+    parent = list(range(len(me.vertices)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for e in me.edges:
+        a, b = find(e.vertices[0]), find(e.vertices[1])
+        if a != b:
+            parent[a] = b
+    out = {}
+    for i in range(len(me.vertices)):
+        out.setdefault(find(i), []).append(i)
+    return list(out.values())
+
+
+def humanoid(obj, name=None, tpose=None, weights=None):
+    """Fit a Mixamo-named humanoid skeleton to a standing mesh facing -Y and skin it; weights 'auto' or 'nearest' (blocky)."""
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    if bpy.context.object and bpy.context.object.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.context.view_layer.update()  # a location set earlier in the same script isn't in matrix_world yet
+    ws = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    lo = Vector((min(v.x for v in ws), min(v.y for v in ws), min(v.z for v in ws)))
+    hi = Vector((max(v.x for v in ws), max(v.y for v in ws), max(v.z for v in ws)))
+    H, W = hi.z - lo.z, (hi.x - lo.x) / 2
+    tpose = (W > 0.33 * H) if tpose is None else tpose
+    base = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    rig_name = name or "SK_" + obj.name.removeprefix("SM_").removeprefix("SK_")
+    old = bpy.data.objects.get(rig_name)
+    if old is not None and old.type == "ARMATURE":
+        bpy.data.objects.remove(old, do_unlink=True)
+    arm = bpy.data.armatures.new(rig_name)
+    rig = bpy.data.objects.new(rig_name, arm)
+    bpy.context.scene.collection.objects.link(rig)
+    rig.location = base
+    rig["draco_tpose"] = bool(tpose)
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    layout = _layout(H, W, tpose)
+    with quiet():
+        bpy.ops.object.mode_set(mode="EDIT")
+        eb = arm.edit_bones
+        for n, parent, head, tail in layout:
+            b = eb.new(P + n)
+            b.head, b.tail = head, tail
+            b.roll = 0.0
+            if parent:
+                b.parent = eb[P + parent]
+                b.use_connect = (b.parent.tail - b.head).length < 1e-4
+            b.use_deform = n not in ("HeadTop_End",)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    # skin: Blender's bone heat first, then nearest bone for anything it missed
+    for vg in list(obj.vertex_groups):
+        if vg.name.startswith(P):
+            obj.vertex_groups.remove(vg)
+    for m in [m for m in obj.modifiers if m.type == "ARMATURE"]:
+        obj.modifiers.remove(m)
+    mw = obj.matrix_world.copy()
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    method = weights or ("nearest" if obj.get("draco_blocky") else "auto")
+    with quiet():
+        try:
+            bpy.ops.object.parent_set(type="ARMATURE_AUTO" if method == "auto" else "ARMATURE_NAME")
+        except RuntimeError:
+            method = "nearest"
+            bpy.ops.object.parent_set(type="ARMATURE_NAME")
+    obj.matrix_world = mw
+    deform = [(b.name, rig.matrix_world @ b.head_local, rig.matrix_world @ b.tail_local) for b in arm.bones if b.use_deform]
+    groups = {n: (obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n)) for n, _, _ in deform}
+    gidx = {g.index for g in groups.values()}
+    if method == "nearest":  # rigid: every vertex follows exactly one bone
+        for g in groups.values():
+            g.remove(list(range(len(obj.data.vertices))))
+    if obj.get("draco_blocky"):  # each separate block follows the bone nearest its centre
+        for island in _islands(obj.data):
+            c = sum((obj.matrix_world @ obj.data.vertices[i].co for i in island), Vector()) / len(island)
+            n = min(deform, key=lambda d: _dist_to_segment(c, d[1], d[2]))[0]
+            groups[n].add(list(island), 1.0, "REPLACE")
+        method = "rigid blocks"
+    fixed = 0
+    for v in obj.data.vertices:
+        if not any(g.group in gidx and g.weight > 1e-3 for g in v.groups):
+            p = obj.matrix_world @ v.co
+            n = min(deform, key=lambda d: _dist_to_segment(p, d[1], d[2]))[0]
+            groups[n].add([v.index], 1.0, "REPLACE")
+            fixed += 1
+    if fixed and method == "auto":
+        method = f"auto + nearest bone for {fixed} verts"
+    elif method == "nearest":
+        method = "nearest bone"
+    if not any(m.type == "ARMATURE" for m in obj.modifiers):
+        mod = obj.modifiers.new("Armature", "ARMATURE")
+        mod.object = rig
+    return (f"{rig.name}: {len(arm.bones)} bones (Mixamo names, {'T' if tpose else 'A'}-pose), "
+            f"{len(obj.data.vertices)} verts skinned ({method}); mesh {obj.name} parented")
+
+
+# --- animation helpers ----------------------------------------------------------------------------
+
+def _fcurves(idblock):
+    ad = idblock.animation_data
+    if ad is None or ad.action is None:
+        return []
+    if hasattr(ad, "action_slot") and ad.action_slot is not None:
+        from bpy_extras import anim_utils
+
+        bag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+        return list(bag.fcurves) if bag else []
+    return list(ad.action.fcurves)
+
+
+def _start_action(rig, label):
+    rig.animation_data_create()
+    name = f"{rig.name}_{label}"
+    old = bpy.data.actions.get(name)
+    if old is not None:
+        bpy.data.actions.remove(old)
+    act = bpy.data.actions.new(name)
+    rig.animation_data.action = act
+    for pb in rig.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+        pb.location = (0, 0, 0)
+    return act
+
+
+def _key(rig, bone, frame, world_rot=None, loc=None):
+    """Key a pose bone with a rotation given in armature space (about the bone's head)."""
+    pb = rig.pose.bones.get(P + bone)
+    if pb is None:
+        return
+    if world_rot is not None:
+        m = pb.bone.matrix_local.to_3x3()
+        local = (m.inverted() @ world_rot.to_matrix() @ m).to_quaternion()
+        pb.rotation_quaternion = local
+        pb.keyframe_insert("rotation_quaternion", frame=frame)
+    if loc is not None:
+        m = pb.bone.matrix_local.to_3x3()
+        pb.location = m.inverted() @ Vector(loc)
+        pb.keyframe_insert("location", frame=frame)
+
+
+def _loop(rig, frames):
+    for fc in _fcurves(rig):
+        fc.modifiers.new("CYCLES")
+        for k in fc.keyframe_points:
+            k.interpolation = "BEZIER"
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 1, frames
+
+
+def _rot(axis, deg):
+    return Quaternion(Vector(axis), math.radians(deg))
+
+
+def _elbow(sgn, deg, tpose):
+    """Bend the forearm forward: about Z for T-pose arms (along X), about X for arms hanging down."""
+    return _rot((0, 0, 1), -deg * sgn) if tpose else _rot((1, 0, 0), -deg)
+
+
+def walk(rig, frames=32, stride=1.0):
+    """Procedural looping walk cycle on a draco.rig.humanoid rig (legs, knees, arm swing, hip bob)."""
+    rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
+    _start_action(rig, "Walk")
+    H = (rig.data.bones[P + "HeadTop_End"].tail_local.z) or 1.8
+    down = rig.get("draco_tpose", True)
+    X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    for i in range(5):
+        f = 1 + i * frames / 4
+        ph = i / 4 * 2 * math.pi
+        s = math.sin(ph)
+        leg = 28 * stride * s
+        _key(rig, "LeftUpLeg", f, _rot(X, leg))
+        _key(rig, "RightUpLeg", f, _rot(X, -leg))
+        _key(rig, "LeftLeg", f, _rot(X, max(0, -math.cos(ph)) * 45 * stride))
+        _key(rig, "RightLeg", f, _rot(X, max(0, math.cos(ph)) * 45 * stride))
+        arm = 22 * stride * s
+        for side, sgn, a in (("Left", 1, -arm), ("Right", -1, arm)):
+            q = _rot(X, a) @ (_rot(Y, 72 * sgn) if down else Quaternion())
+            _key(rig, f"{side}Arm", f, q)
+            _key(rig, f"{side}ForeArm", f, _elbow(sgn, 15 + 10 * max(0, -s * sgn), down))
+        _key(rig, "Hips", f, _rot(Z, 4 * s), loc=(0, 0, -abs(math.cos(ph)) * 0.025 * H))
+        _key(rig, "Spine1", f, _rot(Z, -6 * s))
+    _loop(rig, frames)
+    return f"{rig.animation_data.action.name}: {frames} frames, loops"
+
+
+def idle(rig, frames=60):
+    """Procedural looping idle: breathing chest, slight sway, arms relaxed."""
+    rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
+    _start_action(rig, "Idle")
+    H = (rig.data.bones[P + "HeadTop_End"].tail_local.z) or 1.8
+    down = rig.get("draco_tpose", True)
+    X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    for i in range(3):
+        f = 1 + i * frames / 2
+        b = 1 if i == 1 else 0
+        _key(rig, "Spine1", f, _rot(X, -3 * b))
+        _key(rig, "Spine2", f, _rot(X, -2 * b))
+        _key(rig, "Head", f, _rot(X, 2 * b) @ _rot(Z, 3 * b))
+        _key(rig, "Hips", f, _rot(Y, 1.5 * b), loc=(0, 0, -0.006 * H * b))
+        for side, sgn in (("Left", 1), ("Right", -1)):
+            _key(rig, f"{side}Arm", f, (_rot(Y, (75 - 3 * b) * sgn) if down else _rot(X, 3 * b)))
+            _key(rig, f"{side}ForeArm", f, _elbow(sgn, 10 + 5 * b, down))
+    _loop(rig, frames)
+    return f"{rig.animation_data.action.name}: {frames} frames, loops"
+
+
+# --- retargeting ----------------------------------------------------------------------------------
+
+def _short(n):
+    return n.split(":")[-1]
+
+
+def apply_action(rig, source, name=None, frames=None):
+    """Retarget an animation onto a humanoid rig from a Mixamo FBX path or another armature (matched by bone name)."""
+    rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
+    bpy.context.view_layer.update()
+    imported = []
+    kinds = ("actions", "materials", "meshes", "armatures", "images")
+    data_before = {k: set(getattr(bpy.data, k)) for k in kinds}
+    if isinstance(source, str) and source.lower().endswith(".fbx"):
+        before = set(bpy.data.objects)
+        with quiet():
+            bpy.ops.import_scene.fbx(filepath=source, automatic_bone_orientation=False)
+        imported = [o for o in bpy.data.objects if o not in before]
+        src = next((o for o in imported if o.type == "ARMATURE"), None)
+        if src is None:
+            for o in imported:
+                bpy.data.objects.remove(o, do_unlink=True)
+            return f"no armature in {source}"
+        label = name or bpy.path.display_name_from_filepath(source)
+    else:
+        src = bpy.data.objects[source] if isinstance(source, str) else source
+        label = name or (src.animation_data.action.name if src.animation_data and src.animation_data.action else "Anim")
+    try:
+        act = src.animation_data.action if src.animation_data else None
+        if act is None:
+            return f"{src.name} has no animation"
+        f0, f1 = (int(act.frame_range[0]), int(act.frame_range[1])) if frames is None else frames
+        smap = {_short(b.name): b for b in src.pose.bones}
+        order = [b for b in rig.data.bones]  # parents come before children
+        # hips height ratio scales root motion to the target's size
+        sh = (src.matrix_world @ smap["Hips"].bone.head_local).z if "Hips" in smap else 1.0
+        th = (rig.matrix_world @ rig.data.bones[order[0].name].head_local).z or 1.0
+        ratio = th / sh if sh else 1.0
+        _start_action(rig, label)
+        sc = bpy.context.scene
+        rw_inv = rig.matrix_world.inverted()
+        keyed = set()
+        for f in range(f0, f1 + 1):
+            sc.frame_set(f)
+            pose = {}
+            for b in order:
+                s = smap.get(_short(b.name))
+                rest = b.matrix_local
+                if s is not None:
+                    s_rest = (src.matrix_world @ s.bone.matrix_local).to_quaternion()
+                    s_pose = (src.matrix_world @ s.matrix).to_quaternion()
+                    delta = s_pose @ s_rest.inverted()
+                    keyed.add(b.name)
+                elif b.parent is not None:
+                    delta = pose[b.parent.name][1]
+                else:
+                    delta = Quaternion()
+                want = rw_inv.to_quaternion() @ delta @ (rig.matrix_world.to_quaternion() @ rest.to_quaternion())
+                if b.parent is None:
+                    head = rest.translation.copy()
+                    if s is not None:
+                        d = (src.matrix_world @ s.head) - (src.matrix_world @ s.bone.head_local)
+                        head += rw_inv.to_3x3() @ (d * ratio)
+                else:
+                    pm, prest = pose[b.parent.name][0], b.parent.matrix_local
+                    head = (pm @ prest.inverted() @ rest).translation
+                full = Matrix.Translation(head) @ want.to_matrix().to_4x4()
+                pose[b.name] = (full, delta)
+                rel = rest if b.parent is None else b.parent.matrix_local.inverted() @ rest
+                parent_pose = Matrix() if b.parent is None else pose[b.parent.name][0]
+                basis = rel.inverted() @ parent_pose.inverted() @ full
+                pb = rig.pose.bones[b.name]
+                pb.rotation_quaternion = basis.to_quaternion()
+                pb.keyframe_insert("rotation_quaternion", frame=f)
+                if b.parent is None:
+                    pb.location = basis.translation
+                    pb.keyframe_insert("location", frame=f)
+        sc.frame_start, sc.frame_end = f0, f1
+        return f"{rig.animation_data.action.name}: frames {f0}-{f1}, {len(keyed)}/{len(order)} bones matched from {src.name}"
+    finally:
+        if imported:
+            for o in imported:
+                if o.name in bpy.data.objects:
+                    bpy.data.objects.remove(o, do_unlink=True)
+            keep = rig.animation_data.action if rig.animation_data else None
+            for k in kinds:
+                coll = getattr(bpy.data, k)
+                for item in [x for x in coll if x not in data_before[k] and x is not keep]:
+                    coll.remove(item)

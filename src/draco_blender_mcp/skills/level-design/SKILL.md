@@ -34,6 +34,14 @@ Keep a 1.8 m capsule named `PlayerScale` in the scene.
 - `draco.scene.scatter(rock, 40, area=(30, 30), seed=7, min_distance=1.5)` for natural clutter with
   random yaw and scale. Keep gameplay-critical props placed exactly.
 
+## Instant props
+
+One line each, low-poly, palette-coloured, origin on the ground; change `seed` for a variant:
+`draco.make.house(seed)`, `draco.make.tree(seed, kind="round"|"pine")`, `draco.make.rock(seed, size)`,
+`draco.make.crate(seed)`, `draco.make.fence(length)`, `draco.make.vehicle(seed)`, `draco.make.character(seed)`.
+`draco.make.pack("tree", 20, seed=0)` lays out 20 variants to pick from. Then `scene.scatter` or `scene.grid`
+the ones you keep.
+
 ## Lighting and camera
 
 - Poly Haven HDRI for ambient light (`draco.assets.polyhaven(id, "hdris")`), strength 0.5–1.5,

@@ -1,0 +1,219 @@
+"""One-line low-poly props for mobile games: house, tree, rock, crate, fence, vehicle, character.
+
+Each returns one mesh object, origin at the bottom centre, coloured from the shared palette
+(one material, a few hundred triangles at most). Same seed, same prop; change it for a variant.
+"""
+
+import math
+import random
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+from . import mat
+
+
+class _Builder:
+    """Collect primitives in one bmesh, remembering a palette colour per face."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.colors = []
+
+    def _tag(self, color):
+        self.bm.faces.ensure_lookup_table()
+        self.colors += [color] * (len(self.bm.faces) - len(self.colors))
+
+    def box(self, size, loc, color, rot_z=0.0):
+        m = Matrix.LocRotScale(Vector(loc), Matrix.Rotation(rot_z, 3, "Z").to_quaternion(), Vector(size))
+        bmesh.ops.create_cube(self.bm, size=1.0, matrix=m)
+        self._tag(color)
+
+    def cyl(self, r1, r2, depth, loc, color, segments=8, axis="Z"):
+        rot = {"Z": Matrix(), "X": Matrix.Rotation(math.pi / 2, 4, "Y"), "Y": Matrix.Rotation(math.pi / 2, 4, "X")}[axis]
+        bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=True, segments=segments, radius1=r1, radius2=r2, depth=depth,
+                              matrix=Matrix.Translation(Vector(loc)) @ rot)
+        self._tag(color)
+
+    def blob(self, radius, loc, color, squash=(1, 1, 1), subdiv=1, rng=None, noise=0.0):
+        before = len(self.bm.verts)
+        bmesh.ops.create_icosphere(self.bm, subdivisions=subdiv, radius=radius,
+                                   matrix=Matrix.LocRotScale(Vector(loc), None, Vector(squash)))
+        if rng and noise:
+            self.bm.verts.ensure_lookup_table()
+            for v in self.bm.verts[before:]:  # index order, so the same seed gives the same shape
+                v.co += (v.co - Vector(loc)).normalized() * rng.uniform(-noise, noise) * radius
+        self._tag(color)
+
+    def prism(self, w, d, h, loc, color):
+        """Gable roof: ridge along X."""
+        x, y, z = loc
+        vs = [self.bm.verts.new(c) for c in ((x - w / 2, y - d / 2, z), (x + w / 2, y - d / 2, z), (x + w / 2, y, z + h),
+                                              (x - w / 2, y, z + h), (x - w / 2, y + d / 2, z), (x + w / 2, y + d / 2, z))]
+        for f in ((0, 1, 2, 3), (3, 2, 5, 4), (0, 3, 4), (1, 5, 2), (0, 4, 5, 1)):
+            self.bm.faces.new([vs[i] for i in f])
+        self._tag(color)
+
+    def finish(self, name, palette=True):
+        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        zmin = min(v.co.z for v in self.bm.verts)
+        for v in self.bm.verts:  # origin at the bottom: sits on the ground
+            v.co.z -= zmin
+        old = bpy.data.objects.get(name)
+        if old is not None:
+            bpy.data.objects.remove(old, do_unlink=True)
+        me = bpy.data.meshes.new(name)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        obj = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(obj)
+        if palette:
+            m = mat.palette()
+            mat.assign(obj, m)
+            cells = {c: mat._cell_uv(m, c) for c in set(self.colors)}
+            mat._uv_faces(obj, [(i, cells[c]) for i, c in enumerate(self.colors)])
+        return obj
+
+
+def _rng(seed):
+    return random.Random(seed)
+
+
+def house(seed=0, name=None, palette=True):
+    """Low-poly house: walls, gable roof, door, windows, chimney (~150 tris)."""
+    r = _rng(seed)
+    w, d, h = r.uniform(3.5, 5.5), r.uniform(3, 4.5), r.uniform(2.3, 3.0)
+    wall = r.choice(["brick", "white", "sand", "light"])
+    roof = r.choice(["roof", "dark_wood", "stone", "blue"])
+    b = _Builder()
+    b.box((w + 0.3, d + 0.3, 0.2), (0, 0, 0.1), "stone")
+    b.box((w, d, h), (0, 0, 0.2 + h / 2), wall)
+    b.prism(w + 0.5, d + 0.6, r.uniform(1.0, 1.6), (0, 0, 0.2 + h), roof)
+    b.box((0.8, 0.08, 1.6), (r.uniform(-w / 4, w / 4), -d / 2 - 0.04, 1.0), "wood")
+    for x in (-w / 2 + 0.7, w / 2 - 0.7):
+        b.box((0.7, 0.08, 0.6), (x, -d / 2 - 0.04, 0.2 + h * 0.6), "sky")
+    if r.random() < 0.7:
+        b.box((0.45, 0.45, 1.3), (w / 4, d / 5, 0.2 + h + 0.9), "stone")
+    return b.finish(name or f"SM_House_{seed}", palette)
+
+
+def tree(seed=0, kind=None, name=None, palette=True):
+    """Low-poly tree: kind 'round' or 'pine' (random if None)."""
+    r = _rng(seed)
+    kind = kind or r.choice(["round", "pine"])
+    b = _Builder()
+    th = r.uniform(0.9, 1.5)
+    b.cyl(0.16, 0.11, th, (0, 0, th / 2), "wood", segments=6)
+    if kind == "pine":
+        z, rad = th * 0.6, r.uniform(1.0, 1.3)
+        for i in range(3):
+            b.cyl(rad, 0.0, 1.2, (0, 0, z + 0.6), "leaf", segments=7)
+            z += 0.75
+            rad *= 0.72
+    else:
+        for i in range(r.randint(1, 3)):
+            b.blob(r.uniform(0.8, 1.1), (r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), th + 0.6 + i * 0.35),
+                   r.choice(["grass", "leaf"]), squash=(1, 1, 0.85), rng=r, noise=0.12)
+    return b.finish(name or f"SM_Tree_{seed}", palette)
+
+
+def rock(seed=0, size=1.0, name=None, palette=True):
+    """Low-poly rock with random facets (~80 tris)."""
+    r = _rng(seed)
+    b = _Builder()
+    b.blob(0.6 * size, (0, 0, 0.35 * size), r.choice(["stone", "light"]), subdiv=2,
+           squash=(r.uniform(0.9, 1.4), r.uniform(0.8, 1.2), r.uniform(0.5, 0.8)), rng=r, noise=0.25)
+    return b.finish(name or f"SM_Rock_{seed}", palette)
+
+
+def crate(seed=0, size=1.0, name=None, palette=True):
+    """Wooden crate with darker edge planks (~150 tris)."""
+    r = _rng(seed)
+    s = size * r.uniform(0.85, 1.15)
+    b = _Builder()
+    b.box((s, s, s), (0, 0, s / 2), "wood")
+    t = s * 0.1
+    for x in (-1, 1):
+        for y in (-1, 1):
+            b.box((t, t, s), (x * (s - t) / 2 * 1.02, y * (s - t) / 2 * 1.02, s / 2), "dark_wood")
+    for z in (t / 2, s - t / 2):
+        b.box((s * 1.02, t, t), (0, -(s - t) / 2 * 1.04, z), "dark_wood")
+        b.box((s * 1.02, t, t), (0, (s - t) / 2 * 1.04, z), "dark_wood")
+    return b.finish(name or f"SM_Crate_{seed}", palette)
+
+
+def fence(length=4.0, seed=0, name=None, palette=True):
+    """Fence section: posts every ~1 m and two rails, along X."""
+    r = _rng(seed)
+    color = r.choice(["wood", "white", "dark_wood"])
+    n = max(2, round(length) + 1)
+    b = _Builder()
+    for i in range(n):
+        x = -length / 2 + i * length / (n - 1)
+        b.box((0.12, 0.12, 1.0), (x, 0, 0.5), color)
+    for z in (0.35, 0.75):
+        b.box((length, 0.06, 0.12), (0, 0.06, z), color)
+    return b.finish(name or f"SM_Fence_{seed}", palette)
+
+
+def vehicle(seed=0, name=None, palette=True):
+    """Low-poly car: body, cabin, windows, four wheels, lights (~200 tris)."""
+    r = _rng(seed)
+    body = r.choice(["red", "blue", "yellow", "white", "orange", "purple"])
+    L, W = r.uniform(3.6, 4.4), r.uniform(1.6, 1.9)
+    b = _Builder()
+    b.box((W, L, 0.6), (0, 0, 0.65), body)
+    cab_l = L * r.uniform(0.45, 0.55)
+    b.box((W * 0.9, cab_l, 0.55), (0, L * 0.05, 1.22), body)
+    b.box((W * 0.92, cab_l * 0.8, 0.4), (0, L * 0.05, 1.22), "sky")
+    for x in (-1, 1):
+        for y in (-1, 1):
+            b.cyl(0.36, 0.36, 0.28, (x * W / 2, y * L * 0.32, 0.36), "dark", segments=10, axis="X")
+    for x in (-1, 1):
+        b.box((0.3, 0.05, 0.15), (x * W * 0.32, -L / 2 - 0.02, 0.75), "yellow")
+    return b.finish(name or f"SM_Vehicle_{seed}", palette)
+
+
+def character(seed=0, height=1.8, name=None, palette=True):
+    """Blocky low-poly humanoid in T-pose, facing -Y, ready for draco.rig.humanoid (~300 tris)."""
+    r = _rng(seed)
+    H = height
+    shirt, pants = r.choice(["red", "blue", "orange", "purple", "grass", "yellow"]), r.choice(["blue", "dark", "wood", "stone"])
+    b = _Builder()
+    hip_w = 0.09 * H
+    for x in (-hip_w, hip_w):
+        b.box((0.11 * H, 0.12 * H, 0.23 * H), (x, 0, 0.385 * H), pants)   # thigh
+        b.box((0.1 * H, 0.11 * H, 0.22 * H), (x, 0, 0.16 * H), pants)     # shin
+        b.box((0.12 * H, 0.17 * H, 0.05 * H), (x, -0.025 * H, 0.025 * H), "dark")
+    b.box((0.3 * H, 0.16 * H, 0.32 * H), (0, 0, 0.5 * H + 0.16 * H), shirt)
+    b.box((0.08 * H, 0.08 * H, 0.06 * H), (0, 0, 0.84 * H), "skin")
+    b.box((0.17 * H, 0.18 * H, 0.17 * H), (0, 0, 0.92 * H), "skin")
+    b.box((0.18 * H, 0.19 * H, 0.05 * H), (0, 0.01 * H, 0.99 * H), r.choice(["dark_wood", "dark", "yellow", "orange"]))
+    arm_len = 0.36 * H
+    for s in (-1, 1):
+        b.box((arm_len * 0.55, 0.08 * H, 0.08 * H), (s * (0.15 * H + arm_len * 0.275), 0, 0.8 * H), shirt)
+        b.box((arm_len * 0.45, 0.07 * H, 0.07 * H), (s * (0.15 * H + arm_len * 0.775), 0, 0.8 * H), "skin")
+    obj = b.finish(name or f"SM_Character_{seed}", palette)
+    obj["draco_blocky"] = True  # rigid parts: draco.rig.humanoid skins each vertex to its nearest bone
+    return obj
+
+
+_KINDS = {"house": house, "tree": tree, "rock": rock, "crate": crate, "fence": fence, "vehicle": vehicle,
+          "character": character}
+
+
+def pack(kind, count=10, seed=0, spacing=None):
+    """Make `count` variants of one prop (house, tree, rock, crate, fence, vehicle, character) laid out in a row grid."""
+    if kind not in _KINDS:
+        raise ValueError(f"kind must be one of {sorted(_KINDS)}")
+    fn = _KINDS[kind]
+    spacing = spacing or {"house": 8, "vehicle": 5, "fence": 5, "tree": 3.5, "character": 2.5}.get(kind, 2.5)
+    cols = max(1, math.ceil(math.sqrt(count)))
+    out = []
+    for i in range(count):
+        o = fn(seed=seed + i)
+        o.location = ((i % cols) * spacing, (i // cols) * spacing, 0)
+        out.append(o)
+    tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in out)
+    return f"{count} {kind} variants ({out[0].name}..{out[-1].name}), {tris} tris total, 1 material"

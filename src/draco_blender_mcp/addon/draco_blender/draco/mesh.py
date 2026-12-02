@@ -41,11 +41,18 @@ def cleanup(obj, merge_distance=0.0001, recalc_normals=True, delete_loose=True):
 
 
 def bake_modifiers(obj):
-    """Apply every modifier into the mesh (evaluated result becomes the real mesh). Returns tri count."""
+    """Apply every modifier except Armature into the mesh (evaluated result becomes the real mesh). Returns tri count."""
+    keep = [m for m in obj.modifiers if m.type == "ARMATURE"]  # skinning stays live
+    states = [(m, m.show_viewport) for m in keep]
+    for m in keep:
+        m.show_viewport = False
     deps = bpy.context.evaluated_depsgraph_get()
     me = bpy.data.meshes.new_from_object(obj.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
+    for m, v in states:
+        m.show_viewport = v
     old = obj.data
-    obj.modifiers.clear()
+    for m in [m for m in obj.modifiers if m.type != "ARMATURE"]:
+        obj.modifiers.remove(m)
     obj.data = me
     if old.users == 0:
         bpy.data.meshes.remove(old)

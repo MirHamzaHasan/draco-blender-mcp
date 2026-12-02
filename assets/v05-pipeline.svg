@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="900" height="320" role="img" aria-label="From nothing to Unity in one call: make 17 props and a character, rig it with 23 Mixamo bones and walk and idle clips, bake to one material, check with 0 issues, export 20 FBX files to Unity. 0.45 seconds in Blender, about 870 tokens of code sent.">
+  <title>From nothing to Unity in one call</title>
+  <defs>
+    <style>
+      .ink { stroke: #23173A; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+      .thin { stroke: #23173A; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+      .r { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Arial Rounded MT Bold", system-ui, sans-serif; }
+      .pop { animation: pop .6s cubic-bezier(.3,1.7,.5,1) both; transform-box: fill-box; transform-origin: 50% 100%; }
+      .arrow { animation: show .3s ease-out both; }
+      .late { animation: show .5s ease-out 2.2s both; }
+      .wobble { animation: wob 2.4s ease-in-out 2.4s infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+      @keyframes pop { from { transform: scale(.4) translateY(20px); opacity: 0; } }
+      @keyframes show { from { opacity: 0; } }
+      @keyframes wob { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+    </style>
+  </defs>
+  <rect width="900" height="320" rx="26" fill="#FFF4D6"/>
+  <g class="r">
+    <text x="40" y="54" font-size="28" font-weight="900" fill="#23173A">From nothing to Unity in one call</text>
+    <text x="40" y="80" font-size="17" font-weight="600" fill="#5A4B78">A village, a walking character and a Unity-ready export, from one script.</text>
+    <g class="pop" style="animation-delay:0.30s">
+      <rect class="ink" x="30" y="96" width="148" height="150" rx="20" fill="#FFD86B"/>
+      <g transform="translate(104.0 136)"><path class="thin" fill="#FF9A7A" d="M-22 4 L0 -16 L22 4 Z"/><rect class="thin" x="-16" y="4" width="32" height="20" fill="#FFF4D6"/><rect class="thin" x="-5" y="12" width="10" height="12" fill="#A8673A"/></g>
+      <text x="104.0" y="194" font-size="20" font-weight="900" fill="#23173A" text-anchor="middle">Make</text>
+      <text x="104.0" y="216" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">17 props and</text>
+      <text x="104.0" y="233" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">a character</text>
+    </g>
+    <path class="arrow thin" style="animation-delay:0.55s" fill="none" d="M181 171 h17 m-6 -6 l6 6 l-6 6"/>
+    <g class="pop" style="animation-delay:0.65s">
+      <rect class="ink" x="202" y="96" width="148" height="150" rx="20" fill="#C9B8F0"/>
+      <g transform="translate(276.0 136)"><circle class="thin" cx="0" cy="-14" r="7" fill="#FFF4D6"/><path class="thin" fill="none" d="M0 -7 V10 M0 10 L-9 24 M0 10 L9 24 M-12 -1 L12 -1"/></g>
+      <text x="276.0" y="194" font-size="20" font-weight="900" fill="#23173A" text-anchor="middle">Rig</text>
+      <text x="276.0" y="216" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">23 Mixamo bones,</text>
+      <text x="276.0" y="233" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">Walk and Idle</text>
+    </g>
+    <path class="arrow thin" style="animation-delay:0.90s" fill="none" d="M353 171 h17 m-6 -6 l6 6 l-6 6"/>
+    <g class="pop" style="animation-delay:1.00s">
+      <rect class="ink" x="374" y="96" width="148" height="150" rx="20" fill="#9BEBC0"/>
+      <g transform="translate(448.0 136)"><rect class="thin" x="-20" y="-16" width="40" height="40" rx="6" fill="#FFF4D6"/><rect x="-14" y="-10" width="12" height="12" fill="#E07A5A"/><rect x="2" y="-10" width="12" height="12" fill="#5ED39A"/><rect x="-14" y="6" width="12" height="12" fill="#7EC8FF"/><rect x="2" y="6" width="12" height="12" fill="#FFD86B"/></g>
+      <text x="448.0" y="194" font-size="20" font-weight="900" fill="#23173A" text-anchor="middle">Bake</text>
+      <text x="448.0" y="216" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">atlas or palette,</text>
+      <text x="448.0" y="233" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">1 material</text>
+    </g>
+    <path class="arrow thin" style="animation-delay:1.25s" fill="none" d="M525 171 h17 m-6 -6 l6 6 l-6 6"/>
+    <g class="pop" style="animation-delay:1.35s">
+      <rect class="ink" x="546" y="96" width="148" height="150" rx="20" fill="#7EC8FF"/>
+      <g transform="translate(620.0 136)"><circle class="thin" cx="0" cy="4" r="20" fill="#FFF4D6"/><path class="ink" fill="none" d="M-9 4 L-2 11 L10 -4"/></g>
+      <text x="620.0" y="194" font-size="20" font-weight="900" fill="#23173A" text-anchor="middle">Check</text>
+      <text x="620.0" y="216" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">fix and report,</text>
+      <text x="620.0" y="233" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">0 issues</text>
+    </g>
+    <path class="arrow thin" style="animation-delay:1.60s" fill="none" d="M697 171 h17 m-6 -6 l6 6 l-6 6"/>
+    <g class="pop" style="animation-delay:1.70s">
+      <rect class="ink" x="718" y="96" width="148" height="150" rx="20" fill="#FF9A7A"/>
+      <g transform="translate(792.0 136)"><path class="thin" fill="#FFF4D6" d="M0 -18 L20 -7 L20 15 L0 26 L-20 15 L-20 -7 Z"/><path class="thin" fill="none" d="M-20 -7 L0 4 L20 -7 M0 4 V26"/></g>
+      <text x="792.0" y="194" font-size="20" font-weight="900" fill="#23173A" text-anchor="middle">Unity</text>
+      <text x="792.0" y="216" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">20 FBX, Humanoid,</text>
+      <text x="792.0" y="233" font-size="13" font-weight="700" fill="#3B2D5C" text-anchor="middle">clips, textures</text>
+    </g>
+    <g class="late">
+      <text x="40" y="286" font-size="18" font-weight="900" fill="#23173A">0.45 s in Blender, ~870 tokens of code, ~390 back</text>
+      <text x="40" y="306" font-size="13" font-weight="600" fill="#7A6C96">Live on Blender 5.2.1, macOS, from Claude desktop. Tokens from the server's own log.</text>
+    </g>
+    <g class="late"><g class="wobble" transform="translate(852 293)">
+      <path class="thin" fill="#FFD86B" d="M-13 -18 L-18 -34 L-5 -23 Z M13 -18 L18 -34 L5 -23 Z"/>
+      <circle class="ink" cx="0" cy="0" r="21" fill="#5ED39A"/>
+      <ellipse class="thin" cx="0" cy="8" rx="13" ry="7" fill="#9BEBC0"/>
+      <circle cx="-7" cy="-5" r="5" fill="#FFFDF7" class="thin"/><circle cx="7" cy="-5" r="5" fill="#FFFDF7" class="thin"/>
+      <circle cx="-6" cy="-4" r="2.5" fill="#23173A"/><circle cx="8" cy="-4" r="2.5" fill="#23173A"/>
+    </g></g>
+  </g>
+</svg>

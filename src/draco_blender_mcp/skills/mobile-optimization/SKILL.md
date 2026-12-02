@@ -30,6 +30,8 @@ triangulation so shading matches in the engine.
 ## Fewer draw calls
 
 - One material per prop; share materials between props.
+- Many props, one material: `draco.mat.atlas(objs, name="Props")` bakes them onto one texture, or
+  `draco.mat.to_palette(objs)` turns them into flat colours on the shared palette (the cheapest option).
 - `draco.mat.count(obj)` gives the draw calls an object costs.
 - Linked copies (`draco.scene.grid`, `scatter`) let Unity batch identical meshes.
 - Merge static clutter that never moves into one mesh per area.
