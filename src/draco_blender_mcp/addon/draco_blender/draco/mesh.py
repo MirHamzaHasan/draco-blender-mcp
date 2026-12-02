@@ -334,3 +334,44 @@ def unwrap(objects, size=1024, density=None, angle=66, margin=0.01):
         o.data.update()
     note = f"; {', '.join(over)} now spill past 0-1 (lower density)" if over else ""
     return f"unwrap {len(objs)} objects: seams marked, {target * size:.0f} px/m at {size}px for all{note}"
+
+
+def scan_cleanup(obj, target_tris=5000, height=None, size=1024, folder=None, name=None):
+    """Photogrammetry scan to game asset: repair, real-world scale (height in m), centred on the ground, decimated copy with color + normal baked from the scan."""
+    from . import mat as _mat
+
+    src = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    name = name or src.name
+    apply_transforms(src)  # so dimensions.z is the real up axis
+    if height:
+        k = height / max(src.dimensions.z, 1e-6)
+    elif max(src.dimensions) > 50:
+        k = 0.01  # scanners and many apps export centimetres
+    else:
+        k = 1.0
+    src.scale = (k, k, k)
+    report = [f"scaled x{k:.4g}"] if abs(k - 1) > 1e-6 else []
+    report.append(repair(src, fill_holes=False))
+    origin_to_bottom(src)
+    src.location = (0, 0, 0)
+    low = src.copy()
+    low.data = src.data.copy()
+    low.name = f"SM_{name.removeprefix('SM_')}"
+    low.data.materials.clear()
+    for c in src.users_collection:
+        c.objects.link(low)
+    before = _scene.tris(src)
+    decimate(low, target_tris=target_tris)
+    origin_to_bottom(low)  # decimation can lift the lowest point
+    low.location = (0, 0, 0)
+    for lay in list(low.data.uv_layers):
+        low.data.uv_layers.remove(lay)
+    unwrap([low], size=size)
+    report.append(_mat.bake_detail(src, low, size=size, maps=("color", "normal"), folder=folder,
+                                   name=low.name.removeprefix("SM_")))
+    src.hide_set(True)
+    src.hide_render = True
+    src["draco_source"] = True  # kept for re-baking; exports skip it
+    d = low.dimensions
+    return (f"{low.name}: {before} -> {_scene.tris(low)} tris, {d.x:.2f} x {d.y:.2f} x {d.z:.2f} m on the ground at the "
+            f"origin; source {src.name} hidden (delete it when happy)\n" + "\n".join(report))

@@ -476,7 +476,7 @@ def to_palette(objects):
 
 def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=None, extrusion=None, ray=None,
                 margin=16):
-    """High-to-low bake: normal (tangent) and AO from a detailed mesh onto its low-poly; cage and ray distance set from size."""
+    """High-to-low bake: normal (tangent), AO and color from a detailed mesh onto its low-poly; cage and ray distance set from size."""
     import math
     import os
 
@@ -484,9 +484,10 @@ def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=N
 
     high = bpy.data.objects[high] if isinstance(high, str) else high
     low = bpy.data.objects[low] if isinstance(low, str) else low
-    bad = [m for m in maps if m not in ("normal", "ao")]
+    labels = {"normal": "Normal", "ao": "AO", "color": "Color"}
+    bad = [m for m in maps if m not in labels]
     if bad:
-        raise ValueError(f"maps can be 'normal' and 'ao', not {bad}")
+        raise ValueError(f"maps can be {sorted(labels)}, not {bad}")
     name = name or low.name.removeprefix("SM_")
     folder = _out_folder(folder, "textures")
     if not low.data.uv_layers:
@@ -511,8 +512,9 @@ def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=N
     try:
         for kind in maps:
             sc.cycles.samples = 32 if kind == "ao" else 4
-            img = bpy.data.images.new(f"T_{name}_{'Normal' if kind == 'normal' else 'AO'}", size, size, alpha=False)
-            img.colorspace_settings.name = "Non-Color"
+            img = bpy.data.images.new(f"T_{name}_{labels[kind]}", size, size, alpha=False)
+            if kind != "color":
+                img.colorspace_settings.name = "Non-Color"
             added = []
             for m in {s.material for s in low.material_slots if s.material}:
                 _nodes_on(m)
@@ -526,8 +528,8 @@ def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=N
             bpy.context.view_layer.objects.active = low
             try:
                 with quiet():
-                    bpy.ops.object.bake(type="NORMAL" if kind == "normal" else "AO", use_selected_to_active=True,
-                                        use_clear=True)
+                    bpy.ops.object.bake(type={"normal": "NORMAL", "ao": "AO", "color": "DIFFUSE"}[kind],
+                                        pass_filter={"COLOR"}, use_selected_to_active=True, use_clear=True)
             finally:
                 for m, n in added:
                     m.node_tree.nodes.remove(n)
@@ -540,8 +542,10 @@ def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=N
         sc.render.engine, sc.cycles.samples = saved[:2]
         b.use_selected_to_active, b.cage_extrusion, b.max_ray_distance, b.normal_space, b.margin = saved[2:]
         high.hide_render = hidden
-    if "normal" in paths:
-        for m in {s.material for s in low.material_slots if s.material}:
+    for m in {s.material for s in low.material_slots if s.material}:
+        if "color" in paths:
+            image_texture(m, paths["color"], "Base Color")
+        if "normal" in paths:
             image_texture(m, paths["normal"], "Normal", non_color=True)
     return f"{name}: baked {', '.join(os.path.basename(p) for p in paths.values())} ({size}px) from {high.name} in {folder}" + \
-        ("; normal map wired into the material" if "normal" in paths else "")
+        ("; wired into the material" if {"normal", "color"} & set(paths) else "")

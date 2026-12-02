@@ -12,6 +12,9 @@ Each release lists what changed and how it was tested.
   from the model size; the normal map is wired into the low-poly material. Checked live in Blender 5.2.1. (#11)
 - `draco.mesh.unwrap(objects)` and `texel_density(objects)`: seams marked from charts, angle-based unwrap, box
   packing, and one texel density across objects (a crate, a 2.5x rock and a house end within 10%). (#18)
+- `draco.mesh.scan_cleanup(scan, target_tris, height)`: a 20,480-tri centimetre scan placed off-origin and tilted
+  becomes a 2,000-tri, 1.7 m asset on the ground at the origin with colour and normal baked from the scan.
+  `draco.mat.bake_detail` gains a `color` map. (#16)
 - Fix: `draco.snap.viewport()` framing no longer leaves the user's viewport zoomed and moved.
 
 ## 0.7.0 (2026-12-02)

@@ -118,3 +118,38 @@ uv = np.array([d.uv[:] for o in objs for d in o.data.uv_layers.active.data]); pr
     spread = int(lines[2].split("spread ")[1].split("%")[0])
     assert spread <= 10, out
     assert lines[3] == "True" and lines[4] == "True", out  # real seams; everything still inside 0-1
+
+
+def test_scan_cleanup_under_budget_centred_and_scaled(tmp_path):
+    run("draco.scene.clear()")
+    out = run(f"""
+import bmesh, math, random
+import numpy as np
+random.seed(3)
+me = bpy.data.meshes.new('Scan'); o = bpy.data.objects.new('Scan', me); bpy.context.scene.collection.objects.link(o)
+bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=6, radius=60)   # centimetres, like a scanner
+for v in bm.verts: v.co *= 1 + random.uniform(-0.01, 0.01); v.co.z *= 1.4
+bm.to_mesh(me); bm.free()
+o.location = (500, 300, 120); o.rotation_euler = (0.2, 0, 0.5)
+img = bpy.data.images.new('scan_tex', 64, 64); px = np.zeros((64, 64, 4), np.float32); px[..., 3] = 1
+px[:, :32, 0] = 0.9; px[:, 32:, 2] = 0.9; img.pixels.foreach_set(px.ravel())      # red / blue halves
+m = draco.mat.pbr('M_Scan'); t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = img
+m.node_tree.links.new(t.outputs['Color'], next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color'])
+draco.mat.assign(o, m)
+o.data.uv_layers.new(name='UVMap'); draco.mat._edit_uv([o], lambda: bpy.ops.uv.smart_project())
+print(draco.mesh.scan_cleanup(o, target_tris=2000, height=1.7, size=256, folder={str(tmp_path)!r}))
+low = bpy.data.objects['SM_Scan']; bpy.context.view_layer.update()
+bb = [low.matrix_world @ __import__('mathutils').Vector(c) for c in low.bound_box]
+print(draco.scene.tris(low) <= 2000, round(low.dimensions.z, 2), round(min(c.z for c in bb), 3),
+      round(sum(c.x for c in bb) / 8, 2), round(sum(c.y for c in bb) / 8, 2))
+print(sorted(x.name for x in draco.export._resolve(None)))
+""", timeout=300)
+    lines = out.splitlines()
+    assert lines[0].startswith("SM_Scan: ") and "source Scan hidden" in out, out
+    assert lines[-3] == "True 1.7 0.0 0.0 0.0", out
+    assert lines[-2] == "['SM_Scan']", out
+    img = bpy.data.images.load(str(tmp_path / "T_Scan_Color.png"))
+    import numpy as np
+    px = np.empty(img.size[0] * img.size[1] * 4, np.float32); img.pixels.foreach_get(px); bpy.data.images.remove(img)
+    px = px.reshape(-1, 4)
+    assert (px[:, 0] > 0.5).mean() > 0.1 and (px[:, 2] > 0.5).mean() > 0.1, "both scan colours baked"

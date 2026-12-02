@@ -61,6 +61,10 @@ packs, then scales every object to one shared texel density so textures look equ
 They arrive dense, triangulated and often non-manifold. Start with `draco.mesh.repair(obj)`: it applies
 scale, merges doubles, removes loose bits and degenerate faces, fills holes and makes normals consistent,
 then reports what it did and whether the mesh is watertight (needed for 3D printing and voxel remeshing).
+Photogrammetry scans in one call: `draco.mesh.scan_cleanup(scan, target_tris=5000, height=1.7)` scales it
+(to the height you give, or centimetres to metres), centres it on the ground, decimates a copy, unwraps it and
+bakes the scan's colour and normal onto it. The scan stays hidden for re-baking; exports skip it.
+
 Keep the original, work on a copy:
 `low = src.copy(); low.data = src.data.copy()`.
 
