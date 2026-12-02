@@ -153,3 +153,80 @@ print(sorted(x.name for x in draco.export._resolve(None)))
     px = np.empty(img.size[0] * img.size[1] * 4, np.float32); img.pixels.foreach_get(px); bpy.data.images.remove(img)
     px = px.reshape(-1, 4)
     assert (px[:, 0] > 0.5).mean() > 0.1 and (px[:, 2] > 0.5).mean() > 0.1, "both scan colours baked"
+
+
+FAKE_GEN = '''
+import sys, time
+image, out = sys.argv[1], sys.argv[2]
+assert open(image, "rb").read(4) == b"\\x89PNG"
+time.sleep(1)
+open(out, "w").write("v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 0 0 1\\nf 1 2 3\\nf 1 2 4\\nf 1 3 4\\nf 2 3 4\\n")
+'''
+
+
+def _png(path):
+    img = bpy.data.images.new("gen_in", 8, 8)
+    img.filepath_raw, img.file_format = str(path), "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+    return str(path)
+
+
+def test_gen_command_generator_runs_in_background_and_lands(tmp_path, monkeypatch):
+    monkeypatch.setenv("DRACO_GEN_CONFIG", str(tmp_path / "gen.json"))
+    (tmp_path / "fake.py").write_text(FAKE_GEN)
+    img = _png(tmp_path / "chair.png")
+    run("draco.scene.clear()")
+    out = run(f"""
+import sys, time
+print(draco.gen.use('fake', kind='command', command=[sys.executable, {str(tmp_path / 'fake.py')!r}, '{{image}}', '{{out}}'], ext='obj'))
+j = draco.gen.image_to_3d({img!r})
+print(j.status().split()[0], len(bpy.data.objects))   # returns at once, nothing imported yet
+j.proc.wait(30); print(draco.gen.land())
+o = bpy.data.objects['GEN_chair']; print(o.users_collection[0].name, len(o.data.polygons))
+print(draco.gen.generators().splitlines())
+""", timeout=60)
+    lines = out.splitlines()
+    assert lines[0] == "image-to-3D generator: fake (command)" and lines[1] == "running 0", out
+    assert lines[2].startswith("chair: 1 mesh(es), 4 tris in 'Generated'"), out
+    assert lines[3] == "Generated 4", out
+    assert "* fake" in lines[4] and "hunyuan3d" in lines[4], out  # config saved, presets kept
+
+
+def test_gen_http_generator_and_failure(tmp_path, monkeypatch):
+    import http.server
+    import threading
+
+    monkeypatch.setenv("DRACO_GEN_CONFIG", str(tmp_path / "gen.json"))
+    run(f"draco.scene.clear(); bpy.ops.mesh.primitive_cube_add(); draco.export.glb({str(tmp_path / 'cube.glb')!r})")
+    glb = (tmp_path / "cube.glb").read_bytes()
+    got = {}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            import json
+            got.update(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(glb)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    img = _png(tmp_path / "car.png")
+    try:
+        out = run(f"""
+draco.scene.clear()
+draco.gen.use('hunyuan3d', url='http://127.0.0.1:{srv.server_port}/generate')
+j = draco.gen.image_to_3d(views={{'front': {img!r}, 'side': {img!r}}}, name='car'); j.proc.wait(30)
+print(draco.gen.land())
+draco.gen.use('fake2', kind='command', command=['false'])
+j = draco.gen.image_to_3d({img!r}); j.proc.wait(30); print(draco.gen.land())
+""", timeout=60)
+    finally:
+        srv.shutdown()
+    assert out.splitlines()[0].startswith("car: 1 mesh(es), 12 tris in 'Generated'"), out
+    assert set(got) >= {"image", "views", "texture"} and set(got["views"]) == {"front", "side"}, got.keys()
+    assert out.splitlines()[1].startswith("car: failed:"), out

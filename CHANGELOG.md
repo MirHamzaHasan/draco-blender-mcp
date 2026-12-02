@@ -15,6 +15,10 @@ Each release lists what changed and how it was tested.
 - `draco.mesh.scan_cleanup(scan, target_tris, height)`: a 20,480-tri centimetre scan placed off-origin and tilted
   becomes a 2,000-tri, 1.7 m asset on the ground at the origin with colour and normal baked from the scan.
   `draco.mat.bake_detail` gains a `color` map. (#16)
+- `draco.gen`: `image_to_3d(image, views=)` sends images to a local generator as a background job and lands the
+  model in a `Generated` collection by itself. Generators are config (`use`, `generators`): HTTP (Hunyuan3D-2/2.1
+  `api_server.py` preset) or any command line with `{image}`/`{out}`/`{outdir}`. Tested with a fake command and a
+  fake HTTP server; auto-landing checked live in Blender 5.2.1. Not yet run against a real Hunyuan3D install. (#9)
 - Fix: `draco.snap.viewport()` framing no longer leaves the user's viewport zoomed and moved.
 
 ## 0.7.0 (2026-12-02)

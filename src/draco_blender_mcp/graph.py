@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 HELPERS_DIR = HERE / "addon" / "draco_blender" / "draco"
 SKILLS_DIR = HERE / "skills"
 
-_HELPER_RE = re.compile(r"draco\.([a-z_]+)\.([a-z_]+)")
+_HELPER_RE = re.compile(r"draco\.([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)")
 _graph = None
 
 

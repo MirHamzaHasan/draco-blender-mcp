@@ -131,14 +131,18 @@ def start(code, name=None):
     folder = tempfile.mkdtemp(prefix=f"draco_{name}_")
     blend = os.path.join(folder, "scene.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend, copy=True, check_existing=False)
-    paths = {k: os.path.join(folder, k) for k in ("job.py", "wrapper.py", "out.json", "log.txt")}
+    paths = {k: os.path.join(folder, k) for k in ("job.py", "wrapper.py", "out.json")}
     with open(paths["job.py"], "w") as f:
         f.write(code)
     with open(paths["wrapper.py"], "w") as f:
         f.write(_WRAPPER)
-    log = open(paths["log.txt"], "w")
-    proc = subprocess.Popen(_command(paths["wrapper.py"], blend, paths["job.py"], paths["out.json"]),
-                            stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    return _spawn(_command(paths["wrapper.py"], blend, paths["job.py"], paths["out.json"]), name, folder)
+
+
+def _spawn(argv, name, folder):
+    """Start argv as a Job whose output goes to folder/log.txt; it reports by writing folder/out.json."""
+    log = open(os.path.join(folder, "log.txt"), "w")
+    proc = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     log.close()
     job = JOBS[name] = Job(name, proc, folder)
     return job

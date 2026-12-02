@@ -19,6 +19,24 @@ to id, name, licence and size or tri count.
 Import: `draco.assets.polyhaven(id, "models", "1k")`, `draco.assets.sketchfab(uid, target_size=1.0)`,
 `draco.assets.polypizza(id, target_size=1.0)` (the last two scale the model to `target_size` metres).
 
+## Generating a model from an image
+
+When no library has it (faces, animals, creatures, a specific product), generate it locally and free:
+
+```python
+draco.gen.use("hunyuan3d")                       # default: Hunyuan3D-2/2.1 api_server.py on 127.0.0.1:8080
+job = draco.gen.image_to_3d("/path/dragon.png")  # background job; Blender stays usable
+# later calls: job.status(); the model lands in the 'Generated' collection by itself (draco.gen.land() in scripts)
+```
+
+Other generators are config, saved between sessions:
+`draco.gen.use("trellis", kind="command", command=["python", "/path/run.py", "{image}", "{out}"], ext="glb")`.
+Placeholders: `{image}`, `{out}` (file to write), `{outdir}` (folder; the newest mesh in it is taken),
+and `{front}`, `{side}`... for `image_to_3d(views={"front": a, "side": b})`. HTTP generators get
+`{"image": base64, "views": {...}, **payload}` and must answer with the model file.
+`draco.gen.generators()` lists them, `*` marks the active one. Generated meshes are dense and messy:
+follow with `draco.mesh.repair`, `remesh` or `scan_cleanup`.
+
 ## Licences
 
 Poly Haven is CC0. Sketchfab and Poly Pizza vary: CC-BY needs credit in your game, some are
