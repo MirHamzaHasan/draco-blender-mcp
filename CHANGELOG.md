@@ -11,6 +11,14 @@ Each release lists what changed and how it was tested.
 - `draco.scene.relations()`: rests on, touches, overlaps (with depth), inside and floating, from BVH trees, so
   the AI can check placement without a screenshot. On a 12-object test scene every relation matches the built
   ground truth, including a pipe 0.400 m into a wall and a cube inside a closed shell. (#33)
+- `draco.checkpoint("before roof")` and `draco.rollback("before roof")`: named save points as .blend copies in the
+  temp folder. A rollback after deleting, moving, editing vertices and adding objects gives back the same
+  fingerprint (names, transforms, vertices, materials); in Blender 5.2.1 the MCP server keeps working after the
+  file load. (#32)
+- `execute(code, blender="bake")`: drive several Blenders by port or by name (`BLENDER_INSTANCES`), one cached
+  socket each. The tool now runs the socket wait in a worker thread, so calls to different Blenders overlap:
+  in two Blender 5.2.1 instances, a 4 s job in one and two quick calls in the other finished in 4.08 s, with the quick ones
+  back in 0.03 s and 0.10 s. (#34)
 - CI ran no tests since 1 December (`uv run` re-synced the venv and dropped pytest); it runs them again.
 
 ## 0.9.0 (2026-12-02)

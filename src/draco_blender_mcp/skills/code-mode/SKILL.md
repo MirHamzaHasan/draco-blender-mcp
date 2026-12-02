@@ -19,6 +19,14 @@ so a second call just to verify is rarely needed. Each call is one undo step.
   per object, `draco.scene.objects(pattern, type)` for the objects themselves, `draco.scene.tris(obj)`.
   `draco.scene.clear()` empties the scene.
 
+## Save points
+
+`draco.checkpoint("before roof")` saves the whole scene (a .blend copy in the temp folder; your file isn't
+touched). `draco.rollback("before roof")` puts it back exactly, discarding everything since: try a risky change,
+look, roll back if it's wrong. `draco.scene.checkpoints()` lists them (`draco.scene.checkpoint` and `draco.scene.rollback` are the same functions). After a rollback Blender is editing the
+checkpoint copy, so use File > Save As to save over your own file. Images painted or generated but never saved
+aren't in the copy: pack them first.
+
 ## Reuse instead of resending
 
 `draco.scripts.save("prep_mobile", code, "decimate + check + export")` once, then
@@ -48,6 +56,12 @@ bpy.ops.render.render(write_still=True); result = s.render.filepath
 Later calls: `state["r"].status()` (`running 40% (12s)`, from `progress()` calls or Cycles samples),
 `.result(wait=30)`, `.log()`, `.cancel()`; `draco.jobs.status()` lists all, `draco.jobs.get("hero")` finds one.
 The job works on a snapshot: changes made in it stay in its copy unless it saves files.
+
+## Several Blenders
+
+Open another Blender, set a different port in its Draco MCP sidebar and click Connect, then
+`execute(code, blender="9877")`. With `BLENDER_INSTANCES="main=9876,bake=9877"` in the MCP server's env, use
+names: `blender="bake"`. Calls to different instances run in parallel: bake in one while modelling in another.
 
 ## bpy that works everywhere
 

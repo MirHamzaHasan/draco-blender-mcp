@@ -200,16 +200,39 @@ class BlenderConnection:
             raise Exception(f"Communication error with Blender: {str(e)}")
 
 
-_connection = None
+_connection = None  # the default Blender
+_others = {}  # port -> connection, for extra Blender instances
 _lock = threading.Lock()
 
 
-def get_connection(host=None, port=None) -> BlenderConnection:
-    """Shared connection, reconnecting if the previous socket died."""
+def instance_port(name):
+    """Which Blender: "" is the default one, "9877" a port, "bake" a name from BLENDER_INSTANCES="main=9876,bake=9877"."""
+    if not name:
+        return None
+    if str(name).isdigit():
+        return int(name)
+    table = dict(kv.split("=", 1) for kv in os.getenv("BLENDER_INSTANCES", "").replace(" ", "").split(",") if "=" in kv)
+    if name not in table:
+        raise ValueError(f"unknown Blender {name!r}: use a port, or name it in BLENDER_INSTANCES (have: {', '.join(table) or 'none'})")
+    return int(table[name])
+
+
+def _forget(conn):
+    global _connection
+    if _connection is conn:
+        _connection = None
+    for k, v in list(_others.items()):
+        if v is conn:
+            del _others[k]
+
+
+def get_connection(host=None, port=None, instance=False) -> BlenderConnection:
+    """Shared connection per Blender, reconnecting if the previous socket died; instance=True caches by port."""
     global _connection
     with _lock:
-        if _connection is not None:
-            return _connection
+        cached = _others.get(port) if instance else _connection
+        if cached is not None:
+            return cached
         h, p = resolve_connection(host, port)
         conn = BlenderConnection(host=h, port=p)
         if not conn.connect():
@@ -217,7 +240,10 @@ def get_connection(host=None, port=None) -> BlenderConnection:
                 f"Could not connect to Blender at {h}:{p}. Open Blender, enable the "
                 "'Draco Blender MCP' addon and click Connect in the Draco MCP sidebar (N panel)."
             )
-        _connection = conn
+        if instance:
+            _others[port] = conn
+        else:
+            _connection = conn
         return conn
 
 
@@ -225,19 +251,17 @@ _STALE = ("Connection closed before receiving any data", "Connection to Blender 
           "Connection reset", "Not connected to Blender")
 
 
-def send(command_type: str, params: Dict[str, Any] = None) -> Dict[str, Any]:
-    """Send one command. If the cached socket died (Blender restarted, addon reconnected),
-    reconnect and try once more, so the first call after a restart doesn't fail."""
-    global _connection
+def send(command_type: str, params: Dict[str, Any] = None, port: int = None) -> Dict[str, Any]:
+    """Send one command (port: another Blender instance). If the cached socket died (Blender restarted, addon
+    reconnected), reconnect and try once more, so the first call after a restart doesn't fail."""
     for attempt in (1, 2):
-        conn = get_connection()
+        conn = get_connection(port=port, instance=port is not None)
         try:
             return conn.send_command(command_type, params)
         except Exception as e:
             with _lock:
-                if _connection is conn:
-                    conn.disconnect()
-                    _connection = None
+                conn.disconnect()
+                _forget(conn)
             if attempt == 1 and any(m in str(e) for m in _STALE):
                 logger.info("Blender connection was stale; reconnecting")
                 continue

@@ -24,7 +24,7 @@ PORT = 19876
 
 def test_execute_and_search_over_socket(monkeypatch):
     monkeypatch.setenv("BLENDER_PORT", str(PORT))
-    monkeypatch.setattr(connection, "_connection", None)
+    monkeypatch.setattr(connection, "_connection", None); monkeypatch.setattr(connection, "_others", {})
     srv = addon.DracoMCPServer(port=PORT)
 
     class _App:  # pretend there is a UI just for start(); the test pumps the queue itself
@@ -65,7 +65,7 @@ def test_execute_and_search_over_socket(monkeypatch):
 def test_reconnects_after_blender_restart(monkeypatch):
     """A restarted Blender leaves the cached socket dead; the next call should reconnect by itself."""
     monkeypatch.setenv("BLENDER_PORT", str(PORT + 1))
-    monkeypatch.setattr(connection, "_connection", None)
+    monkeypatch.setattr(connection, "_connection", None); monkeypatch.setattr(connection, "_others", {})
 
     def start_server():
         srv = addon.DracoMCPServer(port=PORT + 1)

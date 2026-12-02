@@ -216,7 +216,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 
 | Module | What you get |
 |---|---|
-| `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()`, `relations()` (rests on, overlaps, inside, floating) |
+| `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()`, `relations()` (rests on, overlaps, inside, floating), `checkpoint(name)`/`rollback(name)` save points (also `draco.checkpoint`) |
 | `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()`, `repair()`, `remesh(target_faces)` (quads), `unwrap()` with matched `texel_density()`, `scan_cleanup()` for photogrammetry |
 | `draco.mat` | `pbr()`, `bake_detail(high, low)` normal/AO/colour, `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()` |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can |

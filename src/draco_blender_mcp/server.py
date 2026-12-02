@@ -79,15 +79,14 @@ def search(query: str = "", skill: str = "", limit: int = 5) -> str:
 _MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
 
 
-@mcp.tool()
-def execute(code: str, max_output: int = 3000, timeout: int = 60) -> list:
+def execute(code: str, max_output: int = 3000, timeout: int = 60, blender: str = "") -> list:
     """Run one whole script in Blender (bpy, mathutils, draco, state). Print a short summary
-    or set `result`. Output is capped, ends with a Δ change line, one undo step per call."""
+    or set `result`. Output is capped, ends with a Δ change line, one undo step per call.
+    blender: another instance, by port or BLENDER_INSTANCES name; calls to different ones run in parallel."""
     try:
-        reply = connection.send(
-            "execute_code",
-            {"code": code, "max_output": max_output, "timeout": timeout},
-        )
+        port = connection.instance_port(blender)
+        params = {"code": code, "max_output": max_output, "timeout": timeout}
+        reply = connection.send("execute_code", params, port=port) if port else connection.send("execute_code", params)
     except Exception as e:
         _log("execute", len(code), len(str(e)))
         return [TextContent(type="text", text=f"error: {e}")]
@@ -109,6 +108,13 @@ def execute(code: str, max_output: int = 3000, timeout: int = 60) -> list:
             content.append(TextContent(type="text", text=f"(snapshot not readable: {e})"))
     _log("execute", len(code), len(text), len(images))
     return content
+
+
+@mcp.tool(name="execute", description=execute.__doc__)
+async def _execute_tool(code: str, max_output: int = 3000, timeout: int = 60, blender: str = "") -> list:
+    import anyio
+
+    return await anyio.to_thread.run_sync(lambda: execute(code, max_output, timeout, blender))
 
 
 def main():
