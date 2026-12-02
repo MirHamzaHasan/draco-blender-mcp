@@ -61,3 +61,8 @@ no LODs. In Unity set the LOD Group cut-offs around 50%, 20%, 5% screen height.
 
 Power-of-two sizes. Roughness and metallic can share channels of one image; skip normal maps on
 small props. Bake detail instead of modelling it (see the modeling skill).
+
+Compression per platform is set for you: the Draco import script gives every texture under `Assets/Draco` an
+Android and iOS override, ASTC 6x6, or 4x4 for normal maps and `T_FX_` sprite sheets, capped at 1024 px. Unity
+encodes them when you switch to or build that platform. Desktop keeps Unity's default (DXT/BC). `T_Palette` stays
+uncompressed everywhere so flat colours don't shift. Raise a texture's quality in its importer if 6x6 blurs it.

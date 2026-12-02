@@ -36,7 +36,8 @@ Group from these suffixes). Colliders `Name_Collider` (Unity) or `UCX_Name_00` (
 and the textures once in `Models/Textures`. The first time it also writes
 `Assets/Draco/Editor/DracoAssetPostprocessor.cs` (`draco.export.unity_setup(project)` on its own):
 Humanoid for `SK_` files (Mixamo bone names mapped explicitly; Loop Time and animation events from each
-clip's `.draco.json`, see the animation skill's clip tools), point-filtered uncompressed palette, normal maps flagged, no cameras or lights,
+clip's `.draco.json`, see the animation skill's clip tools), point-filtered uncompressed palette, normal maps flagged, ASTC on
+Android and iOS (6x6, 4x4 for normal maps and sprite sheets), no cameras or lights,
 medium mesh compression. Bake procedural materials first (materials skill).
 
 VFX: `draco.render.flipbook("<UnityProject>/Assets/Draco/FX/T_FX_Explosion_4x4.png", kind="explosion")` after

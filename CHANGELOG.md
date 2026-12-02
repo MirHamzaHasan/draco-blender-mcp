@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Per-platform texture compression in the Unity import script (v8): textures under `Assets/Draco` get Android and iOS
+  overrides, ASTC 6x6, or 4x4 for normal maps and `T_FX_` sprite sheets, capped at 1024 px. The palette stays
+  uncompressed. In Unity 6000.3, importing the same project as Android and as iOS loaded ASTC_6x6 and ASTC_4x4
+  textures, and macOS loaded DXT1/DXT5. KTX2 for glTF isn't done: it needs toktx or basisu. (#55)
 - Geometry Nodes helpers: `draco.nodes.scatter()` (instances from an object or a random pick from a collection, upright,
   random yaw and size, per-m2 density) and `draco.nodes.building()` (a block with a recessed window per bay and
   floor), both live modifiers with named inputs. `draco.nodes.set_input(mod, name, value)` sets those inputs on any

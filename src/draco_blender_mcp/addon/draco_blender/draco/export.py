@@ -317,7 +317,7 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
 
 
 _POSTPROCESSOR = """// Draco Blender MCP: import settings for everything exported into Assets/Draco.
-// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v7
+// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v8
 using UnityEditor;
 using UnityEngine;
 
@@ -425,6 +425,11 @@ public class DracoAssetPostprocessor : AssetPostprocessor
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.mipmapEnabled = false;  // mips bleed neighbouring cells into each other
         }
+        if (file.StartsWith("T_Palette")) return;  // flat colours stay uncompressed everywhere
+        // phones: ASTC, 4x4 where detail shows (normal maps, sprite sheets), 6x6 for the rest; Unity encodes on build
+        var astc = file.EndsWith("_Normal") || Flipbook(file) != null ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
+        foreach (var platform in new[] { "Android", "iPhone" })
+            tex.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = platform, overridden = true, maxTextureSize = 1024, format = astc });
     }
 
     // M_*_Prelit (draco.mat.bake lighting): light and shadow are in the texture, so unlit.
@@ -572,7 +577,7 @@ def unity_setup(project):
         with open(path, encoding="utf-8") as f:
             old = f.read()
         # ours and older: update it; edited by hand (header gone) or current: leave it
-        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v7" in old:
+        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v8" in old:
             return f"{path} already there"
     with open(path, "w", encoding="utf-8") as f:
         f.write(_POSTPROCESSOR)
