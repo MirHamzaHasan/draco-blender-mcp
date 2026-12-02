@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.camera.storyboard(shots)`: previz from a shot list. Each `"name:kind"` subject becomes one blockout
+  (`draco.make` prop or a grey box), then every shot gets its own framed camera and a cut. A 5-shot board with 4
+  subjects rendered to MP4 with every shot on its subjects. (#77)
 - `draco.make.building(rooms)`: a plan of rooms on the grid becomes floors, walls, posts, a door per shared wall, a
   front door and windows, built from `draco.make.kit` pieces. A 3-room plan puts its 3 doors in the expected places,
   with a post at every wall end. Overlapping rooms are refused. Roofs and stairs aren't covered yet. (#40)

@@ -226,7 +226,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image; `compare()` reference and model side by side |
 | `draco.ref` | `load(path, view=)` reference photos or line sketches at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
 | `draco.render` | `icon()`, `product()` on white with a soft shadow, `icon_variants(n=10)` for store icon A/B tests, `store_shots()`, `sprite_sheet()` (plus `pixelate()` for pixel art), `turntable()` (MP4) with a ready studio light setup, `video()` the scene's cameras to MP4 (`aspect="9:16"` for vertical clips), `glow(png)` bloom that keeps transparency, `panorama()` 360 equirectangular |
-| `draco.camera` | `sequence(shots)` cutscene cameras: dolly, push, orbit, rise, static, shake, cut on markers, timed by seconds or a line of dialogue |
+| `draco.camera` | `sequence(shots)` cutscene cameras: dolly, push, orbit, rise, static, shake, cut on markers, timed by seconds or a line of dialogue; `storyboard(shots)` previz: named blockouts plus a camera per shot |
 | `draco.gen` | `image_to_3d(image, views=)` with any free local generator (Hunyuan3D preset) as a background job; `to_asset()` makes a game asset of the result in one call |
 | `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress (render samples and frames), `result()`, `cancel()` |
 | `draco.face` | `setup()` eyes and mouth with blendshapes, `blink()`, `look_at()`, `expression()`, `lipsync(wav)` |

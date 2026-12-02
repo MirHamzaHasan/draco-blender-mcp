@@ -91,3 +91,39 @@ def sequence(shots, fps=24, lens=35, start=1):
     scene.camera = bpy.data.objects["CAM_Shot1"]
     return "\n".join(out + [f"{len(shots)} shots, {(f - start) / fps:.1f}s; render with draco.render.video(path)"])
 
+
+_KINDS = ("character", "house", "tree", "rock", "crate", "vehicle", "fence")
+
+
+def storyboard(shots, spacing=8.0, fps=24, lens=35):
+    """Previz from a storyboard: shots = [{"subject": "hero:character" or ["hero:character", "car:vehicle"],
+    "move": "dolly", "line": "..."}, ...]. Each name becomes one blockout (draco.make.<kind>, a 1 m box for other
+    kinds, or the existing object of that name), new ones in a row `spacing` m apart; then sequence() frames each shot
+    on its subjects. Render with draco.render.video(path)."""
+    from . import make, mat
+
+    made, out = {}, []
+    for shot in shots:
+        subs = shot.get("subject") or []
+        targets = []
+        for s in [subs] if isinstance(subs, str) else subs:
+            name, _, kind = s.partition(":")
+            kind = kind or name
+            if name not in made:
+                o = bpy.data.objects.get(name)
+                if o is None:
+                    if kind in _KINDS:
+                        o = getattr(make, kind)(seed=len(made))
+                    else:
+                        o = bpy.data.objects.new(name, make._boxes(name, [(-0.5, -0.5, 0, 0.5, 0.5, 1)],
+                                                                   mat.pbr("M_Blockout", (0.6, 0.6, 0.62, 1))))
+                        bpy.context.scene.collection.objects.link(o)
+                    o.name = name
+                    o.location.x = sum(1 for m in made.values() if m.get("draco_blockout")) * spacing
+                    o["draco_blockout"] = kind
+                made[name] = o
+            targets.append(made[name])
+        if not targets:
+            raise ValueError(f"shot {len(out) + 1} has no subject")
+        out.append({**{k: v for k, v in shot.items() if k != "subject"}, "target": targets})
+    return sequence(out, fps=fps, lens=lens)

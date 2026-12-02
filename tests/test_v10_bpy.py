@@ -741,3 +741,27 @@ except ValueError as e:
     assert lines[1] == "[(2, 4, 0), (4, 0, 0), (6, 2, 90)]", out  # living-bedroom, front (south middle), living-kitchen
     assert lines[2] == "True True False", out  # one post at every wall end, kit originals cleaned up
     assert lines[3] == "b overlaps a at cell (1, 1)", out
+
+
+def test_storyboard_previz_blockouts_and_cameras():
+    out = run("""
+draco.scene.clear()
+print(draco.camera.storyboard([
+    {"subject": "home:house", "move": "push", "seconds": 2},
+    {"subject": "mia:character", "move": "dolly", "seconds": 1},
+    {"subject": ["mia:character", "truck:vehicle"], "move": "orbit", "seconds": 1},
+    {"subject": "bridge:span", "move": "rise", "seconds": 1},
+    {"subject": ["home", "mia", "truck", "bridge"], "move": "static", "seconds": 1},
+], fps=10).splitlines()[-1])
+print(sorted((o.name, o.get('draco_blockout'), round(o.location.x)) for o in bpy.data.objects if o.get('draco_blockout')))
+print([m.frame for m in sorted(bpy.context.scene.timeline_markers, key=lambda m: m.frame)])
+try:
+    draco.camera.storyboard([{"move": "static"}])
+except ValueError as e:
+    print(e)
+""")
+    lines = [l for l in out.splitlines() if not l.startswith("FBX version")]
+    assert lines[0] == "5 shots, 6.0s; render with draco.render.video(path)", out
+    assert lines[1] == "[('bridge', 'span', 24), ('home', 'house', 0), ('mia', 'character', 8), ('truck', 'vehicle', 16)]", out
+    assert lines[2] == "[1, 21, 31, 41, 51]", out  # one cut per shot; names reused across shots, built once
+    assert lines[3] == "shot 1 has no subject", out

@@ -47,6 +47,24 @@ cameras. `line` sets the shot length from the words (~2.5 a second plus a beat);
 `angle` is the yaw in degrees (default -30, front-left), plus `pitch`, `lens`, `shake` (0-1). Running it
 again replaces the shots.
 
+## Previz from a storyboard
+
+```python
+print(draco.camera.storyboard([
+    {"subject": "home:house", "move": "push", "seconds": 2},
+    {"subject": "mia:character", "move": "dolly", "line": "I told you the bridge would not hold."},
+    {"subject": ["mia", "truck:vehicle"], "move": "orbit"},
+    {"subject": "bridge:span", "move": "rise"},          # unknown kind: a 1 m grey box
+    {"subject": ["home", "mia", "truck", "bridge"], "move": "static", "pitch": 25},
+]))
+draco.render.video("/out/previz.mp4", size=540, engine="workbench")
+```
+
+`name:kind` makes one blockout per name (`draco.make.<kind>` for character, house, tree, rock, crate, vehicle,
+fence; a box otherwise; an existing object of that name is used as is), new ones in a row `spacing` m apart. Later
+shots reuse a name without the kind. The other keys go straight to `sequence()`. Move the blockouts and run it again
+to re-cut.
+
 ## Charts from data
 
 `bars = draco.make.chart("sales.csv")` turns a CSV (header row, first column labels, each number column a
