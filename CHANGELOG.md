@@ -21,7 +21,18 @@ Each release lists what changed and how it was tested.
 - Walk and run rebuilt from foot paths with two-bone leg IK: stance feet slide back at constant speed on the
   ground and the hips ride as high as the planted leg allows. `root_motion=True` moves the Hips forward at the
   matching speed: feet drift 0 mm over every stance, and the exported `@Walk.fbx` carries 1.06 m of travel per
-  cycle. Not yet checked inside Unity. (#25)
+  cycle. In Unity 6000.3 it imports as a looping Humanoid clip with 0.87 m/s average speed. (#25)
+- `draco.clip`: `simplify` (walk 1419 -> 330 keys, bone tips move under 3 mm), `loop_check` (and `fix=True`),
+  `trim`, and `event(obj, frame, name)` for Unity animation events. `to_unity` writes a `.draco.json` per clip and
+  the import script (now v2, older copies are updated) sets Loop Time and events from it; the script compiles
+  against Unity 6000.3's editor assemblies. (#26)
+
+### Fixed
+
+- Unity Humanoid import: the import script now maps the Mixamo bones explicitly. Unity's auto-mapping took the
+  armature node as Hips and missed the hands, so the avatar failed and no clips imported. Checked in Unity
+  6000.3 batch mode: avatar valid, Walk/Idle loop, Jump doesn't, Footstep events land at 0.33 s and 1.00 s.
+- Each `SK_Name@Clip.fbx` now has its own length; before, every clip took the scene's frame range.
 
 ## 0.8.0 (2026-12-02)
 

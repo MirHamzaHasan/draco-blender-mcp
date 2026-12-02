@@ -1,5 +1,6 @@
 """Exports with engine presets (Unity first)."""
 
+import json
 import os
 
 import bpy
@@ -117,7 +118,7 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
 
 
 _POSTPROCESSOR = """// Draco Blender MCP: import settings for everything exported into Assets/Draco.
-// Written by draco.export.unity_setup(); safe to edit or delete.
+// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v2
 using UnityEditor;
 using UnityEngine;
 
@@ -137,7 +138,54 @@ public class DracoAssetPostprocessor : AssetPostprocessor
         model.meshCompression = ModelImporterMeshCompression.Medium;
         model.materialLocation = ModelImporterMaterialLocation.InPrefab;
         var file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-        if (file.StartsWith("SK_")) model.animationType = ModelImporterAnimationType.Human;
+        if (file.StartsWith("SK_")) Humanoid(model);
+    }
+
+    // Unity's auto-mapping takes the armature node for Hips and misses the hands, so map the Mixamo names directly
+    static readonly string[] Map = {
+        "Hips", "Hips", "Spine", "Spine", "Chest", "Spine1", "UpperChest", "Spine2", "Neck", "Neck", "Head", "Head",
+        "LeftShoulder", "LeftShoulder", "LeftUpperArm", "LeftArm", "LeftLowerArm", "LeftForeArm", "LeftHand", "LeftHand",
+        "RightShoulder", "RightShoulder", "RightUpperArm", "RightArm", "RightLowerArm", "RightForeArm", "RightHand", "RightHand",
+        "LeftUpperLeg", "LeftUpLeg", "LeftLowerLeg", "LeftLeg", "LeftFoot", "LeftFoot", "LeftToes", "LeftToeBase",
+        "RightUpperLeg", "RightUpLeg", "RightLowerLeg", "RightLeg", "RightFoot", "RightFoot", "RightToes", "RightToeBase",
+    };
+
+    static void Humanoid(ModelImporter model)
+    {
+        model.animationType = ModelImporterAnimationType.Human;
+        var human = new HumanBone[Map.Length / 2];
+        for (int i = 0; i < human.Length; i++)
+        {
+            human[i].humanName = Map[2 * i];
+            human[i].boneName = "mixamorig:" + Map[2 * i + 1];
+            human[i].limit.useDefaultValues = true;
+        }
+        var d = model.humanDescription;
+        d.human = human;
+        model.humanDescription = d;
+    }
+
+    [System.Serializable] class DracoEvent { public float time; public string name; }
+    [System.Serializable] class DracoClip { public bool loop; public DracoEvent[] events; }
+
+    // SK_Hero@Walk.fbx.draco.json, written by draco.export.to_unity: loop flag and animation events
+    void OnPreprocessAnimation()
+    {
+        if (!Ours(assetPath)) return;
+        var side = assetPath + ".draco.json";
+        if (!System.IO.File.Exists(side)) return;
+        var info = JsonUtility.FromJson<DracoClip>(System.IO.File.ReadAllText(side));
+        var model = (ModelImporter)assetImporter;
+        var clips = model.defaultClipAnimations;
+        foreach (var c in clips)
+        {
+            c.loopTime = info.loop;
+            var events = new AnimationEvent[info.events == null ? 0 : info.events.Length];
+            for (int i = 0; i < events.Length; i++)
+                events[i] = new AnimationEvent { time = info.events[i].time, functionName = info.events[i].name };
+            c.events = events;
+        }
+        model.clipAnimations = clips;
     }
 
     void OnPreprocessTexture()
@@ -174,7 +222,11 @@ def unity_setup(project):
     path = os.path.join(assets, "Draco", "Editor", "DracoAssetPostprocessor.cs")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.path.exists(path):
-        return f"{path} already there"
+        with open(path, encoding="utf-8") as f:
+            old = f.read()
+        # ours and older: update it; edited by hand (header gone) or current: leave it
+        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v2" in old:
+            return f"{path} already there"
     with open(path, "w", encoding="utf-8") as f:
         f.write(_POSTPROCESSOR)
     return f"wrote {path}"
@@ -203,6 +255,8 @@ def to_unity(project, objects=None, folder="Models", name=None):
     """Export into a Unity project's Assets/Draco/<folder>: one FBX per prop (or all props as one `name`.fbx), SK_ rigs with @Clip files."""
     import shutil
 
+    from . import clip as _clip
+
     assets = _assets(project)
     unity_setup(assets)
     dest = os.path.join(assets, "Draco", folder)
@@ -218,12 +272,19 @@ def to_unity(project, objects=None, folder="Models", name=None):
         ad = r.animation_data
         keep = ad.action if ad else None
         names = []
+        sc = bpy.context.scene
+        span = sc.frame_start, sc.frame_end
         for act in clips:
             ad.action = act
             clip = act.name[len(r.name) + 1:] if act.name.startswith(r.name + "_") else act.name
+            # the FBX bakes the scene range: give each clip its own length
+            sc.frame_start, sc.frame_end = (int(round(x)) for x in act.frame_range)
             unity_fbx(os.path.join(dest, f"{sk}@{clip}.fbx"), [r], animations=True, path_mode="STRIP")
             files.append(f"{sk}@{clip}.fbx")
+            with open(os.path.join(dest, f"{sk}@{clip}.fbx.draco.json"), "w") as f:  # loop + events for the importer
+                json.dump(_clip._unity_info(act), f)
             names.append(clip)
+        sc.frame_start, sc.frame_end = span
         if ad:
             ad.action = keep
         lines.append(f"{sk}.fbx (Humanoid)" + (f" + clips {', '.join(names)}" if names else ""))

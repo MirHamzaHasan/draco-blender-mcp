@@ -5,6 +5,6 @@ docstring summary: the MCP server's `search` tool indexes those, so keep the
 first line short and specific.
 """
 
-from . import _runtime, scene, mesh, mat, export, check, snap, assets, scripts, make, rig, ref, shape, jobs, render, gen, face
+from . import _runtime, scene, mesh, mat, export, check, snap, assets, scripts, make, rig, ref, shape, jobs, render, gen, face, clip
 
 __all__ = ["scene", "mesh", "mat", "export", "check", "snap", "assets", "scripts", "make", "rig", "ref", "shape", "jobs", "render", "gen"]

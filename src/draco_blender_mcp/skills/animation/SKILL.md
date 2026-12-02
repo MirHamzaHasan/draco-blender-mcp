@@ -40,6 +40,19 @@ Easing per key: `kp.interpolation = "BEZIER"`; `"LINEAR"` for constant motion (w
 - Push finished actions to NLA strips to keep several clips on one object.
 - Feel: anticipation before big moves, overshoot and settle after, secondary parts offset 2–4 frames.
 
+## Clip tools
+
+- `draco.clip.simplify(obj, tolerance=0.001)` drops keys the curve doesn't need; every removal is checked
+  against the original at each frame (a baked walk: 1419 -> 330 keys, bone tips within 3 mm).
+- `draco.clip.loop_check(obj)` lists the curves whose last key differs from the first (the loop "pop");
+  `fix=True` copies frame 1 onto the end. Root-motion curves are skipped.
+- `draco.clip.trim(obj, start, end)` keeps a range and moves it to start at frame 1.
+- `draco.clip.event(obj, frame, "Footstep")` adds a Unity animation event. `draco.export.to_unity` writes
+  `SK_Hero@Walk.fbx.draco.json` beside the clip, and the Draco import script turns it into the clip's events and
+  Loop Time flag.
+
+All take `action=` to work on a clip that isn't the current one.
+
 ## Secondary motion (tails, hair, jiggle)
 
 Animate the body first, then `draco.rig.spring(rig, "Tail1")` bakes spring motion onto that bone and its child

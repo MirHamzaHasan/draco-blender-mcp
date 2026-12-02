@@ -220,3 +220,46 @@ print('fbx hips travel', round((ys[1] - ys[0]).length, 2))
         assert int(frames) >= 7 and float(drift) < 0.005, out
     travel = next(l for l in lines if l.startswith("fbx hips travel"))
     assert float(travel.split()[-1]) > 0.9, out  # the exported clip carries ~1.1 m of forward travel per cycle
+
+
+def test_clip_tools_simplify_loop_trim_events(tmp_path):
+    import json
+
+    proj = tmp_path / "P"
+    (proj / "Assets").mkdir(parents=True)
+    out = run(f"""
+draco.scene.clear()
+c = draco.make.character(seed=1, name='SM_Hero'); draco.rig.humanoid(c); r = bpy.data.objects['SK_Hero']
+draco.rig.walk(r); sc = bpy.context.scene
+def poses():
+    out = []
+    for f in range(1, 34):
+        sc.frame_set(f); out.append([(r.matrix_world @ pb.tail).copy() for pb in r.pose.bones])
+    return out
+a = poses(); print(draco.clip.simplify(r)); b = poses()
+print(round(max((p - q).length for fa, fb in zip(a, b) for p, q in zip(fa, fb)) * 1000, 2))
+print(draco.clip.loop_check(r))
+fc = next(fc for fc in draco.rig._fcurves(r) if 'LeftArm' in fc.data_path); fc.keyframe_points[-1].co.y += 0.2; fc.update()
+print(draco.clip.loop_check(r)); draco.clip.loop_check(r, fix=True); print(draco.clip.loop_check(r))
+draco.clip.event(r, 9, "Footstep"); print(draco.clip.event(r, 25, "Footstep"))
+draco.rig.jump(r); print(draco.clip.trim(r, 5, 20)); print(tuple(bpy.data.actions['SK_Hero_Jump'].frame_range))
+draco.rig.idle(r); draco.export.to_unity({str(proj)!r})
+for clip in ('Idle', 'Walk', 'Jump'):  # each clip FBX carries its own length, not the scene range
+    before = set(bpy.data.actions)
+    bpy.ops.import_scene.fbx(filepath={str(proj / 'Assets/Draco/Models')!r} + f'/SK_Hero@{{clip}}.fbx')
+    a = next(a for a in bpy.data.actions if a not in before); print(clip, round(a.frame_range[1] - a.frame_range[0]))
+""", timeout=120)
+    lines = out.splitlines()
+    before, after = (int(x) for x in lines[0].split(": ")[1].split(" keys")[0].split(" -> "))
+    assert after < before / 2, out  # shrinks...
+    assert float(lines[1]) < 5, out  # ...with no visible change (bone tips move < 5 mm on a 1.8 m character)
+    assert lines[2] == "SK_Hero_Walk: loops cleanly", out
+    assert "1 curves pop (mixamorig:LeftArm rotation_quaternion[0] 0.200)" in lines[3] and lines[4] == lines[2], out
+    assert lines[5] == "SK_Hero_Walk: events Footstep@9, Footstep@25", out
+    assert lines[6] == "SK_Hero_Jump: frames 5-20 kept, now 1-16" and lines[7] == "(1.0, 16.0)", out
+    assert [l for l in lines if l.split(" ")[0] in ("Idle", "Walk", "Jump")] == ["Idle 60", "Walk 32", "Jump 15"], out
+    models = proj / "Assets" / "Draco" / "Models"
+    walk = json.loads((models / "SK_Hero@Walk.fbx.draco.json").read_text())
+    assert walk == {"loop": True, "events": [{"time": 0.25, "name": "Footstep"}, {"time": 0.75, "name": "Footstep"}]}, walk
+    assert json.loads((models / "SK_Hero@Jump.fbx.draco.json").read_text())["loop"] is False
+    assert "OnPreprocessAnimation" in (proj / "Assets" / "Draco" / "Editor" / "DracoAssetPostprocessor.cs").read_text()

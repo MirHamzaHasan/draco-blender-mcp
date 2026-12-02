@@ -208,6 +208,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.gen` | `image_to_3d(image, views=)` with any free local generator (Hunyuan3D preset) as a background job; `to_asset()` makes a game asset of the result in one call |
 | `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress, `result()`, `cancel()` |
 | `draco.face` | `setup()` eyes and mouth with blendshapes, `blink()`, `look_at()`, `expression()`, `lipsync(wav)` |
+| `draco.clip` | `simplify()`, `loop_check(fix=)`, `trim()`, `event()` for Unity animation events |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed |
 | `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting |
