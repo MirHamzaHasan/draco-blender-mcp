@@ -33,6 +33,22 @@ not after every step. `viewport(768)` when detail matters.
 `draco.snap.compare("front")` puts a reference from `draco.ref.load` on the left and the model on the right,
 same orthographic view, cropped to the reference: one look shows what is off.
 
+## Long work: background jobs
+
+`execute` stops at 60 s and Blender freezes while it runs. Renders, big bakes and simulations go in a job: a
+separate background Blender on a copy of the current scene, so this one stays usable.
+
+```python
+state["r"] = draco.jobs.start('''
+s = bpy.context.scene; s.render.filepath = "/tmp/shot.png"
+bpy.ops.render.render(write_still=True); result = s.render.filepath
+''', name="hero")            # job code sees bpy, draco, progress(0..1); set `result`
+```
+
+Later calls: `state["r"].status()` (`running 40% (12s)`, from `progress()` calls or Cycles samples),
+`.result(wait=30)`, `.log()`, `.cancel()`; `draco.jobs.status()` lists all, `draco.jobs.get("hero")` finds one.
+The job works on a snapshot: changes made in it stay in its copy unless it saves files.
+
 ## bpy that works everywhere
 
 - Find nodes by `type`, never by name (names are localised):

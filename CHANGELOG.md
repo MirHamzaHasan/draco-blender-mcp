@@ -2,6 +2,12 @@
 
 Each release lists what changed and how it was tested.
 
+## Unreleased
+
+- `draco.jobs`: `start(code)` runs long work in a background Blender on a copy of the scene, past the 60 s
+  execute limit and without freezing Blender; `status()` with progress, `result(wait=)`, `log()`, `cancel()`,
+  `get(name)`. Tested headless (progress, result, cancel, failure, a real render) and live in Blender 5.2.1. (#7)
+
 ## 0.6.0 (2026-12-02)
 
 Reference matching: build to a picture and measure how close it is.
