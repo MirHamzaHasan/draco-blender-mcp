@@ -947,3 +947,103 @@ def flag(width=1.5, height=1.0, pole=3.0, frames=48, sway=12.0, bones=6, color=(
     _rig._loop(r, frames + 1)
     act["draco_generic"] = True
     return r
+
+
+def _strand_texture(name, color, folder, size=256, strands=40, seed=0):
+    """T_<name>.png: tapered strands on transparent, darker at the root, alpha in the PNG."""
+    import numpy as np
+
+    r = _rng(seed)
+    img = np.zeros((size, size, 4), np.float32)
+    v = np.linspace(0, 1, size)[:, None]  # 0 root (bottom row) to 1 tip
+    x = np.arange(size)[None, :]
+    for _ in range(strands):
+        cx, w, top = r.uniform(0.08, 0.92) * size, r.uniform(4, 9), r.uniform(0.7, 1.0)
+        bend = r.uniform(-0.08, 0.08) * size
+        half = w * (1 - v / top).clip(0, 1)  # taper to a point at `top`
+        a = (1 - np.abs(x - cx - bend * v ** 2) / np.maximum(half, 1e-3)).clip(0, 1) * (v < top)
+        img[..., 3] = np.maximum(img[..., 3], a)
+    shade = 0.55 + 0.45 * v  # dark roots fake the occlusion inside the clump
+    img[..., :3] = [mat._srgb(c) for c in color[:3]] * shade[..., None]
+    path = os.path.join(mat._out_folder(folder, "textures"), f"T_{name}.png")
+    im = bpy.data.images.get(f"T_{name}") or bpy.data.images.new(f"T_{name}", size, size, alpha=True)
+    im.pixels.foreach_set(img.ravel())
+    im.filepath_raw, im.file_format = path, "PNG"
+    from . import _runtime
+
+    _runtime.check_write(path)
+    im.save()
+    return path
+
+
+def hair_cards(target, count=300, length=0.2, width=0.05, droop=0.3, segments=3, color=(0.25, 0.15, 0.08), seed=0,
+               name=None, folder=None):
+    """Game hair, fur or grass as alpha cards: `count` strips grown from a mesh's surface (area-weighted, along the
+    normals, bending down by `droop`), or one strip per strand of a Curves hair object. Both sides are real faces, so
+    no engine needs two-sided materials. The material clips the alpha of a generated strand texture, T_<name>.png
+    (glTF alphaMode MASK). Grass: hair_cards(ground, length=0.3, droop=0.05, color=(0.2, 0.45, 0.1)).
+    Returns the mesh object, parented to the target."""
+    target = bpy.data.objects[target] if isinstance(target, str) else target
+    r = _rng(seed)
+    name = name or f"{target.name.removeprefix('SM_')}_Cards"
+    mw = target.matrix_world
+    strands = []  # (points, side vector)
+    if target.type == "CURVES":
+        for c in target.data.curves:
+            pts = [mw @ Vector(p.position) for p in c.points]
+            t = (pts[-1] - pts[0]).normalized()
+            side = t.cross(Vector((0, 0, 1))) if abs(t.z) < 0.99 else Vector((1, 0, 0))
+            strands.append((pts, side.normalized()))
+    else:
+        me = target.data
+        polys = list(me.polygons)
+        weights = [p.area for p in polys]
+        nm = mw.inverted().transposed().to_3x3()
+        for _ in range(count):
+            p = r.choices(polys, weights)[0]
+            vs = [mw @ me.vertices[i].co for i in p.vertices]
+            a, b = r.random(), r.random()
+            a, b = (1 - a, 1 - b) if a + b > 1 else (a, b)
+            k = r.randrange(1, len(vs) - 1)  # random triangle of the fan
+            root = vs[0] + (vs[k] - vs[0]) * a + (vs[k + 1] - vs[0]) * b
+            n = (nm @ p.normal).normalized()
+            tan = n.orthogonal().normalized()
+            side = Matrix.Rotation(r.uniform(0, math.pi), 3, n) @ tan
+            ln = length * r.uniform(0.75, 1.25)
+            pts = [root + n * ln * (i / segments) + Vector((0, 0, -droop * ln)) * (i / segments) ** 2
+                   for i in range(segments + 1)]
+            strands.append((pts, side))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    for pts, side in strands:
+        off = side * width / 2
+        n = len(pts) - 1
+        for back in (False, True):  # own verts per side: bmesh refuses a second face on the same verts
+            left = [bm.verts.new(p - off) for p in pts]
+            right = [bm.verts.new(p + off) for p in pts]
+            for i in range(n):
+                quad = [left[i], right[i], right[i + 1], left[i + 1]]
+                uvs = [(0, i / n), (1, i / n), (1, (i + 1) / n), (0, (i + 1) / n)]
+                f = bm.faces.new(quad[::-1] if back else quad)
+                for loop, c in zip(f.loops, uvs[::-1] if back else uvs):
+                    loop[uv].uv = c
+    me = bpy.data.meshes.new(f"SM_{name}")
+    bm.to_mesh(me)
+    bm.free()
+    mname = f"M_{name.removesuffix('_Cards')}_Cards"  # the Unity import script cuts out *_Cards materials
+    m = bpy.data.materials.get(mname)
+    if m is None:
+        m = mat.pbr(mname, color, roughness=0.6)
+        m.use_backface_culling = True  # the back is real faces; two-sided would z-fight with them
+        tex = mat.image_texture(m, _strand_texture(name, color, folder, seed=seed))
+        clip = m.node_tree.nodes.new("ShaderNodeMath")
+        clip.operation = "ROUND"  # alpha clip at 0.5: glTF exports this as alphaMode MASK
+        m.node_tree.links.new(tex.outputs["Alpha"], clip.inputs[0])
+        m.node_tree.links.new(clip.outputs[0], mat._bsdf(m).inputs["Alpha"])
+    me.materials.append(m)
+    o = bpy.data.objects.new(me.name, me)
+    for col in target.users_collection:
+        col.objects.link(o)
+    o.parent = target
+    o.matrix_parent_inverse = mw.inverted()
+    return o

@@ -76,3 +76,4 @@ copies, and anything unknown becomes an empty. Matching is by object name, so do
 Model import: Scale Factor 1, Convert Units on, Read/Write off for static props, Mesh
 Compression medium on mobile. Materials: extract them or remap to URP/Lit.
 Outlines from `draco.mat.toon(objs)` are `_Outline` meshes: export them with the model, nothing to set up.
+`*_Cards` materials (`draco.make.hair_cards`) import as alpha cutout, and `*_Prelit` ones as Unlit.

@@ -86,6 +86,15 @@ with loudness (16-bit WAV). Calling it again replaces the earlier mouth keys.
 They export in the same FBX and show up as blendshapes on Unity's SkinnedMeshRenderer, names intact. Blender's
 FBX exporter drops shape keys from objects with modifiers: bake other modifiers first.
 
+## Hair and fur (cards)
+
+`draco.make.hair_cards(scalp, count=400, length=0.35, width=0.08, droop=0.6)` grows alpha cards from a mesh (use a
+copy of the head with only the scalp faces, hidden in renders), or `hair_cards(curves_obj)` turns each strand of a
+Curves hair object into a card. Brown by default (`color=`). You get one mesh parented to the target, both sides
+as real faces, `M_<name>_Cards` with a generated strand texture `T_<name>.png`. glTF exports it as alpha MASK, and
+the Unity import script makes `*_Cards` materials cutout. For a skinned head, join the cards into the head mesh
+before `rig.humanoid` so they get weights.
+
 ## Unity
 
 `draco.export.to_unity(project)` writes `SK_Name.fbx` (the mesh and skeleton) and one

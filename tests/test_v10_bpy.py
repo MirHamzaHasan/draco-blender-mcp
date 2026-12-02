@@ -1106,3 +1106,31 @@ print(sorted(bpy.data.images[f"T_Yard_{{k}}"].colorspace_settings.name for k in 
     assert lines[1] == "M_Yard_Prelit [(False, 'BSDF_PRINCIPLED'), (True, 'EMISSION')]", out
     assert lines[2] == "shadow True True", out
     assert lines[3] == "['Non-Color', 'Non-Color', 'sRGB']", out
+
+
+def test_hair_cards_export_with_alpha(tmp_path):
+    out = run(f"""
+import json, struct, numpy as np
+draco.scene.clear()
+bpy.ops.mesh.primitive_plane_add(size=2); g = bpy.context.object; g.name = "SM_Lawn"
+grass = draco.make.hair_cards(g, count=50, segments=3, name="Grass", folder={str(tmp_path)!r})
+img = next(n.image for n in grass.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+a = np.array(img.pixels[:])[3::4]
+z = [v.co.z for v in grass.data.vertices]
+print(grass.name, grass.parent.name, len(grass.data.polygons), grass.data.materials[0].name, (a < 0.1).mean() > 0.3, (a > 0.5).mean() > 0.1, min(z) > -0.01, max(z) > 0.15)
+# one card per strand of a Curves hair object
+hc = bpy.data.hair_curves.new("Strands"); hc.add_curves([4] * 5)
+for i, p in enumerate(hc.points):
+    p.position = (i // 4 * 0.1, 0, i % 4 * 0.05)
+ho = bpy.data.objects.new("Strands", hc); bpy.context.scene.collection.objects.link(ho)
+cards = draco.make.hair_cards(ho, folder={str(tmp_path)!r})
+print(cards.name, len(cards.data.polygons), cards.data.materials[0].name)
+draco.export.glb({str(tmp_path / 'cards.glb')!r}, [grass])
+b = open({str(tmp_path / 'cards.glb')!r}, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n])
+print([(m["name"], m.get("alphaMode"), m.get("doubleSided", False)) for m in j["materials"]])
+""")
+    lines = out.splitlines()
+    assert lines[0] == "SM_Grass SM_Lawn 300 M_Grass_Cards True True True True", out
+    assert lines[1] == "SM_Strands_Cards 30 M_Strands_Cards", out
+    assert lines[2] == "[('M_Grass_Cards', 'MASK', False)]", out
+    assert (tmp_path / "T_Grass.png").exists()

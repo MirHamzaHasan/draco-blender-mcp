@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.hair_cards(obj)`: hair, fur or grass as alpha cards, grown from a mesh surface or one per strand of a
+  Curves hair object, with a generated strand texture. glTF exports the material as alphaMode MASK, and the Unity import
+  script (v7) makes `*_Cards` materials cutout. In Unity 6000.3, grass cards imported as Standard Cutout with the
+  texture's alpha and rendered as separate blades (green pixels 6356 opaque vs 3980 cut out). (#39)
 - AO, curvature and lighting bakes: `draco.mat.bake` and `atlas` take `maps=("ao", "curvature", "lighting")`. A lighting
   bake gives an `M_<name>_Prelit` material, and the Unity import script (v6) makes it Unlit with the baked texture. In
   Unity 6000.3 a ground and a box baked under a sun imported as Unlit/Texture and showed the box's shadow with no

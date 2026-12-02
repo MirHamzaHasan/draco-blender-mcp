@@ -73,6 +73,10 @@ mesh into a 16-bit grid and returns the Unity settings (Terrain > Import Raw: De
 the printed size). Resolution must be 2^n+1 for Unity. A `.png` path writes 16-bit grayscale for other
 engines (row order not checked in Unreal yet).
 
+Grass: `draco.make.hair_cards(ground, count=2000, length=0.3, width=0.06, droop=0.05, color=(0.2, 0.45, 0.1),
+name="Grass")`, alpha cards that are cutout in Unity (characters skill). Each card is 2 quads per segment and side, so
+keep `count` × `segments` in your tri budget.
+
 ## Real places from OpenStreetMap
 
 Export an area at openstreetmap.org (Export > .osm file), then `draco.make.osm("map.osm")`: buildings extruded to
