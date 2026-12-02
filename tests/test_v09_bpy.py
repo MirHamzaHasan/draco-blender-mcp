@@ -83,3 +83,41 @@ print('fl front-left', c2.x > 2, c2.y < 3)
     angle, expected = lines[2].split()[1], lines[2].split()[3]
     assert angle == expected, out
     assert lines[3] == "steer 30 0" and lines[4] == "fl front-left True True", out
+
+
+def test_face_blink_look_at_on_blocky_and_smooth():
+    out = run("""
+draco.scene.clear()
+import numpy as np
+def pts(o, g):
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get(); me = o.evaluated_get(dg).to_mesh()
+    gi = o.vertex_groups[g].index
+    p = np.array([(o.matrix_world @ me.vertices[v.index].co)[:] for v in o.data.vertices if any(x.group == gi for x in v.groups)])
+    o.evaluated_get(dg).to_mesh_clear(); return p
+for smooth in (False, True):
+    c = draco.make.character(seed=1, name='SM_S' if smooth else 'SM_B')
+    if smooth:  # a smooth, auto-weighted mesh instead of rigid blocks
+        del c['draco_blocky']; m = c.modifiers.new('S', 'SUBSURF'); m.levels = 2; draco.mesh.bake_modifiers(c); c.location.x = 2
+    draco.rig.humanoid(c); print(draco.face.setup(c).split(' (')[1].split(')')[0])
+    kb = c.data.shape_keys.key_blocks
+    a = pts(c, 'DracoFace_EyeL'); kb['Blink_L'].value = 1; b = pts(c, 'DracoFace_EyeL'); kb['Blink_L'].value = 0
+    t = bpy.data.objects.new('T' + c.name, None); bpy.context.scene.collection.objects.link(t)
+    t.location = (c.location.x + 2, -3, 1.6); draco.face.look_at(c, t); bpy.context.scene.frame_set(1)
+    p0 = pts(c, 'DracoFace_PupilL').mean(0)
+    rig = bpy.data.objects['SK_' + c.name[3:]]; hb = rig.pose.bones['mixamorig:Head']
+    hb.rotation_mode = 'XYZ'; hb.rotation_euler.y = 0.8; p1 = pts(c, 'DracoFace_PupilL').mean(0); hb.rotation_euler.y = 0
+    print(round(np.ptp(b[:, 2]) / np.ptp(a[:, 2]), 2), round(kb['Look_Left'].value, 2), round(kb['Look_Right'].value, 2),
+          float(np.linalg.norm(p1 - p0)) > 0.02, c.data.shape_keys.animation_data.drivers[0].driver.is_simple_expression)
+    print(draco.face.expression(c, 'happy', frame=1), round(kb['Smile'].value, 1))
+    print(draco.face.blink(c, 1, 250).split(': ')[1])
+    print(draco.check.report([c]))
+""")
+    print(out)
+    lines = out.splitlines()
+    for i, name in ((0, "SM_B"), (5, "SM_S")):
+        assert lines[i] == "52 verts", out
+        shut, left, right, follows, simple = lines[i + 1].split()
+        assert float(shut) < 0.15 and float(left) > 0.5 and right == "0.0" and follows == "True" and simple == "True", out
+        assert lines[i + 2] == f"{name}: happy keyed at 1 1.0", out
+        assert lines[i + 3].split()[0] in ("2", "3") and "blinks keyed" in lines[i + 3] and "0 with issues" in lines[i + 4], out

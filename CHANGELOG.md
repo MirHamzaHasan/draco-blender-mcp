@@ -9,6 +9,10 @@ Each release lists what changed and how it was tested.
 - `draco.rig.vehicle(car)`: wheels found as round parts on the ground, skinned to Wheel_FL/FR/RL/RR bones; the
   rig's `speed` property spins them (angle = speed x time / radius, exact in the test) and `steer` turns the
   front pair. Quadrupeds and turrets are not covered yet. (#20)
+- `draco.face`: `setup(mesh)` adds eyes and a mouth to the head (ray-cast onto the surface, skinned to the Head
+  bone) with 11 shape keys; `blink()` keys natural blinks, `look_at(mesh, target)` drives the eyes,
+  `expression(mesh, "happy")`. Tested on `make.character` and on a subdivided, auto-weighted version; checked
+  live in Blender 5.2.1. (#23)
 
 ## 0.8.0 (2026-12-02)
 

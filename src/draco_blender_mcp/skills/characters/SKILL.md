@@ -38,6 +38,20 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
   hip height. The imported file is cleaned out of the scene afterwards.
 - Another rig in the scene works too: `draco.rig.apply_action(rig, other_rig)`.
 
+## Face: blinks, look-at, expressions
+
+```python
+print(draco.face.setup(mesh))             # after draco.rig.humanoid; before any other shape keys
+draco.face.blink(mesh)                    # natural blinks keyed over the scene range
+draco.face.look_at(mesh, bpy.data.objects["Camera"])   # eyes follow an object (drivers)
+draco.face.expression(mesh, "happy", frame=1)          # neutral, happy, sad, surprised, angry
+```
+
+`setup` adds eyes (white + pupil) and a mouth on the front of the head, placed on the surface so it works on
+blocky and smooth meshes, skinned to the Head bone. Shape keys: `Blink_L/R`, `Look_Left/Right/Up/Down`
+(the character's own left), `Mouth_Open/Wide/Round`, `Smile`, `Frown`. They export as Unity blendshapes. Drivers
+don't: in Unity, set the Look_* weights from a script. Look-at aims from where the head was at setup.
+
 ## Shape keys (blendshapes)
 
 - `draco.shape.slider(obj, "Heavy", scale=(1.3, 1.3, 1))`: character-creator sliders and prop variants.
