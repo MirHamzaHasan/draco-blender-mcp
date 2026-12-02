@@ -7,11 +7,13 @@ Everything here exists to save tokens or calls:
 - common errors get a one-line hint on how to fix them.
 """
 
+import builtins
+import ctypes
 import io
 import json
 import re
 import sys
-import time
+import threading
 import traceback
 from contextlib import redirect_stdout, suppress
 
@@ -144,23 +146,36 @@ def run(code, namespace_extra=None, max_output=3000, timeout=60, undo=True, scri
         before = _snapshot()
 
     buf = io.StringIO()
-    deadline = time.monotonic() + float(timeout) if timeout else None
 
-    def _tracer(frame, event, arg):
-        if deadline and time.monotonic() > deadline:
-            raise TimeoutError(f"Script stopped after {timeout}s (timeout).")
-        return _tracer
+    # A watchdog raises TimeoutError in this thread: sys.settrace never fires inside `while True: pass`.
+    # shortcut: it can't interrupt a single long C call (a bpy operator); it lands when that call returns.
+    class TimeoutError(builtins.TimeoutError):  # same name in the error line and hint
+        def __init__(self):
+            super().__init__(f"Script stopped after {timeout}s (timeout).")
 
+    lock, done, tid = threading.Lock(), [False], threading.get_ident()
+
+    def _fire():
+        with lock:
+            if not done[0]:
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(tid), ctypes.py_object(TimeoutError))
+
+    timer = threading.Timer(float(timeout), _fire) if timeout else None
     error = None
     ctx = script_context() if script_context else suppress()
     try:
         with redirect_stdout(buf), ctx:
-            if deadline:
-                sys.settrace(_tracer)
+            if timer:
+                timer.daemon = True
+                timer.start()
             try:
                 exec(compile(code, "<draco>", "exec"), namespace)
             finally:
-                sys.settrace(None)
+                with lock:
+                    done[0] = True
+                if timer:
+                    timer.cancel()
+                    timer.join()  # bpy as a module segfaults if this thread is still exiting during the undo push
     except BaseException as e:
         if isinstance(e, SystemExit):
             error = "SystemExit: the script called sys.exit(); Blender kept running."
