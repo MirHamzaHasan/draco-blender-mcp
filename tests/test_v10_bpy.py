@@ -507,3 +507,25 @@ print(len(s.data.vertices), round(s.dimensions.x, 2), round(max(v.co.z for v in 
     # benzene 12 bonds + methane 4 + Zn-Zn from CONECT once; altLoc B oxygen skipped; Zn too far apart to bond by distance
     assert lines[0] == "C7H10Zn2 19 17 ['M_Atom_C', 'M_Atom_H', 'M_Atom_ZN', 'M_Bond']", out
     assert lines[1].startswith("6561 20.0 ") and 0.5 < float(lines[1].split()[2]) <= 1.0, out
+
+
+def test_panorama_and_usdz_from_one_scene(tmp_path):
+    out = run(f"""
+import numpy as np
+draco.scene.clear()
+bpy.ops.mesh.primitive_plane_add(size=40)
+for i, (x, y, col) in enumerate(((0, 6, (1, 0, 0)), (6, 0, (0, 0, 1)), (0, -6, (1, 1, 0)), (-6, 0, (0, 1, 0)))):
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(x, y, 1.7))
+    draco.mat.assign(bpy.context.object, draco.mat.pbr(f'M{{i}}', col + (1,), emission=col + (1,), strength=2))
+for o in list(bpy.data.objects):
+    if o.type == 'CAMERA': bpy.data.objects.remove(o)
+print(draco.render.panorama(r"{tmp_path / 'p.png'}", size=256, samples=4))
+p = draco.render._load(r"{tmp_path / 'p.png'}"); h, w = p.shape[:2]; mid = p[h // 2]
+print(w, h, ''.join('RGB'[int(np.argmax(mid[int(w * f) % w, :3]))] for f in (0.5, 0.25, 0.75)), min(mid[0, :2]) > mid[0, 2] + 0.15)
+print(float(np.abs(p[:, 0, :3] - p[:, -1, :3]).mean()) < 0.03, bpy.context.scene.camera, bpy.context.scene.render.engine)
+draco.export.usd(r"{tmp_path / 's.usdz'}")
+""", timeout=180)
+    lines = out.splitlines()
+    assert lines[1] == "256 128 RGB True", out  # front red at the centre, -X green left, +X blue right, yellow behind on the seam
+    assert lines[2].startswith("True None") and "CYCLES" not in lines[2], out  # seamless, camera and engine restored
+    assert (tmp_path / "s.usdz").stat().st_size > 1000

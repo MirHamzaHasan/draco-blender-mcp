@@ -448,3 +448,41 @@ def video(path=None, size=720, engine="eevee", background=False):
         r.resolution_x, r.resolution_y, r.resolution_percentage, r.engine = saved
     n = scene.frame_end - scene.frame_start + 1
     return f"video {n} frames {round(size * 16 / 9) // 2 * 2}x{size} {r.fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
+
+
+def panorama(path=None, location=None, size=2048, samples=64):
+    """360 equirectangular PNG (size x size/2, Cycles) from `location`: default the scene camera, else 1.7 m above the
+    middle of the scene. For skyboxes, VR viewers and 360 posts; the image centre looks along the camera (or +Y)."""
+    scene = bpy.context.scene
+    r = scene.render
+    src = scene.camera
+    if location is None and src is None:
+        pts = _corners(_objs(None)) or [Vector()]
+        c = sum(pts, Vector()) / len(pts)
+        location = (c.x, c.y, min(p.z for p in pts) + 1.7)
+    cam = bpy.data.objects.new("DracoPano", bpy.data.cameras.new("DracoPano"))
+    scene.collection.objects.link(cam)
+    cam.data.type = "PANO"
+    if hasattr(cam.data, "panorama_type"):
+        cam.data.panorama_type = "EQUIRECTANGULAR"
+    else:  # Blender < 4.0 kept it under cycles
+        cam.data.cycles.panorama_type = "EQUIRECTANGULAR"
+    yaw = src.matrix_world.to_euler().z if src else 0.0
+    cam.location = location if location is not None else src.matrix_world.translation
+    cam.rotation_euler = (math.pi / 2, 0, yaw)  # level horizon, facing where the camera faced
+    saved = (r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage, r.film_transparent, scene.cycles.samples)
+    path = _out(path, "panorama")
+    try:
+        scene.camera = cam
+        r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage = "CYCLES", size, size // 2, 100
+        r.film_transparent, scene.cycles.samples = False, samples
+        _render(path)
+    finally:
+        scene.camera = src
+        r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage, r.film_transparent, scene.cycles.samples = saved
+        data = cam.data
+        bpy.data.objects.remove(cam)
+        bpy.data.cameras.remove(data)
+    px = _load(path)
+    _preview(px)
+    return f"panorama {size}x{size // 2} -> {path}"

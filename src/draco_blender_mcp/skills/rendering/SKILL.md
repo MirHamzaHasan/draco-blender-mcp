@@ -13,6 +13,7 @@ hidden for the render, and all of it is put back after. EEVEE by default; `engin
 |---|---|
 | App or store icon | `draco.render.icon(obj, "/out/icon.png", size=1024, bg="#2b6cb0")` |
 | Transparent icon or thumbnail | `draco.render.icon(obj, path, bg=None)` |
+| 360 panorama / skybox | `draco.render.panorama(path, size=4096)`: equirectangular 2:1 from the scene camera (or 1.7 m above the middle), Cycles; pair with `draco.export.usd("scene.usdz")` for AR |
 | Glow that survives transparency | `draco.render.glow(path, strength=1, radius=0.05)` after any PNG render: bright/emissive parts get a halo with its own alpha, so it shows on any background |
 | Icon A/B test set | `draco.render.icon_variants(obj, "/out/icons", n=10)`: angle, background, light side; plus a sheet |
 | Store screenshots | `draco.render.store_shots(objs, "/out/store", device="phone", angles=((35, 20), (-35, 12)))` |

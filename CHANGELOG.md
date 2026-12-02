@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.render.panorama(path)`: 360 equirectangular PNG from the scene camera through Cycles. Four coloured cubes
+  land at the right longitudes, the seam matches, and the scene camera and engine are restored. With
+  `draco.export.usd("x.usdz")` that covers a panorama and AR from one scene. (#61)
 - `draco.make.molecule(pdb)` and `draco.make.surface(expr)`: ball-and-stick molecules from PDB files (bonds from CONECT plus
   covalent distance, CPK colours, first model and altLoc only) and z = f(x, y) surfaces. A test file with benzene,
   tetrahedral methane, a skipped altLoc atom and a CONECT-only Zn pair gives exactly 17 bonds, with no false H-H bonds. (#76)
