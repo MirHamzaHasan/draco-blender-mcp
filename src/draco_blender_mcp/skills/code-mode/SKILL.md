@@ -63,6 +63,13 @@ samples and frames for Cycles and Eevee, fresh every second or two; frame totals
 `.result(wait=30)`, `.log()`, `.cancel()`; `draco.jobs.status()` lists all, `draco.jobs.get("hero")` finds one.
 The job works on a snapshot: changes made in it stay in its copy unless it saves files.
 
+## Safety mode
+
+If a write fails with `PermissionError: safety mode: ...`, the user has turned on Safety Mode in the add-on
+preferences. Write inside one of the allowed folders the error lists (temp and `~/.draco-blender-mcp` always
+are), or ask the user to add a folder. Don't try to get round it. Background jobs and external programs don't run
+in safety mode.
+
 ## Several Blenders
 
 Open another Blender, set a different port in its Draco MCP sidebar and click Connect, then

@@ -5,6 +5,8 @@ import re
 
 import bpy
 
+from . import _runtime
+
 
 def _nodes_on(m):
     if bpy.app.version < (5, 0, 0) or m.node_tree is None:
@@ -308,6 +310,7 @@ def _bake(objs, name, size, folder, maps, margin):
             path = os.path.join(folder, f"T_{name}_{label}.png")
             img.filepath_raw = path
             img.file_format = "PNG"
+            _runtime.check_write(path)
             img.save()
             paths[kind] = path
     finally:
@@ -383,6 +386,7 @@ def _palette_paint_image(m, img):
     img.pixels.foreach_set(px.ravel())
     img.update()
     if img.filepath_raw:
+        _runtime.check_write(img.filepath_raw)
         img.save()
 
 
@@ -538,6 +542,7 @@ def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=N
                     m.node_tree.nodes.remove(n)
             path = os.path.join(folder, f"{img.name}.png")
             img.filepath_raw, img.file_format = path, "PNG"
+            _runtime.check_write(path)
             img.save()
             bpy.data.images.remove(img)
             paths[kind] = path
@@ -633,6 +638,7 @@ def save_to_library(materials, folder=None):
         was_asset = m.asset_data is not None
         m.asset_mark()
         # shortcut: image textures are stored as absolute paths, not packed; pack first if the library must travel
+        _runtime.check_write(path)
         bpy.data.libraries.write(path, {m}, path_remap="ABSOLUTE", fake_user=True)
         if not was_asset:
             m.asset_clear()

@@ -1,6 +1,7 @@
 # Draco Blender MCP addon (DracoArts).
 # Based on MCP for Blender 2.3.4 by Siddharth Ahuja (MIT): github.com/ahujasid/blender-mcp
 
+import contextlib
 import math
 import re
 import textwrap
@@ -1561,8 +1562,12 @@ class DracoMCPServer:
         if _FACTORY_RESET_RE.search(code):
             raise Exception(FACTORY_RESET_MESSAGE)
         _draco._runtime.begin(self)
-        return _codemode.run(code, max_output=max_output, timeout=timeout, undo=undo,
-                             script_context=_script_context)
+        prefs = get_dracomcp_addon_preferences()
+        guard = _draco._runtime.safe(prefs.write_folders.split(";")) if getattr(prefs, "safe_mode", False) \
+            else contextlib.nullcontext()
+        with guard:
+            return _codemode.run(code, max_output=max_output, timeout=timeout, undo=undo,
+                                 script_context=_script_context)
 
     # ------------------------------------------------------------------
     # Documentation / introspection helpers.
@@ -3494,6 +3499,16 @@ class DRACOMCP_AddonPreferences(bpy.types.AddonPreferences):
         name="Poly Pizza API Key", subtype="PASSWORD", default="",
         description="Free key from poly.pizza",
     )
+    safe_mode: BoolProperty(
+        name="Safety Mode",
+        description=("Scripts may only write files inside the write folders (plus temp and ~/.draco-blender-mcp) "
+                     "and can't start other programs or background jobs"),
+        default=False,
+    )
+    write_folders: bpy.props.StringProperty(
+        name="Write Folders", default="",
+        description="Folders scripts may write to in safety mode, separated by ;",
+    )
 
     def draw(self, context):
         layout = self.layout
@@ -3512,6 +3527,12 @@ class DRACOMCP_AddonPreferences(bpy.types.AddonPreferences):
         box.label(text="Poly Haven needs no key.", icon='CHECKMARK')
         box.prop(self, "sketchfab_api_key")
         box.prop(self, "polypizza_api_key")
+
+        layout.label(text="Safety", icon='LOCKED')
+        box = layout.box()
+        box.prop(self, "safe_mode")
+        if self.safe_mode:
+            box.prop(self, "write_folders")
 
         layout.label(text="Privacy: Draco Blender MCP collects no data.", icon='LOCKED')
         row = layout.row()

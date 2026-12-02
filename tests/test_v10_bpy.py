@@ -810,3 +810,30 @@ except FileNotFoundError as e:
     assert lines[1] == "M_Lib Steel True 1.0 True", out
     assert lines[2] == "['M_Lib_Steel']", out
     assert lines[3] == "True", out
+
+
+def test_safety_mode_refuses_writes_outside_the_folders(tmp_path):
+    outside = Path.home() / ".draco-safety-test-never-written"
+    tries = {
+        "open": f"open({str(outside / 'a.txt')!r}, 'w')",
+        "save": f"bpy.ops.wm.save_as_mainfile(filepath={str(outside / 'a.blend')!r}, copy=True)",
+        "render": f"draco.render.glow.__globals__['_save'](__import__('numpy').zeros((2, 2, 4)), {str(outside / 'a.png')!r})",
+        "library": f"draco.mat.save_to_library(draco.mat.pbr('M_Safe'), folder={str(outside)!r})",
+        "delete": f"import os; os.remove({str(outside / 'x')!r})",
+        "process": "import subprocess; subprocess.run(['true'])",
+    }
+    errors = {}
+    with addon.draco._runtime.safe([str(Path.home() / "Projects" / "game")]):
+        for k, code in tries.items():
+            r = S.execute_code(code)
+            errors[k] = r.get("error", "")
+        ok = S.execute_code(f"open({str(tmp_path / 'ok.txt')!r}, 'w').write('x'); print(open({__file__!r}).read(5))")
+        addon.draco._runtime.check_write(str(Path.home() / "Projects" / "game" / "level.fbx"))  # listed: allowed
+    assert not outside.exists()
+    for k, e in errors.items():
+        assert "PermissionError: safety mode:" in e, (k, e)
+    assert "refused; allowed folders:" in errors["open"] and "Projects" in errors["open"], errors["open"]
+    assert "bpy.ops.wm.save_as_mainfile" in errors["save"] and "subprocess.Popen" in errors["process"], errors
+    assert ok.get("ok") and (tmp_path / "ok.txt").read_text() == "x", ok  # temp writes and reads anywhere still work
+    assert addon.draco._runtime.SAFE is None
+    assert run(f"open({str(tmp_path / 'after.txt')!r}, 'w').write('y')") == ""  # off again after the block

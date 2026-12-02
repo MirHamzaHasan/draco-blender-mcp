@@ -381,6 +381,7 @@ Release history is in [CHANGELOG.md](CHANGELOG.md).
 | Host and port | `localhost:9876` | Port in the Draco MCP tab; `--host`/`--port` or `BLENDER_HOST`/`BLENDER_PORT` for the server |
 | Remote connections | Off | Add-on preferences. Only on a trusted network: scripts run without a password |
 | Asset library keys | None | Draco MCP tab or add-on preferences |
+| Safety mode | Off | Add-on preferences > Safety. Scripts may write only inside the write folders (`;`-separated) plus temp and `~/.draco-blender-mcp`; other writes, deletes, external programs and background jobs are refused with the reason. Guard rails against accidents, not a sandbox for untrusted code |
 
 ## Privacy
 

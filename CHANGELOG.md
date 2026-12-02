@@ -4,6 +4,11 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Safety mode (add-on preferences > Safety): scripts can write only inside the listed write folders, plus temp and
+  `~/.draco-blender-mcp`. Anything else (file writes, deletes and renames, saving or exporting with `bpy.ops`, draco
+  image and library writes, external programs) is refused with a `PermissionError` that names the allowed folders.
+  Tested in Blender 5.2.1 with the preference set. It's a guard against accidents, not a sandbox: ctypes and direct
+  `image.save()` aren't intercepted. The delete-confirmation part of the issue isn't done. (#71)
 - Material library: `draco.mat.save_to_library(materials)` saves each material as an asset in its own .blend, and
   `draco.mat.from_library(name)` appends it into any file. A material saved from one Blender 5.2 session loaded in a
   fresh factory-startup session with its asset flag and exact values. (#56)

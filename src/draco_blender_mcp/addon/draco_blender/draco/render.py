@@ -155,6 +155,7 @@ def _save(px, path, fmt="PNG"):
     img = bpy.data.images.new("draco_render_out", w, h, alpha=True)
     img.pixels.foreach_set(px.astype(np.float32).ravel())
     img.filepath_raw, img.file_format = path, fmt
+    _runtime.check_write(path)
     img.save()
     bpy.data.images.remove(img)
     return path
