@@ -304,40 +304,94 @@ def _elbow(sgn, deg, tpose):
     return _rot((0, 0, 1), -deg * sgn) if tpose else _rot((1, 0, 0), -deg)
 
 
-def _gait(rig, label, frames, stride, knee, lean, elbow, bob):
+def _leg_ik(rig, side, hip, target):
+    """Thigh and knee bends (about X, armature axes) that put the ankle at `target`; legs swing in the YZ plane."""
+    bones = rig.data.bones
+    k0, a0 = bones[P + side + "Leg"].head_local, bones[P + side + "Foot"].head_local
+    h0 = bones[P + side + "UpLeg"].head_local
+    v1, v2 = (k0 - h0).yz, (a0 - k0).yz
+    l1, l2 = v1.length, v2.length
+    t = (target - hip).yz
+    d = min(max(t.length, abs(l1 - l2) + 1e-4), (l1 + l2) * 0.999)
+    t = t.normalized() * d
+    alpha = math.acos(max(-1.0, min(1.0, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))))
+    ang = math.atan2(t.y, t.x)
+    thigh = ang - alpha  # knee forward (-Y): the bend that puts the knee in front of the hip-ankle line
+    kx, ky = l1 * math.cos(thigh), l1 * math.sin(thigh)
+    if kx > t.x * l1 / d:
+        thigh = ang + alpha
+        kx, ky = l1 * math.cos(thigh), l1 * math.sin(thigh)
+    shin = math.atan2(t.y - ky, t.x - kx)
+    a = thigh - math.atan2(v1.y, v1.x)
+    return a, shin - math.atan2(v2.y, v2.x) - a
+
+
+def _gait(rig, label, frames, stride, lift, stance, lean, elbow, root_motion):
+    """Looping gait from foot paths: each foot slides back on the ground at constant speed during stance (planted
+    once the body moves at that speed) and arcs forward in the air; two-bone IK solves the legs."""
     rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
     _start_action(rig, label)
-    H = (rig.data.bones[P + "HeadTop_End"].tail_local.z) or 1.8
+    bones = rig.data.bones
+    H = (bones[P + "HeadTop_End"].tail_local.z) or 1.8
     down = rig.get("draco_tpose", True)
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
-    for i in range(5):
-        f = 1 + i * frames / 4
-        ph = i / 4 * 2 * math.pi
-        s = math.sin(ph)
-        leg = 28 * stride * s
-        _key(rig, "LeftUpLeg", f, _rot(X, leg))
-        _key(rig, "RightUpLeg", f, _rot(X, -leg))
-        _key(rig, "LeftLeg", f, _rot(X, max(0, -math.cos(ph)) * knee * stride))
-        _key(rig, "RightLeg", f, _rot(X, max(0, math.cos(ph)) * knee * stride))
+    hips0 = bones[P + "Hips"].head_local
+    leg = {sd: (bones[P + sd + "Leg"].head_local - bones[P + sd + "UpLeg"].head_local).length
+           + (bones[P + sd + "Foot"].head_local - bones[P + sd + "Leg"].head_local).length for sd in ("Left", "Right")}
+    L = 0.36 * H * stride  # how far a foot travels backwards while on the ground
+    speed = L / (stance * frames)  # per frame; the body must move this fast for the feet to stay planted
+
+    def foot(sd, ph):
+        a0 = bones[P + sd + "Foot"].head_local
+        if ph < stance:  # on the ground, front to back
+            return Vector((a0.x, a0.y - L / 2 + L * ph / stance, a0.z)), True
+        u = (ph - stance) / (1 - stance)  # in the air, back to front
+        return Vector((a0.x, a0.y + L / 2 - L * (0.5 - 0.5 * math.cos(math.pi * u)), a0.z + lift * H * math.sin(math.pi * u))), False
+
+    for f in range(1, frames + 2):
+        ph = (f - 1) / frames
+        feet = {"Left": foot("Left", ph % 1.0), "Right": foot("Right", (ph + 0.5) % 1.0)}
+        # hips as high as the planted legs allow (a slight bob), never so high a planted leg can't reach
+        drop = 0.0
+        for sd, (p, planted) in feet.items():
+            hip = bones[P + sd + "UpLeg"].head_local
+            reach = 0.97 * leg[sd]
+            dy = p.y - hip.y
+            need = hip.z - p.z - math.sqrt(max(reach * reach - dy * dy, 0.0))
+            if planted or need > drop:
+                drop = max(drop, need)
+        loc = Vector((0, -speed * (f - 1) if root_motion else 0.0, -drop))
+        _key(rig, "Hips", f, _rot(Z, 0), loc=loc)
+        for sd, (p, _) in feet.items():
+            hip = bones[P + sd + "UpLeg"].head_local + Vector((0, 0, -drop))
+            a, b = _leg_ik(rig, sd, hip, p)
+            _key(rig, sd + "UpLeg", f, _rot(X, math.degrees(a)))
+            _key(rig, sd + "Leg", f, _rot(X, math.degrees(b)))
+        s = math.sin(ph * 2 * math.pi)
         arm = 22 * stride * s
-        for side, sgn, a in (("Left", 1, -arm), ("Right", -1, arm)):
-            q = _rot(X, a) @ (_rot(Y, 72 * sgn) if down else Quaternion())
-            _key(rig, f"{side}Arm", f, q)
-            _key(rig, f"{side}ForeArm", f, _elbow(sgn, elbow + 10 * max(0, -s * sgn), down))
-        _key(rig, "Hips", f, _rot(Z, 4 * s), loc=(0, 0, -abs(math.cos(ph)) * bob * H))
+        for sd, sgn, swing in (("Left", 1, -arm), ("Right", -1, arm)):
+            _key(rig, f"{sd}Arm", f, _rot(X, swing) @ (_rot(Y, 72 * sgn) if down else Quaternion()))
+            _key(rig, f"{sd}ForeArm", f, _elbow(sgn, elbow + 10 * max(0, -s * sgn), down))
         _key(rig, "Spine1", f, _rot(X, lean) @ _rot(Z, -6 * s))
-    _loop(rig, frames)
-    return f"{rig.animation_data.action.name}: {frames} frames, loops"
+    for fc in _fcurves(rig):
+        m = fc.modifiers.new("CYCLES")
+        if root_motion and fc.data_path.endswith('"].location') and P + "Hips" in fc.data_path:
+            m.mode_before = m.mode_after = "REPEAT_OFFSET"  # keeps walking forward when it loops
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 1, frames
+    fps = sc.render.fps / sc.render.fps_base
+    return (f"{rig.animation_data.action.name}: {frames} frames, loops; "
+            + (f"root motion {speed * fps:.2f} m/s" if root_motion else f"in place, move it at {speed * fps:.2f} m/s for planted feet"))
 
 
-def walk(rig, frames=32, stride=1.0):
-    """Procedural looping walk cycle on a draco.rig.humanoid rig (legs, knees, arm swing, hip bob)."""
-    return _gait(rig, "Walk", frames, stride, knee=45, lean=0, elbow=15, bob=0.025)
+def walk(rig, frames=32, stride=1.0, root_motion=False):
+    """Looping walk with planted feet (leg IK); root_motion=True moves the Hips forward so Unity's Apply Root Motion walks it."""
+    return _gait(rig, "Walk", frames, stride, lift=0.06, stance=0.6, lean=0, elbow=15, root_motion=root_motion)
 
 
-def run(rig, frames=20, stride=1.0):
-    """Procedural looping run: longer stride, high knees, forward lean, bent elbows pumping."""
-    return _gait(rig, "Run", frames, 1.5 * stride, knee=60, lean=12, elbow=70, bob=0.045)
+def run(rig, frames=20, stride=1.0, root_motion=False):
+    """Looping run: longer stride, flight phase, forward lean, elbows pumping; root_motion as in walk."""
+    return _gait(rig, "Run", frames, 1.5 * stride, lift=0.12, stance=0.38, lean=12, elbow=70, root_motion=root_motion)
 
 
 def _clip(rig, label, frames, poses):

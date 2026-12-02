@@ -41,7 +41,7 @@ for n in ('Walk', 'Run', 'Jump', 'Attack', 'Hit', 'Death'):
 print(draco.export.to_unity({str(proj)!r}))
 """, timeout=120)
     lines = out.splitlines()
-    assert lines[1] == "SK_Hero_Run: 20 frames, loops" and lines[5] == "SK_Hero_Death: 40 frames, ends held", out
+    assert lines[1].startswith("SK_Hero_Run: 20 frames, loops; in place") and lines[5] == "SK_Hero_Death: 40 frames, ends held", out
     res = {l.split()[0]: l.split()[1:] for l in lines[6:12]}
     for n in ("Walk", "Run", "Jump", "Attack", "Hit"):  # loops close; one-shots start and end at rest; all move
         assert res[n][:2] == ["True", "True"], out
@@ -179,3 +179,44 @@ print(round(off(10), 3), round(max(off(f) for f in range(20, 50)), 3), round(max
     assert lines[0] == "Fox: spring on Tail1, Tail2, Tail3, Tail4 baked, frames 1-90", out
     lag, overshoot, rest = map(float, lines[1].split())
     assert lag < -0.3 and overshoot > 0.1 and rest < 0.02, out  # trails while moving, swings past, settles
+
+
+def test_walk_planted_feet_and_root_motion_fbx(tmp_path):
+    proj = tmp_path / "P"
+    (proj / "Assets").mkdir(parents=True)
+    (proj / "ProjectSettings").mkdir()
+    out = run(f"""
+draco.scene.clear()
+c = draco.make.character(seed=1, name='SM_Hero'); draco.rig.humanoid(c); r = bpy.data.objects['SK_Hero']
+sc = bpy.context.scene
+for fn in (draco.rig.walk, draco.rig.run):
+    print(fn(r, root_motion=True)); n = sc.frame_end
+    for sd in ("Left", "Right"):
+        pts = []
+        for f in range(1, 2 * n + 1):
+            sc.frame_set(f); pts.append((r.matrix_world @ r.pose.bones["mixamorig:" + sd + "Foot"].head).copy())
+        zmin = min(p.z for p in pts); runs, cur = [], []
+        for p in pts + [None]:
+            if p is not None and p.z < zmin + 0.003: cur.append(p)
+            elif cur: runs.append(cur); cur = []
+        print(sd, max(len(x) for x in runs), round(max(max((q - x[0]).length for q in x) for x in runs), 4))
+draco.rig.walk(r, root_motion=True)
+bpy.data.actions.remove(bpy.data.actions['SK_Hero_Run'])
+draco.export.to_unity({str(proj)!r})
+before = set(bpy.data.objects)
+bpy.ops.import_scene.fbx(filepath={str(proj / 'Assets/Draco/Models/SK_Hero@Walk.fbx')!r})
+imp = next(o for o in bpy.data.objects if o not in before and o.type == 'ARMATURE')
+hips = next(pb for pb in imp.pose.bones if pb.name.endswith('Hips'))
+ys = []
+for f in (1, 33):
+    sc.frame_set(f); ys.append((imp.matrix_world @ hips.head).copy())
+print('fbx hips travel', round((ys[1] - ys[0]).length, 2))
+""", timeout=120)
+    print(out)
+    lines = out.splitlines()
+    assert "root motion" in lines[0] and "root motion" in lines[3], out
+    for i in (1, 2, 4, 5):  # stances last several frames and the foot doesn't move
+        _, frames, drift = lines[i].split()
+        assert int(frames) >= 7 and float(drift) < 0.005, out
+    travel = next(l for l in lines if l.startswith("fbx hips travel"))
+    assert float(travel.split()[-1]) > 0.9, out  # the exported clip carries ~1.1 m of forward travel per cycle

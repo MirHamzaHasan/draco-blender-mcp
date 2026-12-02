@@ -18,6 +18,10 @@ Each release lists what changed and how it was tested.
   with a stand-in Rhubarb; not yet run against the real Rhubarb binary. (#22)
 - `draco.rig.spring(rig, "Tail1")`: spring-bone secondary motion baked to rotation keys. A 4-bone tail on a body
   that runs 2 m and stops trails by 0.9 m, swings past and settles within 2 cm by frame 70. (#24)
+- Walk and run rebuilt from foot paths with two-bone leg IK: stance feet slide back at constant speed on the
+  ground and the hips ride as high as the planted leg allows. `root_motion=True` moves the Hips forward at the
+  matching speed: feet drift 0 mm over every stance, and the exported `@Walk.fbx` carries 1.06 m of travel per
+  cycle. Not yet checked inside Unity. (#25)
 
 ## 0.8.0 (2026-12-02)
 

@@ -29,6 +29,9 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
 
 - `draco.rig.walk(rig, frames=32, stride=1.0)`, `draco.rig.run(rig, frames=20)` and `draco.rig.idle(rig, frames=60)`
   key looping clips, named `<rig>_Walk`, `<rig>_Run`, `<rig>_Idle`.
+- Walk and run are built from foot paths with leg IK, so feet don't slide. In place (default) they report the
+  speed to move the character at, e.g. `move it at 0.82 m/s for planted feet`. `root_motion=True` moves the Hips
+  forward at that speed instead: tick Apply Root Motion on Unity's Animator and the clip walks the character.
 - One-shots that start and end at rest: `draco.rig.jump(rig)`, `draco.rig.attack(rig, side="Right")`,
   `draco.rig.hit(rig)`. `draco.rig.death(rig)` ends held, lying on the ground. Each becomes
   `SK_Name@Clip.fbx` in `draco.export.to_unity`.
