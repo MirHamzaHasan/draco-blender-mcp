@@ -20,6 +20,7 @@ hidden for the render, and all of it is put back after. EEVEE by default; `engin
 | Sprite sheet of a clip | `draco.render.sprite_sheet(rig, "SK_Hero_Walk", frames=8, size=128, path=...)` |
 | Pixel-art sprites | `sprite_sheet(rig, size=32, path=p)` then `draco.render.pixelate(p, colors=16)`: hard alpha, one shared palette, 1 px outline (`outline=None` to skip); import in the engine with point filtering, no compression |
 | Turntable video (MP4) | `draco.render.turntable(obj, "/out/spin.mp4", seconds=4)` |
+| 9:16 clip for Shorts, Reels, TikTok | `draco.render.turntable(obj, path, aspect="9:16")` or, after `draco.camera.sequence(...)`, `draco.render.video(path, aspect="9:16")`; `size` is the short side |
 
 Devices: `phone` 1080x1920, `iphone` 1290x2796, `tablet` 2048x2732, `landscape` 1920x1080, or `(w, h)`.
 Stores reject icons with transparency: pass `bg`. Angles are `(yaw, pitch)` in degrees: `(0, 5)` front,

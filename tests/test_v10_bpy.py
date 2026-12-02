@@ -529,3 +529,25 @@ draco.export.usd(r"{tmp_path / 's.usdz'}")
     assert lines[1] == "256 128 RGB True", out  # front red at the centre, -X green left, +X blue right, yellow behind on the seam
     assert lines[2].startswith("True None") and "CYCLES" not in lines[2], out  # seamless, camera and engine restored
     assert (tmp_path / "s.usdz").stat().st_size > 1000
+
+
+def test_vertical_clips_show_the_model(tmp_path):
+    out = run(f"""
+import numpy as np
+draco.scene.clear()
+c = draco.make.character(seed=3)
+print(draco.render.turntable(c, r"{tmp_path / 't.mp4'}", seconds=1, fps=4, size=64, aspect='9:16'))
+h = draco.make.house(seed=2); h.location = (6, 4, 0)  # moved in the same script: bounds must not be stale
+draco.camera.sequence([{{"move": "static", "target": h, "seconds": 0.5}}], fps=4)
+print(draco.render.video(r"{tmp_path / 'v.mp4'}", size=64, aspect='9:16', engine='workbench'))
+aim = bpy.data.objects['CAM_Shot1_Aim'].location
+print(round(aim.x), round(aim.y))
+img = bpy.data.images.load(r"{tmp_path / 't.mp4'}")
+px = np.array(img.pixels[:]).reshape(img.size[1], img.size[0], 4)
+print(img.source, tuple(img.size), int((px[..., :3].max(-1) > 0.2).sum()))
+""", timeout=180)
+    lines = out.splitlines()
+    assert "64x114" in lines[0] and "64x114" in lines[1], out  # 9:16, short side = size, even numbers
+    assert lines[2] == "6 4", out
+    src, size, lit = lines[3].split(" (")[0], lines[3].split(" (")[1].split(")")[0], int(lines[3].split()[-1])
+    assert src == "MOVIE" and size == "64, 114" and lit > 150, out  # the character is on screen, not a black frame

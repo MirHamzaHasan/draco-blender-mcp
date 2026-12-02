@@ -356,15 +356,23 @@ def sprite_sheet(obj, action=None, frames=8, size=128, path=None, yaw=90, pitch=
     return f"sprite sheet {frames} frames {cols}x{rows} of {size}px -> {path}"
 
 
-def turntable(objects=None, path=None, seconds=4, fps=30, size=720, pitch=20, engine="eevee", background=False):
-    """Turntable MP4 orbiting the model once; background=True renders it as a draco.jobs job and returns the Job."""
+def _res(size, aspect):
+    """"16:9" / "9:16" / "1:1" with `size` the short side, both even (H.264)."""
+    w, h = (float(v) for v in aspect.split(":"))
+    long_side = round(size * max(w, h) / min(w, h)) // 2 * 2
+    return (long_side, size // 2 * 2) if w >= h else (size // 2 * 2, long_side)
+
+
+def turntable(objects=None, path=None, seconds=4, fps=30, size=720, pitch=20, engine="eevee", background=False, aspect="1:1"):
+    """Turntable MP4 orbiting the model once; aspect "9:16" for Shorts/Reels/TikTok, size = short side.
+    background=True renders it as a draco.jobs job and returns the Job."""
     path = _out(path, "turntable", "mp4")
     if background:
         from . import jobs
 
         names = [o.name for o in _objs(objects)] if objects is not None else None
         return jobs.start(f"result = draco.render.turntable({names!r}, {path!r}, {seconds}, {fps}, {size}, {pitch}, "
-                          f"{engine!r})", name=f"turntable_{len(jobs.JOBS) + 1}")
+                          f"{engine!r}, aspect={aspect!r})", name=f"turntable_{len(jobs.JOBS) + 1}")
     keep = _objs(objects)
     scene = bpy.context.scene
     r = scene.render
@@ -380,7 +388,8 @@ def turntable(objects=None, path=None, seconds=4, fps=30, size=720, pitch=20, en
     scene.collection.objects.link(pivot)
     pivot.location = c
     try:
-        with _studio(keep, (size, size), 0, pitch, pts=ring, engine=engine) as cam:
+        with _studio(keep, _res(size, aspect), 0, pitch, pts=ring, engine=engine) as cam:
+            bpy.context.view_layer.update()  # matrix_world is stale until then; parenting below would pin the camera at 0,0,0
             lights = [o for o in scene.objects if o.name.startswith("DracoStudio")]  # camera and lights orbit together
             for o in lights:
                 mw = o.matrix_world.copy()
@@ -397,7 +406,8 @@ def turntable(objects=None, path=None, seconds=4, fps=30, size=720, pitch=20, en
     finally:
         bpy.data.objects.remove(pivot)
         scene.frame_start, scene.frame_end, r.fps = saved
-    return f"turntable {frames} frames {size}px {fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
+    w, h = _res(size, aspect)
+    return f"turntable {frames} frames {w}x{h} {fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
 
 
 def _mp4(path):
@@ -428,26 +438,29 @@ def _mp4(path):
             os.replace(os.path.join(os.path.dirname(path), found[0]), path)
 
 
-def video(path=None, size=720, engine="eevee", background=False):
-    """MP4 of the scene's frame range through its cameras (markers switch shots, see draco.camera); background=True: a job."""
+def video(path=None, size=720, engine="eevee", background=False, aspect="16:9"):
+    """MP4 of the scene's frame range through its cameras (markers switch shots, see draco.camera); size = short side,
+    aspect "9:16" for vertical clips; background=True: a job."""
     path = _out(path, "video", "mp4")
     if background:
         from . import jobs
 
-        return jobs.start(f"result = draco.render.video({path!r}, {size}, {engine!r})", name=f"video_{len(jobs.JOBS) + 1}")
+        return jobs.start(f"result = draco.render.video({path!r}, {size}, {engine!r}, aspect={aspect!r})",
+                          name=f"video_{len(jobs.JOBS) + 1}")
     scene = bpy.context.scene
     r = scene.render
     saved = (r.resolution_x, r.resolution_y, r.resolution_percentage, r.engine)
     if not scene.camera:
         return "video failed: no camera; make shots with draco.camera.sequence"
     try:
-        r.resolution_x, r.resolution_y, r.resolution_percentage = round(size * 16 / 9) // 2 * 2, size, 100
+        (r.resolution_x, r.resolution_y), r.resolution_percentage = _res(size, aspect), 100
         _engine(r, engine)
         _mp4(path)
     finally:
         r.resolution_x, r.resolution_y, r.resolution_percentage, r.engine = saved
     n = scene.frame_end - scene.frame_start + 1
-    return f"video {n} frames {round(size * 16 / 9) // 2 * 2}x{size} {r.fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
+    w, h = _res(size, aspect)
+    return f"video {n} frames {w}x{h} {r.fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
 
 
 def panorama(path=None, location=None, size=2048, samples=64):

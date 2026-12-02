@@ -11,6 +11,7 @@ MOVES = ("static", "dolly", "push", "orbit", "rise")
 
 
 def _bounds(target):
+    bpy.context.view_layer.update()  # objects moved in the same script still have a stale matrix_world
     objs = [bpy.data.objects[t] if isinstance(t, str) else t for t in (target if isinstance(target, (list, tuple)) else [target])]
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
@@ -49,7 +50,7 @@ def sequence(shots, fps=24, lens=35, start=1):
         for o in (cam, aim):
             scene.collection.objects.link(o)
         aim.location = centre + Vector((0, 0, radius * 0.15))
-        tan_v = 18 / cam.data.lens * 9 / 16  # 36 mm sensor across a 16:9 frame (what render.video makes): fit the height
+        tan_v = 18 / cam.data.lens * 9 / 16  # 36 mm spans the long side of 16:9 or 9:16 (sensor fit AUTO): fit the short one
         dist = radius / tan_v * 1.05
         yaw, pitch = math.radians(shot.get("angle", -30)), math.radians(shot.get("pitch", 10))
 

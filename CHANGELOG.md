@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- 9:16 clips in one call: `aspect="9:16"` on `draco.render.turntable()` and `draco.render.video()` (size = short side).
+  Fixed `turntable()` rendering black frames: it read the studio camera's matrix before Blender updated it and
+  pinned the camera at the origin. Fixed `draco.camera.sequence` aiming at where an object was before it moved in the
+  same script. A new test reads the MP4 back and checks the model is on screen. (#57)
 - `draco.render.panorama(path)`: 360 equirectangular PNG from the scene camera through Cycles. Four coloured cubes
   land at the right longitudes, the seam matches, and the scene camera and engine are restored. With
   `draco.export.usd("x.usdz")` that covers a panorama and AR from one scene. (#61)

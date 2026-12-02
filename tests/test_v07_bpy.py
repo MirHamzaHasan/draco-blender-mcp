@@ -140,7 +140,7 @@ state['tt'] = draco.render.turntable(path={b!r}, seconds=1, fps=8, size=64, back
 print(state['tt'].result(wait=150))
 print(bpy.context.scene.frame_end == end, 'DracoTurntable' in bpy.data.objects)
 """, timeout=200)
-    assert "turntable 8 frames 64px 8fps" in out, out
+    assert "turntable 8 frames 64x64 8fps" in out, out
     assert Path(a).stat().st_size > 1000 and Path(b).stat().st_size > 1000, out
     assert out.splitlines()[2] == "True False", out  # scene settings restored
 
