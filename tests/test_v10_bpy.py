@@ -89,3 +89,37 @@ print(draco.scene.relations())
     assert "Ball touches Side" in lines, out
     assert not any("Far" in l and "Side" in l for l in lines), out
     assert "Shell floats 0.50 m above z=0" in lines and not any(l.startswith("Pipe floats") for l in lines), out
+
+
+def test_checkpoint_rollback_restores_exact_scene():
+    fingerprint = """
+import hashlib
+def fp():
+    h = hashlib.sha1()
+    for o in sorted(bpy.data.objects, key=lambda o: o.name):
+        h.update(o.name.encode()); h.update(repr([round(v, 6) for v in (*o.location, *o.rotation_euler, *o.scale)]).encode())
+        if o.type == 'MESH':
+            h.update(repr([tuple(round(c, 6) for c in v.co) for v in o.data.vertices]).encode())
+            h.update(repr([m.name for m in o.data.materials if m]).encode())
+    return h.hexdigest()[:12], len(bpy.data.objects)
+"""
+    out = run(fingerprint + """
+draco.scene.clear()
+draco.make.house(seed=1); draco.make.tree(seed=2).location.x = 4
+print(fp()); print(draco.checkpoint('before roof'))
+""")
+    before = out.splitlines()[0]
+    out = run(fingerprint + """
+bpy.data.objects.remove(bpy.data.objects['SM_Tree_2'])
+h = bpy.data.objects['SM_House_1']; h.location.z = 3; h.data.vertices[0].co.x += 1
+draco.make.rock(seed=5)
+print(fp())
+""")
+    assert out.splitlines()[0] != before, out
+    out = run(fingerprint + """
+print(draco.rollback('before roof')); print(fp()); print(draco.scene.checkpoints())
+""")
+    lines = out.splitlines()
+    assert lines[0].startswith("rolled back to 'before roof'"), out
+    assert lines[1] == before, out
+    assert lines[2] == "before roof", out

@@ -221,3 +221,39 @@ def relations(objects=None, tol=0.002):
         elif o.name not in contact and z > tol and not any(l.startswith(o.name + " is inside") for l in lines):
             lines.append(f"{o.name} floats {z:.2f} m above z=0")
     return "\n".join(lines) or "no contacts"
+
+
+_CHECKPOINTS = {}  # name -> (checkpoint .blend, the file the scene came from); module state survives file loads
+
+
+def checkpoint(name):
+    """Save the whole scene as a named save point (a .blend copy in the temp folder; your file is untouched)."""
+    import os
+    import re
+    import tempfile
+
+    folder = os.path.join(tempfile.gettempdir(), "draco_checkpoints", str(os.getpid()))
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, re.sub(r"[^\w.-]+", "_", name) + ".blend")
+    origin = _CHECKPOINTS.get(name, (None, bpy.data.filepath))[1] if bpy.data.filepath.startswith(folder) else bpy.data.filepath
+    # shortcut: generated or painted images that were never saved are not in the copy; pack them first to keep them
+    with quiet():
+        bpy.ops.wm.save_as_mainfile(filepath=path, copy=True, compress=False)
+    _CHECKPOINTS[name] = (path, origin)
+    return f"checkpoint '{name}': {len(bpy.data.objects)} objects saved; draco.scene.rollback({name!r}) restores it"
+
+
+def checkpoints():
+    """Names of the save points made in this Blender session."""
+    return ", ".join(_CHECKPOINTS) or "no checkpoints"
+
+
+def rollback(name):
+    """Put the scene back exactly as it was at checkpoint(name). Changes since then are discarded."""
+    if name not in _CHECKPOINTS:
+        raise KeyError(f"no checkpoint {name!r}; have: {checkpoints()}")
+    path, origin = _CHECKPOINTS[name]
+    with quiet():
+        bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
+    keep = f"; File > Save As {origin} to keep it there" if origin else "; File > Save As to keep it"
+    return f"rolled back to '{name}': {len(bpy.data.objects)} objects{keep}"

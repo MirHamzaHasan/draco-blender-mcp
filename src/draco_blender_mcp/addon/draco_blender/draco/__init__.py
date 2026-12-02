@@ -6,5 +6,6 @@ first line short and specific.
 """
 
 from . import _runtime, scene, mesh, mat, export, check, snap, assets, scripts, make, rig, ref, shape, jobs, render, gen, face, clip
+from .scene import checkpoint, rollback  # draco.checkpoint("before roof") / draco.rollback("before roof")
 
 __all__ = ["scene", "mesh", "mat", "export", "check", "snap", "assets", "scripts", "make", "rig", "ref", "shape", "jobs", "render", "gen"]
