@@ -4,6 +4,8 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.check.asset_report("costs.html")` (or `.csv`): every asset with tris, verts, materials, draw calls and
+  texture memory, linked copies grouped, colliders left out, and a totals row. (#72)
 - `draco-blender-mcp batch <recipe> <folder>`: runs `fix-and-export`, `report` or your own `.py` on every model
   in a folder in background Blender, one line per file, exit code 1 on any failure. 100 generated FBX files
   (scaled 1.5x) plus a broken one: 100 ok, 1 reported failed, in 5.9 s with Blender 5.2.1 and 4.8 s with the

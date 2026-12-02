@@ -194,3 +194,21 @@ print(sorted((o.name, o.parent and o.parent.name, tuple(round(v, 3) for v in o.m
     data = fbx.read_bytes()
     i = data.index(b"UnitScaleFactor")
     assert struct.pack("<d", 100.0) in data[i:i + 60]  # centimeters, what Unreal expects
+
+
+def test_asset_report_lists_every_asset_with_costs(tmp_path):
+    out = run(f"""
+draco.scene.clear()
+h = draco.make.house(seed=1)
+c = draco.make.crate(seed=2); c2 = c.copy(); bpy.context.scene.collection.objects.link(c2)
+m = bpy.data.materials.new('M_Wood'); m.use_nodes = True
+m.node_tree.nodes.new('ShaderNodeTexImage').image = bpy.data.images.new('T_Wood', 1024, 1024)
+c.data.materials.clear(); c.data.materials.append(m); draco.mesh.collider(c)
+print(draco.check.asset_report(r"{tmp_path / 'r.csv'}")); draco.check.asset_report(r"{tmp_path / 'r.html'}")
+""")
+    rows = (tmp_path / "r.csv").read_text().splitlines()
+    assert rows[1] == "SM_Crate_2,2,108,72,1,2,1,5.33", rows  # 1024x1024 RGBA + mips, two instances
+    assert rows[2].startswith("SM_House_1,1,") and rows[3].startswith("TOTAL"), rows
+    assert not any("Collider" in r for r in rows)
+    html = (tmp_path / "r.html").read_text()
+    assert "<td>SM_House_1</td>" in html and "TOTAL" in html

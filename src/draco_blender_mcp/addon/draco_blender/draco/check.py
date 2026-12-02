@@ -92,3 +92,71 @@ def fix(objects=None, max_tris=MOBILE_PROP_TRIS):
                 bpy.ops.object.mode_set(mode="OBJECT")
         done.append(o.name)
     return f"fixed {len(done)} unique meshes; run report() again to confirm"
+
+
+def _images(mats):
+    seen = []
+    for m in mats:
+        for n in (m.node_tree.nodes if m and m.use_nodes and m.node_tree else []):
+            if n.type == "TEX_IMAGE" and n.image and n.image not in seen:
+                seen.append(n.image)
+    return seen
+
+
+def _image_bytes(img):
+    # shortcut: uncompressed RGBA8 plus a third for mipmaps; platform compression (ASTC/ETC2) is 4-8x smaller
+    w, h = img.size
+    return int(w * h * 4 * 4 / 3)
+
+
+def asset_report(path=None, objects=None):
+    """Cost of every asset: tris, verts, materials, draw calls, texture memory. path=.csv or .html writes a report file."""
+    import csv
+    import html
+
+    objs = objects or [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
+    by_mesh = {}
+    for o in objs:
+        if o.type == "MESH" and not _is_collider(o):
+            by_mesh.setdefault(o.data, []).append(o)
+    rows, all_images = [], []
+    for me, users in by_mesh.items():
+        o = users[0]
+        mats = [s.material for s in o.material_slots if s.material]
+        imgs = _images(mats)
+        all_images += [i for i in imgs if i not in all_images]
+        rows.append({"asset": o.name, "instances": len(users), "tris": _scene.tris(o), "verts": len(me.vertices),
+                     "materials": len(mats), "draw_calls": max(1, len(o.material_slots)) * len(users),
+                     "textures": len(imgs), "texture_mb": round(sum(map(_image_bytes, imgs)) / 2**20, 2)})
+    rows.sort(key=lambda r: (-r["tris"] * r["instances"], r["asset"]))
+    total = {"asset": "TOTAL (textures shared once)", "instances": sum(r["instances"] for r in rows),
+             "tris": sum(r["tris"] * r["instances"] for r in rows), "verts": sum(r["verts"] * r["instances"] for r in rows),
+             "materials": len({s.material for o in objs for s in getattr(o, "material_slots", []) if s.material}),
+             "draw_calls": sum(r["draw_calls"] for r in rows), "textures": len(all_images),
+             "texture_mb": round(sum(map(_image_bytes, all_images)) / 2**20, 2)}
+    cols = list(total)
+    if path:
+        path = bpy.path.abspath(path)
+        if path.lower().endswith(".csv"):
+            with open(path, "w", newline="") as f:
+                w = csv.DictWriter(f, cols)
+                w.writeheader()
+                w.writerows(rows + [total])
+        else:
+            cell = lambda r, c: f"<td>{html.escape(str(r[c]))}</td>"  # noqa: E731
+            body = "".join(f"<tr>{''.join(cell(r, c) for c in cols)}</tr>" for r in rows)
+            with open(path, "w") as f:
+                f.write(f"<!doctype html><meta charset=utf-8><title>Asset report: {html.escape(bpy.context.scene.name)}</title>"
+                        "<style>body{font:14px system-ui;margin:2em}table{border-collapse:collapse}td,th{padding:4px 10px;"
+                        "border-bottom:1px solid #ddd;text-align:right}td:first-child,th:first-child{text-align:left}"
+                        "tfoot td{font-weight:600}</style>"
+                        f"<h1>Asset report: {html.escape(bpy.context.scene.name)}</h1>"
+                        "<p>Tris and draw calls count every instance. Texture memory is uncompressed RGBA8 with mipmaps.</p>"
+                        f"<table><thead><tr>{''.join(f'<th>{c}</th>' for c in cols)}</tr></thead><tbody>{body}</tbody>"
+                        f"<tfoot><tr>{''.join(cell(total, c) for c in cols)}</tr></tfoot></table>")
+    lines = [f"{r['asset']}: {r['tris']} tris x{r['instances']}, {r['draw_calls']} draw calls, {r['texture_mb']} MB tex"
+             for r in rows[:10]]
+    lines.append(f"total: {total['tris']} tris, {total['draw_calls']} draw calls, {total['textures']} textures "
+                 f"{total['texture_mb']} MB" + (f"; report: {path}" if path else ""))
+    return "\n".join(lines)

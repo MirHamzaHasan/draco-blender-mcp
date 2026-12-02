@@ -27,6 +27,12 @@ For one mesh: `draco.mesh.decimate(obj, target_tris=400)` (it bakes Subdivision 
 first, or do that yourself with `draco.mesh.bake_modifiers(obj)`); `draco.mesh.triangulate(obj)` locks the
 triangulation so shading matches in the engine.
 
+## Budget report for the team
+
+`draco.check.asset_report("/out/costs.html")` (or `.csv`) lists every asset, linked copies grouped: tris,
+verts, materials, draw calls and texture memory per asset, with a totals row that counts shared textures
+once. Texture memory is uncompressed RGBA8 with mipmaps; ASTC/ETC2 on the phone is 4-8x smaller.
+
 ## Fewer draw calls
 
 - One material per prop; share materials between props.
