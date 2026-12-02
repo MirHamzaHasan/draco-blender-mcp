@@ -2,6 +2,19 @@
 
 Each release lists what changed and how it was tested.
 
+## Unreleased
+
+100% Blender core: nothing outside Blender is needed.
+
+- Removed `draco.gen` (`image_to_3d`, `use`, `generators`, `land`): it needed an outside AI model (Hunyuan3D or similar).
+  Building from a picture is the reference loop: Claude reads the image and builds it, then `draco.ref.score()` and
+  `draco.ref.fit()` close the gap, all inside Blender.
+- `draco.gen.to_asset` is now `draco.mesh.to_asset`: any downloaded, scanned or imported mesh to a game asset in one call.
+- The assets skill teaches the reference loop for pictures and `mesh.to_asset` for imports.
+
+Tested: `tests/test_v08_bpy.py::test_mesh_to_asset` (65k-tri sphere under a scaled empty to a 1 m, 3,000-tri asset
+with 3 LODs, a collider and a clean check).
+
 ## 1.0.0 (2026-12-02)
 
 v1.0: the whole game-art pipeline. Hard-surface modeling, trim sheets and decals, camera projection, AO, curvature

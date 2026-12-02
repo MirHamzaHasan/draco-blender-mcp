@@ -17,7 +17,7 @@ Draco Blender MCP lets Claude, Cursor or any MCP client build things in Blender.
 Instead of dozens of tools, it gives your AI two: **search** to find the right helper, and **execute** to run one Python script inside Blender.
 The heavy lifting happens in Blender, and only a short summary comes back to the chat.
 
-Behind those two tools sit **168 helpers in 20 modules**, made for mobile and indie game assets: props, characters,
+Behind those two tools sit **164 helpers in 19 modules**, made for mobile and indie game assets: props, characters,
 animation, materials, levels, renders and exports. Each module is taught by a **skill**, a short playbook your AI loads
 only when the task needs it. Unity is the first target, and the import script it installs sets everything up on import.
 
@@ -251,7 +251,7 @@ Every one of the 20 modules is taught by at least one skill, and a test fails if
 | `materials` | PBR values, procedural presets, toon shading, baking and atlases (AO, curvature, pre-lit lighting), trim sheets, decals, camera projection, the palette, Poly Haven sets | `mat`, `assets`, `snap`, `check` |
 | `unity-export` | Naming, LODs, colliders, lightmap UVs, one FBX per prefab, straight into a Unity project | `export`, `mesh`, `mat`, `physics`, `render`, `check` |
 | `level-design` | Player metrics, blockout, instant props, modular kits, Geometry Nodes scatter and buildings, floor plans, terrain, crowds, lighting, cameras | `make`, `nodes`, `scene`, `physics`, `rig`, `render` |
-| `assets` | Poly Haven, Sketchfab and Poly Pizza, licences, fixing scale after import | `assets`, `gen`, `mesh`, `check` |
+| `assets` | Poly Haven, Sketchfab and Poly Pizza, licences, building from a picture, any import to a game asset | `assets`, `ref`, `mesh`, `check` |
 | `mobile-optimization` | Triangle and texture budgets, draw calls, LODs, the check-fix loop | `check`, `mesh`, `mat`, `scene` |
 | `animation` | Keyframes on any Blender version, game clips and loops, mechanical rigs, export | `rig`, `clip`, `make`, `export` |
 | `characters` | A quick humanoid, Mixamo-named skeleton and skinning, the clip library, mocap, faces and lip sync, hair cards, Unity Humanoid | `rig`, `face`, `shape`, `make`, `snap` |
@@ -284,7 +284,6 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.ref` | `load(path, view=)` reference photos or line sketches at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
 | `draco.render` | `icon()`, `product()` on white with a soft shadow, `icon_variants(n=10)` for store icon A/B tests, `store_shots()`, `sprite_sheet()` (plus `pixelate()` for pixel art), `turntable()` (MP4) with a ready studio light setup, `video()` the scene's cameras to MP4 (`aspect="9:16"` for vertical clips), `flipbook(kind="fire")` Mantaflow fire, smoke and explosion sprite sheets (a ready Unity particle prefab with `unity_setup`), `glow(png)` bloom that keeps transparency, `panorama()` 360 equirectangular |
 | `draco.camera` | `sequence(shots)` cutscene cameras: dolly, push, orbit, rise, static, shake, cut on markers, timed by seconds or a line of dialogue; `storyboard(shots)` previz: named blockouts plus a camera per shot |
-| `draco.gen` | `image_to_3d(image, views=)` with any free local generator (Hunyuan3D preset) as a background job; `to_asset()` makes a game asset of the result in one call |
 | `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress (render samples and frames), `result()`, `cancel()` |
 | `draco.face` | `setup()` eyes and mouth with blendshapes, `blink()`, `look_at()`, `expression()`, `lipsync(wav)` |
 | `draco.clip` | `simplify()`, `loop_check(fix=)`, `trim()`, `event()` for Unity animation events |
