@@ -6,18 +6,52 @@
   <a href="https://github.com/MirHamzaHasan/draco-blender-mcp/releases/latest"><img src="https://img.shields.io/github/v/release/MirHamzaHasan/draco-blender-mcp?color=5ED39A&label=addon&style=for-the-badge" alt="Latest addon release"></a>
   <a href="https://github.com/MirHamzaHasan/draco-blender-mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MirHamzaHasan/draco-blender-mcp/ci.yml?label=tests&style=for-the-badge&color=7EC8FF" alt="Tests"></a>
   <img src="https://img.shields.io/badge/Blender-3.0%2B-FF9A4D?style=for-the-badge&logo=blender&logoColor=white" alt="Blender 3.0 and newer">
+  <img src="https://img.shields.io/badge/Unity-6-23173A?style=for-the-badge&logo=unity&logoColor=white" alt="Tested with Unity 6">
   <img src="https://img.shields.io/badge/telemetry-none-FF6FA8?style=for-the-badge" alt="No telemetry">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-C9B8F0?style=for-the-badge" alt="MIT license"></a>
 </p>
+
+<h3 align="center">Tell your AI what your game needs. Blender builds it, Unity imports it.</h3>
 
 Draco Blender MCP lets Claude, Cursor or any MCP client build things in Blender.
 Instead of dozens of tools, it gives your AI two: **search** to find the right helper, and **execute** to run one Python script inside Blender.
 The heavy lifting happens in Blender, and only a short summary comes back to the chat.
 
+Behind those two tools sit **168 helpers in 20 modules**, made for mobile and indie game assets: props, characters,
+animation, materials, levels, renders and exports. Each module is taught by a **skill**, a short playbook your AI loads
+only when the task needs it. Unity is the first target, and the import script it installs sets everything up on import.
+
 In the [house case study](#case-study-one-house-two-ways), a textured house with a working door took 2 calls instead of 10 and 95% fewer tokens.
-New in 0.5: [a village, a walking character and a Unity-ready export from one script](#from-nothing-to-unity-in-one-call).
 
 <p align="center"><img src="assets/tokens.svg" alt="About 6,170 tokens of tool definitions upstream versus about 430 for Draco Blender MCP" width="820"></p>
+
+<p align="center">
+  <a href="#what-it-can-do"><b>What it can do</b></a> ·
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#from-nothing-to-unity-in-one-call"><b>One-call demo</b></a> ·
+  <a href="#unity-set-up-on-import"><b>Unity</b></a> ·
+  <a href="#skills-load-the-modules"><b>Skills</b></a> ·
+  <a href="#helpers"><b>All helpers</b></a> ·
+  <a href="#benchmark"><b>Benchmark</b></a>
+</p>
+
+## What it can do
+
+<p align="center"><img src="assets/capabilities.svg" alt="Eight areas: model, materials, characters, levels, render, Unity, other engines, workflow" width="100%"></p>
+
+Everything below is one line of Python in a script your AI writes, run in your live Blender.
+Ask in plain words; the helper names are here so you know what's underneath.
+
+| | Ask for | What's underneath |
+|---|---|---|
+| 🧱 **Model** | "a low-poly crate", "20 rock variants", "a sci-fi panel with cut-outs", "a road along this path", "our logo in 3D" | `make.house/tree/rock/crate/fence/vehicle/character` from a seed, `make.pack`, hard surface with `mesh.panels`, `cut`, `hard_surface`, `make.sweep`, `make.logo`, `mesh.fracture`, `remesh`, `decimate`, `lod`, `collider` |
+| 🎨 **Materials and bakes** | "brick walls and a tile roof", "put the whole kit on one texture", "bake the lighting in", "project this concept art onto the blockout" | `mat.pbr`, `preset` (brick, roof, wood, plaster, stone, grass, metal, glass), `toon` with outlines, `bake` and `atlas` with AO, curvature and pre-lit lighting, `trim_sheet`, `decal`, `project`, `palette`, `vertex_ao`, a material library |
+| 🧍 **Characters and animation** | "rig this and make it walk", "use this Mixamo run", "turn this phone video into a clip", "make him blink and talk" | `rig.humanoid` (Mixamo bone names), `walk`, `idle`, `run`, `jump`, `attack`, `hit`, `death`, `apply_action`, `mocap`, `spring` bones, `rig.vehicle`, `face.setup`, `lipsync`, `shape` keys, `clip` tools, `make.hair_cards`, `make.flag` |
+| 🏘️ **Levels and scenes** | "block out an arena", "scatter 2,000 trees", "a 4-floor building", "a house from this floor plan", "this part of town from OpenStreetMap" | `make.kit` and `scene.snap`, `nodes.scatter` and `nodes.building` (Geometry Nodes, live), `make.building(rooms, furnish=True)`, `make.terrain`, `make.osm`, `scene.crowd(rig, 500)`, `physics.drop`, `scene.relations` |
+| 🎬 **Render and media** | "an app icon on yellow", "phone store screenshots", "an 8-frame sprite sheet", "a 9:16 turntable", "an explosion flipbook" | `render.icon`, `icon_variants`, `product`, `store_shots`, `sprite_sheet`, `pixelate`, `turntable`, `video`, `panorama`, `flipbook` (Mantaflow fire, smoke, explosion), `glow`, `camera.sequence`, `camera.storyboard` |
+| 🟣 **Unity** | "export everything into my Unity project" | `export.to_unity(project)` and an import script that handles it all: [see below](#unity-set-up-on-import) |
+| 🌍 **Everywhere else** | "a GLB for the web", "a USDZ for AR", "Unreal with colliders", "print it in mm" | `export.web` (three.js viewer page), `glb` (Draco compression), `usd`, `unreal_fbx`, `stl`, `threemf`, `heightmap`, `check.printable`, `mesh.set_size(unit="mm")` |
+| ✅ **Workflow** | "is this mobile-ready?", "fix and export this whole folder", "render it in the background" | `check.report` and `fix`, `check.asset_report`, `snap.viewport`, `sheet`, `diff`, `checkpoint`/`rollback`, `jobs.start`, saved `scripts`, `scripts.to_addon`, `batch` from the terminal, safety mode, plugins, several Blenders at once |
 
 ## Get started
 
@@ -81,8 +115,8 @@ Stuck? The [install guide](docs/INSTALL.md) has a troubleshooting table.
 
 <p align="center"><img src="assets/v05-pipeline.svg" alt="Make, rig, bake, check, Unity: one script, 0.45 seconds in Blender" width="820"></p>
 
-Version 0.5 adds what a solo mobile developer usually has to buy or hire for: props on demand, a rigged and
-animated character, textures Unity can read, and an export that lands straight in the project.
+Props on demand, a rigged and animated character, textures Unity can read, and an export that lands straight in
+the project: the things a solo mobile developer usually has to buy or hire for, in one script.
 This is the whole script behind the picture below, run live from Claude desktop:
 
 ```python
@@ -125,14 +159,6 @@ Textures: T_Palette.png
 </tr>
 </table>
 
-| New | What it does |
-|---|---|
-| `draco.make.*` | `house`, `tree`, `rock`, `crate`, `fence`, `vehicle`, `character`: one line each, about 60–250 triangles, origin on the ground, same seed gives the same prop. `pack(kind, 20)` lays out variants to pick from. |
-| `draco.rig` | `humanoid(obj)` fits a Mixamo-named skeleton to a standing mesh and skins it (blocky models get rigid parts). `walk()` and `idle()` key looping clips. `apply_action(rig, "Run.fbx")` retargets a Mixamo download, matched by bone name and scaled to the rig. `mocap(rig, "clip.mp4")` turns a phone video of a person into a clip (free MediaPipe pose tracking). |
-| `draco.mat` | `bake(obj)` and `atlas(objs)` turn procedural or several materials into image textures and one material; glass and metal keep their colour. `palette()`, `paint(obj, "brick")` and `to_palette(objs)` put a whole game on one 256px texture. |
-| `draco.snap.sheet()` | Front, right, top and 3/4 views in one image; with a selection, everything else is hidden. |
-| `draco.snap.before()` / `diff()` | Before and after from the same view in one image, changed areas red inside a box ([example](assets/v10-visual-diff.jpg)). |
-| `draco.export.to_unity(project)` | Writes into `Assets/Draco/Models`: one FBX per prop (or `name=` for one prefab), `SK_Name.fbx` plus `SK_Name@Clip.fbx` per animation, textures once. Installs an import script on first use: Humanoid for `SK_` files, point-filtered palette, mobile mesh settings. |
 
 <p align="center"><img src="assets/v09-unity-walk.jpg" alt="Inside Unity 6000.3: five copies of the blocky character, each posed by the imported Humanoid walk clip at a different time" width="820"></p>
 <p align="center"><sub>In Unity 6000.3: <code>to_unity</code> output imported, the import script compiled with no warnings, the avatar valid Humanoid, and the <code>@Walk</code> clip posing the character at five points in the cycle.</sub></p>
@@ -156,6 +182,29 @@ snapshots from those runs, before and after each fix. Each fix also has a test i
 <p align="center"><img src="assets/v05-fix-bake.jpg" alt="Before: windows baked black; before: door baked open; after: blue glass, door shut, one material" width="820"></p>
 
 The fifth bug left no picture: `to_unity` listed all 22 files in its reply. It now returns a four-line summary instead.
+
+## Unity: set up on import
+
+`draco.export.to_unity("~/Games/MyGame")` writes into `Assets/Draco`, and the first time it also installs
+`Assets/Draco/Editor/DracoAssetPostprocessor.cs`. From then on Unity sets each file up as it imports, with no
+clicking through import settings:
+
+| Blender side | What Unity does with it |
+|---|---|
+| `SK_Hero.fbx` + `SK_Hero@Walk.fbx` from `rig.humanoid` | Humanoid avatar with the Mixamo bones mapped explicitly; Loop Time and animation events from each clip's `.draco.json` |
+| `SM_` props, `_LOD0.._LOD2`, `_Collider` | One FBX per prop at scale 1, upright, medium mesh compression; LOD Group from the suffixes |
+| `physics.rigidbody(objs, mass)` | A Rigidbody and a convex MeshCollider |
+| `T_Palette.png` | Point filtered and uncompressed, so palette colours stay exact |
+| Normal maps, every other texture | Normal maps flagged; ASTC 6x6 on Android and iOS (4x4 for normal maps and sprite sheets), capped at 1024 px |
+| `*_Prelit` materials from a `lighting` bake | Unlit (URP Unlit when URP is active): the lighting is already in the texture, no lightmapping needed |
+| `*_Cards` materials from `make.hair_cards` | Alpha cutout, so hair, fur and grass render as separate blades |
+| `T_FX_Explosion_4x4.png` from `render.flipbook` | Clamped, no mipmaps, plus `M_FX_Explosion.mat` and a ready `FX_Explosion.prefab` particle system |
+| `_Outline` meshes from `mat.toon` | Inverted-hull outlines that import with the model, nothing to set up |
+| `export.unity_layout(project)` | **Tools › Draco › Apply Layout** places the scene, linked copies as prefab instances. Edit it in Unity, **Save Layout**, then `scene.from_unity(project)` brings the changes back to Blender |
+
+Checked in Unity 6000.3 in batch mode: the script compiles with no warnings, the avatar is valid Humanoid, Android and
+iOS builds load ASTC while macOS loads DXT, pre-lit scenes keep their shadows with no lights, and cards render cut out.
+Not on Unity? `unreal_fbx`, `glb` (Godot), `web`, `usd` and `stl`/`threemf` cover the rest.
 
 ## Render studio
 
@@ -188,22 +237,25 @@ works in CI. 100 FBX files take about 6 s.
 | `search(query)` / `search(skill=…)` | Exact `draco.*` signatures with a "related" hint from the knowledge graph, or a whole section playbook such as `search(skill="unity-export")`. Most tasks skip it: every helper and skill name already ships in the server instructions. Give it a bpy path like `bpy.ops.mesh.primitive_cube_add` or a type like `ShaderNodeTexImage` and it reads the live API from your Blender. |
 | `execute(code)` | Runs Python in Blender with `bpy`, `mathutils`, `draco` and `state` (a dict kept between calls). Returns what the script prints or puts in `result`, up to 3,000 characters, then a **Δ line** with what changed (`Δ +12 objects (Crate_00, …); faces 46.7k→46.8k`), so your AI rarely needs a second call to check its work. Blender's own log spam is filtered out, oversized results are summarised, and common errors come back with a one-line hint. Each call is one undo step and stops after 60 seconds. |
 
-## Skills and knowledge graph
+## Skills load the modules
 
-The server carries a playbook for each kind of job. Only the names sit in context (about 70 tokens);
-your AI loads a full playbook, 380 to 630 tokens, when the task needs it.
+Skills are the base of how this works. The server carries a playbook for each kind of job; only the names sit in context,
+and your AI loads a full playbook, a few hundred tokens, when the task needs it. The playbook says which `draco` modules
+to use and how, so the AI reaches for `mat.atlas` instead of writing a bake by hand.
+Every one of the 20 modules is taught by at least one skill, and a test fails if any public helper is missing from them.
 
-| Skill | Covers |
-|---|---|
-| `code-mode` | One script per task, the Δ line, saved scripts, snapshots, bpy that works on every version |
-| `modeling` | Blockout, inset and bevel detail, modifiers, UVs, cleaning and remeshing downloaded meshes |
-| `materials` | PBR values, procedural presets, baking and atlases, the palette, texture folders, Poly Haven sets |
-| `unity-export` | Naming, LODs, colliders, lightmap UVs, one FBX per prefab, straight into a Unity project |
-| `level-design` | Player metrics, blockout, instant props, modular kits, grid and scatter, lighting, cameras |
-| `assets` | Poly Haven, Sketchfab and Poly Pizza, licences, fixing scale after import |
-| `mobile-optimization` | Triangle and texture budgets, draw calls, LODs, the check-fix loop |
-| `animation` | Keyframes on any Blender version, game clips and loops, mechanical rigs, export |
-| `characters` | A quick humanoid, Mixamo-named skeleton and skinning, walk and idle, Mixamo retargeting, Unity Humanoid |
+| Skill | Covers | Modules it teaches |
+|---|---|---|
+| `code-mode` | One script per task, the Δ line, saved scripts, snapshots, bpy that works on every version | `scene`, `scripts`, `jobs`, `snap`, `ref` |
+| `modeling` | Blockout, hard surface (panel lines, boolean cuts, bevels and weighted normals), modifiers, UVs, cleaning and remeshing downloaded meshes | `mesh`, `make`, `ref`, `check`, `export` |
+| `materials` | PBR values, procedural presets, toon shading, baking and atlases (AO, curvature, pre-lit lighting), trim sheets, decals, camera projection, the palette, Poly Haven sets | `mat`, `assets`, `snap`, `check` |
+| `unity-export` | Naming, LODs, colliders, lightmap UVs, one FBX per prefab, straight into a Unity project | `export`, `mesh`, `mat`, `physics`, `render`, `check` |
+| `level-design` | Player metrics, blockout, instant props, modular kits, Geometry Nodes scatter and buildings, floor plans, terrain, crowds, lighting, cameras | `make`, `nodes`, `scene`, `physics`, `rig`, `render` |
+| `assets` | Poly Haven, Sketchfab and Poly Pizza, licences, fixing scale after import | `assets`, `gen`, `mesh`, `check` |
+| `mobile-optimization` | Triangle and texture budgets, draw calls, LODs, the check-fix loop | `check`, `mesh`, `mat`, `scene` |
+| `animation` | Keyframes on any Blender version, game clips and loops, mechanical rigs, export | `rig`, `clip`, `make`, `export` |
+| `characters` | A quick humanoid, Mixamo-named skeleton and skinning, the clip library, mocap, faces and lip sync, hair cards, Unity Humanoid | `rig`, `face`, `shape`, `make`, `snap` |
+| `rendering` | Icons, store shots, sprite sheets, turntables and videos, cutscene cameras, VFX flipbooks, background render jobs | `render`, `camera`, `jobs`, `export` |
 
 A small knowledge graph is built from the source every time the server starts: which skills use
 which helpers, which helpers call each other, and which Blender operators they run.
@@ -360,7 +412,7 @@ The house itself lives in `bench/house.py`.
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 43 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 124 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
 | v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
@@ -374,6 +426,8 @@ The house itself lives in `bench/house.py`.
 | Unity import: `to_unity` output, the import script, Humanoid avatar, clips | Unity 6000.3 on macOS, batch mode | Script compiles with no warnings; avatar valid; Walk and Idle loop, Jump doesn't; root-motion walk 0.87 m/s; Footstep events at 0.33 s and 1.00 s. Found 2 bugs (auto-mapping missed the hands, clips took the scene length), fixed in 0.9.0 |
 | Automatic weights on a smooth, artist-made character (CesiumMan, 4.7k tris, A-pose) | Blender `bpy` | Elbows and knees bend without collapsing; found that A-pose arms got bones 0.3 m above the arms, fixed in 0.9.0 |
 | Mocap from video | Blender `bpy`, MediaPipe 1.2.3 | A 5 s CC jumping-jacks clip: 150/150 frames tracked, the rig's arms and legs match the person frame by frame |
+| 1.0 Unity import script: pre-lit, cutout cards, ASTC | Unity 6000.3 batch mode, Android, iOS and macOS targets | `*_Prelit` imports Unlit with the baked shadow, `*_Cards` Standard Cutout, ASTC 6x6/4x4 on Android and iOS, DXT on macOS |
+| Geometry Nodes scatter and building | Blender 5.0.1 and 5.2.1 | Same results on both; instances realized and materials intact through FBX and glTF |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 9 skills, 62 helpers, 140 links |
 
 Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, a real Mixamo download (tested with our own FBX walk), and the Sketchfab and Poly Pizza downloads (they need API keys).

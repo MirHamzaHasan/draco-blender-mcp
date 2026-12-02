@@ -2,7 +2,14 @@
 
 Each release lists what changed and how it was tested.
 
-## Unreleased
+## 1.0.0 (2026-12-02)
+
+v1.0: the whole game-art pipeline. Hard-surface modeling, trim sheets and decals, camera projection, AO, curvature
+and pre-lit lighting bakes, hair cards, Geometry Nodes scatters and buildings, modular kits, floor plans,
+OpenStreetMap cities, cutscene cameras and storyboards, Mantaflow VFX sprite sheets, crowds, toon shading, exports for
+Unreal, Godot, the web, USDZ and 3D printing, a Unity import script that handles Humanoid, pre-lit, cutout, VFX and
+ASTC on its own, layouts both ways with Unity, batch processing, safety mode, several Blenders at once, and community
+plugins. 168 helpers in 20 modules, each one taught by a skill; 10 skills; 124 tests.
 
 - Per-platform texture compression in the Unity import script (v8): textures under `Assets/Draco` get Android and iOS
   overrides, ASTC 6x6, or 4x4 for normal maps and `T_FX_` sprite sheets, capped at 1024 px. The palette stays

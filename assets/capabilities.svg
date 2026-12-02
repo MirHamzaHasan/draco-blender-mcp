@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="1000" height="560" role="img" aria-label="What Draco Blender MCP covers: modeling, materials and bakes, characters and animation, levels, rendering, Unity export, other engines and formats, and the check, batch and plugin workflow. 168 helpers in 20 modules and 10 playbooks.">
+  <title>What Draco Blender MCP covers</title>
+  <defs>
+    <style>
+      .ink { stroke: #23173A; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+      .thin { stroke: #23173A; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+      .r { font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Arial Rounded MT Bold", system-ui, sans-serif; }
+      .pop { animation: pop .6s cubic-bezier(.3,1.7,.5,1) both; transform-box: fill-box; transform-origin: 50% 100%; }
+      .bob { animation: bob 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+      .late { animation: show .6s ease-out 2.6s both; }
+      @keyframes pop { from { transform: scale(.4) translateY(24px); opacity: 0; } }
+      @keyframes bob { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-5deg); } }
+      @keyframes show { from { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+    </style>
+  </defs>
+  <rect width="1000" height="560" rx="26" fill="#FFF4D6"/>
+  <g class="r">
+    <text x="40" y="54" font-size="28" font-weight="900" fill="#23173A">One server, the whole game-art pipeline</text>
+    <text x="40" y="82" font-size="17" font-weight="600" fill="#5A4B78">168 helpers in 20 modules and 10 playbooks, all reachable from one execute call.</text>
+    <g class="pop" style="animation-delay:0.25s">
+      <rect x="35" y="114" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="29" y="108" width="220" height="196" rx="22" fill="#FFD86B"/>
+      <g transform="translate(139 154)"><g class="bob" style="animation-delay:1.05s"><rect class="thin" x="-18" y="-16" width="36" height="32" rx="3" fill="#C98A4B"/><path class="thin" fill="none" d="M-18 -16 L18 16 M-18 0 H18"/></g></g>
+      <text x="139" y="208" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Model</text>
+      <text x="139" y="234" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Props from a seed,</text>
+      <text x="139" y="254" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">hard surface, kits,</text>
+      <text x="139" y="274" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">trim sheets, decals</text>
+    </g>
+    <g class="pop" style="animation-delay:0.47s">
+      <rect x="277" y="114" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="271" y="108" width="220" height="196" rx="22" fill="#FFC2A6"/>
+      <g transform="translate(381 154)"><g class="bob" style="animation-delay:1.27s"><circle class="thin" cx="0" cy="0" r="18" fill="#FF7A59"/><circle cx="-6" cy="-7" r="5" fill="#FFFDF7"/></g></g>
+      <text x="381" y="208" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Materials</text>
+      <text x="381" y="234" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">PBR, toon, presets;</text>
+      <text x="381" y="254" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">bake AO, curvature,</text>
+      <text x="381" y="274" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">lighting, projection</text>
+    </g>
+    <g class="pop" style="animation-delay:0.69s">
+      <rect x="519" y="114" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="513" y="108" width="220" height="196" rx="22" fill="#C9B8F0"/>
+      <g transform="translate(623 154)"><g class="bob" style="animation-delay:1.49s"><circle class="thin" cx="0" cy="-13" r="7" fill="#FFF4D6"/><path class="thin" fill="none" d="M0 -6 V8 M0 8 L-9 20 M0 8 L9 20 M-12 -1 L12 -1"/></g></g>
+      <text x="623" y="208" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Characters</text>
+      <text x="623" y="234" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Humanoid rig, clips,</text>
+      <text x="623" y="254" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">mocap, faces, lip sync,</text>
+      <text x="623" y="274" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">spring bones, hair</text>
+    </g>
+    <g class="pop" style="animation-delay:0.91s">
+      <rect x="761" y="114" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="755" y="108" width="220" height="196" rx="22" fill="#B5EBC9"/>
+      <g transform="translate(865 154)"><g class="bob" style="animation-delay:1.71s"><path class="thin" fill="#5ED39A" d="M0 -20 L16 6 H-16 Z"/><rect class="thin" x="-4" y="6" width="8" height="12" fill="#A8673A"/></g></g>
+      <text x="865" y="208" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Levels</text>
+      <text x="865" y="234" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Blockouts, modular kits,</text>
+      <text x="865" y="254" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Geometry Nodes scatter,</text>
+      <text x="865" y="274" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">terrain, roads, OSM</text>
+    </g>
+    <g class="pop" style="animation-delay:1.13s">
+      <rect x="35" y="332" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="29" y="326" width="220" height="196" rx="22" fill="#A9DBFF"/>
+      <g transform="translate(139 372)"><g class="bob" style="animation-delay:1.93s"><rect class="thin" x="-20" y="-12" width="40" height="28" rx="6" fill="#FFFDF7"/><circle class="thin" cx="0" cy="2" r="8" fill="#7EC8FF"/><rect class="thin" x="-8" y="-18" width="14" height="6" rx="2" fill="#FFFDF7"/></g></g>
+      <text x="139" y="426" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Render</text>
+      <text x="139" y="452" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Icons, store shots,</text>
+      <text x="139" y="472" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">sprite sheets, videos,</text>
+      <text x="139" y="492" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">cutscenes, VFX sheets</text>
+    </g>
+    <g class="pop" style="animation-delay:1.35s">
+      <rect x="277" y="332" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="271" y="326" width="220" height="196" rx="22" fill="#FFB3CF"/>
+      <g transform="translate(381 372)"><g class="bob" style="animation-delay:2.15s"><path class="thin" fill="#FFFDF7" d="M0 -20 L18 -10 V10 L0 20 L-18 10 V-10 Z"/><path class="thin" fill="none" d="M-18 -10 L0 0 L18 -10 M0 0 V20"/></g></g>
+      <text x="381" y="426" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Unity</text>
+      <text x="381" y="452" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Straight into Assets/:</text>
+      <text x="381" y="472" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Humanoid, LODs, ASTC,</text>
+      <text x="381" y="492" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">layouts both ways</text>
+    </g>
+    <g class="pop" style="animation-delay:1.57s">
+      <rect x="519" y="332" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="513" y="326" width="220" height="196" rx="22" fill="#FFE9A8"/>
+      <g transform="translate(623 372)"><g class="bob" style="animation-delay:2.37s"><circle class="thin" cx="0" cy="0" r="18" fill="#7EC8FF"/><path class="thin" fill="none" d="M-18 0 H18 M0 -18 C 10 -8, 10 8, 0 18 C -10 8, -10 -8, 0 -18"/></g></g>
+      <text x="623" y="426" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Everywhere else</text>
+      <text x="623" y="452" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Unreal, Godot, web,</text>
+      <text x="623" y="472" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">USDZ for AR,</text>
+      <text x="623" y="492" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">STL and 3MF to print</text>
+    </g>
+    <g class="pop" style="animation-delay:1.79s">
+      <rect x="761" y="332" width="220" height="196" rx="22" fill="#23173A"/>
+      <rect class="ink" x="755" y="326" width="220" height="196" rx="22" fill="#D9F2E4"/>
+      <g transform="translate(865 372)"><g class="bob" style="animation-delay:2.59s"><rect class="thin" x="-18" y="-18" width="36" height="36" rx="8" fill="#FFFDF7"/><path class="ink" fill="none" stroke="#2E9E62" d="M-9 0 L-2 8 L10 -8"/></g></g>
+      <text x="865" y="426" font-size="21" font-weight="900" fill="#23173A" text-anchor="middle">Workflow</text>
+      <text x="865" y="452" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">Check and fix budgets,</text>
+      <text x="865" y="472" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">batch folders, jobs,</text>
+      <text x="865" y="492" font-size="14" font-weight="700" fill="#3B2D5C" text-anchor="middle">plugins, safety mode</text>
+    </g>
+    <text class="late" x="500" y="546" font-size="14" font-weight="700" fill="#5A4B78" text-anchor="middle">Blender 3.0+ (Geometry Nodes helpers 5.0+) · Unity 6 tested · no telemetry · MIT</text>
+  </g>
+</svg>
