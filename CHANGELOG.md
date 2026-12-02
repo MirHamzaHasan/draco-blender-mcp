@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.molecule(pdb)` and `draco.make.surface(expr)`: ball-and-stick molecules from PDB files (bonds from CONECT plus
+  covalent distance, CPK colours, first model and altLoc only) and z = f(x, y) surfaces. A test file with benzene,
+  tetrahedral methane, a skipped altLoc atom and a CONECT-only Zn pair gives exactly 17 bonds, with no false H-H bonds. (#76)
 - `draco.make.chart(csv)`: a CSV, dict or rows becomes 3D bars per series that grow in turn, with labels. Rendered from a
   4-quarter, 2-series CSV to MP4. Fixed `draco.camera.sequence` framing: it fit the target to the horizontal view, so
   16:9 video cropped wide or tall targets; it now fits the height. (#75)

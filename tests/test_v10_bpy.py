@@ -477,3 +477,33 @@ s.frame_set(13); print([round(b.scale.z, 2) for b in bars[:3]])
     assert lines[2] == "[0.0, 0.0, 0.0]", out
     first, second, third = eval(lines[3])
     assert 0.1 < first < 0.4 and 0 < second / 0.6 < first / 0.4 and third == 0, out  # staggered, eased in
+
+
+def _pdb(path):
+    import math
+
+    def rec(i, name, el, x, y, z, alt=" "):
+        return f"HETATM{i:>5} {name:<4}{alt}MOL A   1    {x:8.3f}{y:8.3f}{z:8.3f}  1.00  0.00          {el:>2}\n"
+
+    lines = [rec(k + 1, f"C{k}", "C", 1.39 * math.cos(math.radians(60 * k)), 1.39 * math.sin(math.radians(60 * k)), 0) for k in range(6)]
+    lines += [rec(k + 7, f"H{k}", "H", 2.48 * math.cos(math.radians(60 * k)), 2.48 * math.sin(math.radians(60 * k)), 0) for k in range(6)]
+    t = 1.09 / math.sqrt(3)  # methane, tetrahedral: H-H 1.78 A must not bond
+    lines += [rec(13, "C", "C", 10, 0, 0)] + [rec(14 + k, "H", "H", 10 + a * t, b * t, c * t)
+                                              for k, (a, b, c) in enumerate(((1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)))]
+    lines += [rec(18, "O", "O", 10, 5, 0, alt="B"), rec(50, "ZN", "ZN", -10, 0, 0), rec(51, "ZN", "ZN", -13, 0, 0)]
+    path.write_text("".join(lines) + "CONECT   50   51   51\nCONECT   51   50\nEND\n")
+
+
+def test_molecule_bonds_and_math_surface(tmp_path):
+    _pdb(tmp_path / "m.pdb")
+    out = run(f"""
+draco.scene.clear()
+m = draco.make.molecule(r"{tmp_path / 'm.pdb'}")
+print(m['draco_formula'], m['draco_atoms'], m['draco_bonds'], [s.material.name for s in m.material_slots])
+s = draco.make.surface('sin(r) / (r + 0.5)', size=20, resolution=81)
+print(len(s.data.vertices), round(s.dimensions.x, 2), round(max(v.co.z for v in s.data.vertices), 3))
+""")
+    lines = out.splitlines()
+    # benzene 12 bonds + methane 4 + Zn-Zn from CONECT once; altLoc B oxygen skipped; Zn too far apart to bond by distance
+    assert lines[0] == "C7H10Zn2 19 17 ['M_Atom_C', 'M_Atom_H', 'M_Atom_ZN', 'M_Bond']", out
+    assert lines[1].startswith("6561 20.0 ") and 0.5 < float(lines[1].split()[2]) <= 1.0, out

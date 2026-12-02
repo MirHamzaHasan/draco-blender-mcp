@@ -56,6 +56,14 @@ watertight or not, volume, walls thinner than `min_wall` mm with the thinnest, a
 Export `draco.export.threemf("part.3mf", objs)` (millimetres, placement kept) or `draco.export.stl(path)`
 (numbers in mm, what slicers expect).
 
+## Science and maths
+
+`draco.make.molecule("caffeine.pdb")` gives a ball-and-stick model, 1 Å = 1 m (`scale=`), with CPK colours and one
+object with a material per element. Bonds come from CONECT records plus covalent distances, so proteins get
+their backbone. Only the first model and first alternate location are read. `obj["draco_formula"]` and
+`obj["draco_bonds"]` hold the counts to check. `draco.make.surface("sin(r) / (r + 0.5)", size=20)` plots z = f(x, y)
+with numpy names, where `r` is the distance from the centre.
+
 ## bmesh recipes
 
 ```python

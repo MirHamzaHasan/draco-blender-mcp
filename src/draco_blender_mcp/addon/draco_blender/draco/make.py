@@ -5,6 +5,7 @@ Each returns one mesh object, origin at the bottom centre, coloured from the sha
 """
 
 import math
+import os
 import random
 
 import bmesh
@@ -484,7 +485,15 @@ def terrain(size=100.0, height=20.0, resolution=129, seed=0, roughness=0.5, eros
             h -= move
             h += np.roll(move, (-dy, -dx), (0, 1))
     h = (h - h.min()) / max(h.max() - h.min(), 1e-9) * height
-    me = bpy.data.meshes.new(name or f"SM_Terrain_{seed}")
+    return _grid_mesh(xs, h, name or f"SM_Terrain_{seed}")
+
+
+def _grid_mesh(xs, h, name):
+    """Square grid mesh: xs along X and Y, heights h[row = y][col = x], UVs 0-1 over the square."""
+    import numpy as np
+
+    n, size = len(xs), xs[-1] - xs[0]
+    me = bpy.data.meshes.new(name)
     gx, gy = np.meshgrid(xs, xs)
     me.vertices.add(n * n)
     me.vertices.foreach_set("co", np.stack([gx, gy, h], -1).ravel().astype(np.float32))
@@ -496,7 +505,7 @@ def terrain(size=100.0, height=20.0, resolution=129, seed=0, roughness=0.5, eros
     me.polygons.foreach_set("loop_start", np.arange(0, quads.size, 4, dtype=np.int32))
     me.polygons.foreach_set("loop_total", np.full(len(quads), 4, np.int32))
     uv = me.uv_layers.new(name="UVMap")
-    uv.data.foreach_set("uv", (((np.stack([gx, gy], -1).reshape(-1, 2)[quads.ravel()]) + size / 2) / size).ravel().astype(np.float32))
+    uv.data.foreach_set("uv", ((np.stack([gx, gy], -1).reshape(-1, 2)[quads.ravel()] - xs[0]) / size).ravel().astype(np.float32))
     me.update(calc_edges=True)
     obj = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(obj)
@@ -562,3 +571,92 @@ def chart(data, height=4.0, width=0.8, gap=0.6, seconds=1.5, stagger=0.12, label
     sc.frame_start, sc.frame_end = 1, end + fps  # hold a second on the finished chart
     sc.frame_set(sc.frame_end)
     return bars
+
+
+def surface(expr="sin(x) * cos(y)", size=10.0, resolution=101, name=None):
+    """Math surface z = expr over x, y in [-size/2, size/2]; expr uses numpy names (sin, exp, sqrt, pi, r = hypot(x, y))."""
+    import numpy as np
+
+    xs = np.linspace(-size / 2, size / 2, int(resolution))
+    x, y = np.meshgrid(xs, xs)
+    names = {k: getattr(np, k) for k in dir(np) if not k.startswith("_")}
+    z = np.broadcast_to(eval(expr, {"__builtins__": {}}, {**names, "x": x, "y": y, "r": np.hypot(x, y)}), x.shape)
+    o = _grid_mesh(xs, np.nan_to_num(z.astype(float)), name or "SM_Surface")
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+_ATOMS = {  # covalent radius (A), CPK colour
+    "H": (0.31, (0.9, 0.9, 0.9)), "C": (0.76, (0.2, 0.2, 0.2)), "N": (0.71, (0.13, 0.2, 0.9)),
+    "O": (0.66, (0.9, 0.1, 0.1)), "S": (1.05, (0.95, 0.8, 0.15)), "P": (1.07, (1.0, 0.5, 0.0)),
+    "F": (0.57, (0.3, 0.85, 0.3)), "CL": (1.02, (0.12, 0.85, 0.12)), "BR": (1.20, (0.6, 0.13, 0.13)),
+    "I": (1.39, (0.4, 0.0, 0.7)), "FE": (1.32, (0.88, 0.4, 0.2)), "ZN": (1.22, (0.49, 0.5, 0.69)),
+    "MG": (1.41, (0.13, 0.55, 0.13)), "CA": (1.76, (0.24, 1.0, 0.0)), "NA": (1.66, (0.67, 0.36, 0.95)),
+}
+
+
+def molecule(path, scale=1.0, name=None):
+    """Ball-and-stick molecule from a PDB file (1 A = scale m): CPK colours, bonds from CONECT records plus covalent
+    distances (so proteins get their backbone). First model and first alternate location only.
+    obj["draco_formula"], obj["draco_atoms"], obj["draco_bonds"] hold the counts."""
+    from mathutils.kdtree import KDTree
+
+    atoms, serial, conect = [], {}, set()
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            rec = line[:6].strip()
+            if rec == "ENDMDL":
+                break
+            if rec in ("ATOM", "HETATM") and line[16] in " A":
+                el = (line[76:78].strip() or line[12:16].strip().lstrip("0123456789")[:1]).upper()
+                serial[int(line[6:11])] = len(atoms)
+                atoms.append((el, Vector((float(line[30:38]), float(line[38:46]), float(line[46:54])))))
+            elif rec == "CONECT":
+                ids = [int(line[i:i + 5]) for i in range(6, 31, 5) if line[i:i + 5].strip()]
+                conect |= {tuple(sorted((serial[ids[0]], serial[j]))) for j in ids[1:] if ids[0] in serial and j in serial}
+    if not atoms:
+        raise ValueError(f"no ATOM/HETATM records in {path}")
+    rad = [_ATOMS.get(e, (0.75, None))[0] for e, _ in atoms]
+    kd = KDTree(len(atoms))
+    for i, (_, p) in enumerate(atoms):
+        kd.insert(p, i)
+    kd.balance()
+    bonds = set(conect)
+    for i, (_, p) in enumerate(atoms):
+        for _, j, d in kd.find_range(p, rad[i] + max(rad) + 0.4):
+            if j > i and 0.4 < d < rad[i] + rad[j] + 0.4:
+                bonds.add((i, j))
+    centre = sum((p for _, p in atoms), Vector()) / len(atoms)
+    kinds = sorted({e for e, _ in atoms})
+    bm = bmesh.new()
+
+    def tag(verts, index):
+        for fc in {fc for v in verts for fc in v.link_faces}:
+            fc.material_index = index
+
+    for e, p in atoms:
+        r = 0.5 * _ATOMS.get(e, (0.75, None))[0] * scale
+        tag(bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r, matrix=Matrix.Translation((p - centre) * scale))["verts"],
+            kinds.index(e))
+    for i, j in bonds:
+        a, b = (atoms[i][1] - centre) * scale, (atoms[j][1] - centre) * scale
+        rot = (b - a).to_track_quat("Z", "Y").to_matrix().to_4x4()
+        tag(bmesh.ops.create_cone(bm, cap_ends=False, segments=8, radius1=0.1 * scale, radius2=0.1 * scale,
+                                  depth=(b - a).length, matrix=Matrix.Translation((a + b) / 2) @ rot)["verts"], len(kinds))
+    stem = os.path.splitext(os.path.basename(path))[0]
+    me = bpy.data.meshes.new(name or f"SM_{stem}")
+    bm.to_mesh(me)
+    bm.free()
+    for e in kinds:
+        me.materials.append(mat.pbr(f"M_Atom_{e}", (*(_ATOMS.get(e, (0, (1.0, 0.4, 0.7)))[1]), 1), roughness=0.35))
+    me.materials.append(mat.pbr("M_Bond", (0.55, 0.55, 0.55, 1), roughness=0.5))
+    for p in me.polygons:
+        p.use_smooth = True
+    obj = bpy.data.objects.new(me.name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    counts = {e: sum(1 for x, _ in atoms if x == e) for e in kinds}
+    order = [e for e in ("C", "H") if e in counts] + [e for e in kinds if e not in ("C", "H")]
+    formula = "".join(f"{e.capitalize()}{counts[e] if counts[e] > 1 else ''}" for e in order)
+    obj["draco_formula"], obj["draco_atoms"], obj["draco_bonds"] = formula, len(atoms), len(bonds)
+    return obj
