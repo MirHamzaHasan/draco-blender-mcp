@@ -19,6 +19,9 @@ Each release lists what changed and how it was tested.
   model in a `Generated` collection by itself. Generators are config (`use`, `generators`): HTTP (Hunyuan3D-2/2.1
   `api_server.py` preset) or any command line with `{image}`/`{out}`/`{outdir}`. Tested with a fake command and a
   fake HTTP server; auto-landing checked live in Blender 5.2.1. Not yet run against a real Hunyuan3D install. (#9)
+- `draco.gen.to_asset(obj, target_tris, height, export=)`: generated mesh to game asset in one call (repair,
+  scale, decimate, unwrap, colour + normal bake, LODs, collider, check, FBX). A 65k-tri sphere 100 m wide under
+  an empty becomes a 1 m, 3,000-tri textured asset with 3 LODs and a collider that passes the check. (#10)
 - Fix: `draco.snap.viewport()` framing no longer leaves the user's viewport zoomed and moved.
 
 ## 0.7.0 (2026-12-02)

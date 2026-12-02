@@ -34,8 +34,17 @@ Other generators are config, saved between sessions:
 Placeholders: `{image}`, `{out}` (file to write), `{outdir}` (folder; the newest mesh in it is taken),
 and `{front}`, `{side}`... for `image_to_3d(views={"front": a, "side": b})`. HTTP generators get
 `{"image": base64, "views": {...}, **payload}` and must answer with the model file.
-`draco.gen.generators()` lists them, `*` marks the active one. Generated meshes are dense and messy:
-follow with `draco.mesh.repair`, `remesh` or `scan_cleanup`.
+`draco.gen.generators()` lists them, `*` marks the active one.
+
+Generated meshes are dense and messy. One call makes a game asset of one:
+
+```python
+print(draco.gen.to_asset("GEN_dragon", target_tris=5000, height=1.2, export="//export/dragon.fbx"))
+```
+
+It repairs and scales it, puts it on the ground, decimates a copy, unwraps it, bakes colour and normal from the
+original, builds `_LOD0..2` and a box collider (`collider="convex"` or `None`), runs `draco.check.report` and
+optionally exports the Unity FBX. The dense original stays hidden for re-baking.
 
 ## Licences
 

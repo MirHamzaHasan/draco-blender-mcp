@@ -184,3 +184,29 @@ def _poll():
     except Exception as e:  # never let a timer raise
         print(f"[draco.gen] {e}")
     return 2.0
+
+
+def to_asset(obj, target_tris=5000, height=None, size=1024, lods=(1.0, 0.5, 0.25), collider="box", export=None):
+    """Generated (or any dense) mesh to game asset in one call: clean, scale, decimate, UV, bake color+normal,
+    LODs, collider, budget check; export='path.fbx' also writes the Unity FBX."""
+    from . import check, export as _export, mesh
+
+    src = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    if src.parent:  # glTF imports hang meshes under an empty
+        bpy.context.view_layer.update()
+        mw = src.matrix_world.copy()
+        src.parent = None
+        src.matrix_world = mw
+    lines = [mesh.scan_cleanup(src, target_tris=target_tris, height=height, size=size,
+                               name=src.name.removeprefix("GEN_"))]
+    base = f"SM_{src.name.removeprefix('GEN_').removeprefix('SM_')}"
+    low = bpy.data.objects[base]
+    lines += mesh.lod(low, ratios=lods) if len(lods) > 1 else []
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and (o.name == base or o.name.startswith(base + "_LOD"))]
+    if collider:
+        objs.append(mesh.collider(low, kind=collider))
+        lines.append(f"collider: {objs[-1].name} ({collider})")
+    lines.append(check.report(objs, max_tris=target_tris, max_materials=1))
+    if export:
+        lines.append(_export.unity_fbx(export, objects=objs))
+    return "\n".join(lines)

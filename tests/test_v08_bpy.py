@@ -230,3 +230,22 @@ j = draco.gen.image_to_3d({img!r}); j.proc.wait(30); print(draco.gen.land())
     assert out.splitlines()[0].startswith("car: 1 mesh(es), 12 tris in 'Generated'"), out
     assert set(got) >= {"image", "views", "texture"} and set(got["views"]) == {"front", "side"}, got.keys()
     assert out.splitlines()[1].startswith("car: failed:"), out
+
+
+def test_gen_to_asset(tmp_path):
+    out = run(f"""
+draco.scene.clear()
+bpy.ops.mesh.primitive_uv_sphere_add(segments=256, ring_count=128, radius=1)
+o = bpy.context.object
+root = bpy.data.objects.new("root", None); bpy.context.scene.collection.objects.link(root)
+o.parent = root; root.scale = (50, 50, 50); o.name = "GEN_blob"
+o.data.materials.append(draco.mat.pbr("Blob", (0.8, 0.2, 0.1)))
+print(draco.gen.to_asset(o, target_tris=3000, size=128, export={str(tmp_path / 'blob.fbx')!r}))
+low = bpy.data.objects["SM_blob_LOD0"]
+print("dims", round(low.dimensions.z, 2), "img", any(n.type == "TEX_IMAGE" for n in low.active_material.node_tree.nodes))
+""", timeout=120)
+    assert "SM_blob: 65024 -> 3000 tris, 1.00 x 1.00 x 1.00 m" in out, out
+    assert "SM_blob_LOD2: 750 tris" in out and "SM_blob_LOD0_Collider" in out, out
+    assert "0 with issues - ready to export" in out and "blob.fbx (4 objects" in out, out
+    assert "dims 1.0 img True" in out, out
+    assert (tmp_path / "blob.fbx").exists()
