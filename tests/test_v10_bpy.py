@@ -571,3 +571,31 @@ print('DracoFloor' in bpy.data.objects, bpy.context.scene.render.engine)
     assert lines[1] == "True True True", out  # white in front (rows run bottom-up), opaque
     assert lines[2] == "True True", out  # a shadow, with a soft gradient of greys
     assert lines[3].startswith("False") and "CYCLES" not in lines[3], out
+
+
+def test_saved_script_becomes_addon(tmp_path, monkeypatch):
+    import zipfile
+
+    monkeypatch.setattr(addon.draco.scripts, "DIR", tmp_path)
+    out = run(f"""
+draco.scripts.save('ring-of-cubes', 'for i in range(count):\\n    bpy.ops.mesh.primitive_cube_add(size=size, location=(i * 2, 0, 0))\\nresult = f"{{count}} cubes"', 'Cubes in a row')
+print(draco.scripts.to_addon('ring-of-cubes', r"{tmp_path / 'a.zip'}", params={{'count': 3, 'size': 0.5}}))
+""")
+    assert "add-on 'ring_of_cubes'" in out, out
+    z = zipfile.ZipFile(tmp_path / "a.zip")
+    assert z.namelist() == ["draco_ring_of_cubes/__init__.py"]
+    z.extractall(tmp_path / "addons")
+    out = run(f"""
+import sys; sys.path.insert(0, r"{tmp_path / 'addons'}")
+import draco_ring_of_cubes as m
+m.register()
+try:
+    draco.scene.clear(); bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
+    print(m.bl_info['name'], m.bl_info['description'], bpy.ops.draco.ring_of_cubes(count=4, size=0.25))
+    print(len(bpy.data.objects), {{round(o.dimensions.x, 2) for o in bpy.data.objects}}, bpy.types.DRACO_PT_ring_of_cubes.bl_category)
+finally:
+    m.unregister(); sys.path.pop(0); del sys.modules['draco_ring_of_cubes']
+""")
+    lines = out.splitlines()
+    assert lines[0] == "Ring Of Cubes Cubes in a row {'FINISHED'}", out
+    assert lines[1] == "4 {0.25} Draco", out  # operator settings override the defaults

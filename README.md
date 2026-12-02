@@ -233,7 +233,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed; `sweep(path, "road")` roads, pipes, cables and rails along a path with UVs that follow the length; `logo(svg | text= | image=)` extruded logos and text, PNGs traced; `terrain()` eroded noise landscapes; `chart(csv)` animated 3D bar charts; `molecule(pdb)` and `surface("sin(x)*cos(y)")` for science and maths |
 | `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting, `mocap()` from video |
-| `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |
+| `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()`; `to_addon(name)` makes it an installable add-on with a panel |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
 
 ```python

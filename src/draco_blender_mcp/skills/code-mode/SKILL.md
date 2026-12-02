@@ -32,6 +32,9 @@ aren't in the copy: pack them first.
 `draco.scripts.save("prep_mobile", code, "decimate + check + export")` once, then
 `draco.scripts.run("prep_mobile", max_tris=300)` on later turns. Keyword arguments become
 variables inside the script. `draco.scripts.list()` shows what's saved. `draco.scripts.delete(name)` removes one.
+`draco.scripts.to_addon("prep_mobile", "prep.zip", params={"max_tris": 300})` turns a saved script into an add-on
+anyone can install (Preferences > Add-ons > Install from Disk): a Run button in the sidebar's Draco tab, and the
+params as operator settings. Scripts that call `draco.*` need this add-on enabled too.
 
 ## Seeing the result
 

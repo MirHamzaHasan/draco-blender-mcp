@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.scripts.to_addon(name, path, params)`: a saved script becomes an installable add-on zip with a sidebar panel
+  and its params as operator settings. Installed and enabled in a separate Blender 5.2.1 (its own user folder), then
+  run with new settings. (#69)
 - `draco.render.product(obj, path)`: the model on white (or any `bg`) with one soft key shadow through a temporary Cycles
   shadow catcher. Fill and rim lights cast no shadow, so the background stays clean. (#58)
 - 9:16 clips in one call: `aspect="9:16"` on `draco.render.turntable()` and `draco.render.video()` (size = short side).
