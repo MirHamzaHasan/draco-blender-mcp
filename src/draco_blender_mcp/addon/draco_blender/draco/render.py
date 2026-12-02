@@ -55,7 +55,7 @@ def _engine(r, engine):
 
 
 @contextmanager
-def _studio(keep, size, yaw=35, pitch=20, pts=None, engine="eevee", margin=1.08):
+def _studio(keep, size, yaw=35, pitch=20, pts=None, engine="eevee", margin=1.08, key=-45):
     """Temporary camera, three-point lights and world around `keep`; everything else hidden; all restored after."""
     scene = bpy.context.scene
     r = scene.render
@@ -103,7 +103,7 @@ def _studio(keep, size, yaw=35, pitch=20, pts=None, engine="eevee", margin=1.08)
         cam.data.clip_end = dist * 10 + 100
         scene.camera = cam
         # soft suns: same look at any model size; Standard view keeps palette colours true
-        for name, yaw_off, pitch_l, power in (("Key", -45, 50, 2.2), ("Fill", 70, 20, 0.6), ("Rim", 165, 35, 1.4)):
+        for name, yaw_off, pitch_l, power in (("Key", key, 50, 2.2), ("Fill", -key * 1.5, 20, 0.6), ("Rim", 165, 35, 1.4)):
             ly, lp = y + math.radians(yaw_off), math.radians(pitch_l)
             d = Vector((-math.sin(ly) * math.cos(lp), -math.cos(ly) * math.cos(lp), math.sin(lp)))
             light = bpy.data.objects.new(f"DracoStudio{name}", bpy.data.lights.new(f"DracoStudio{name}", "SUN"))
@@ -198,6 +198,45 @@ def icon(objects=None, path=None, size=1024, bg=None, yaw=35, pitch=20, engine="
     if preview:
         _preview(px)
     return f"icon {size}x{size} -> {path}"
+
+
+VARIANT_ANGLES = ((35, 20), (-35, 20), (20, 10), (50, 30), (0, 12))
+VARIANT_BGS = ("#2b6cb0", "#ffd166", "#ef476f", "#06d6a0", "#1e293b", "#ffffff", "#8338ec", "#ff8c42")
+
+
+def icon_variants(objects=None, folder=None, n=10, size=512, seed=0, engine="eevee"):
+    """N store-icon variants for A/B tests (angle, background colour, key light side): PNGs plus one contact sheet."""
+    import itertools
+    import random
+
+    keep = _objs(objects)
+    folder = folder or tempfile.mkdtemp(prefix="draco_icons_")
+    os.makedirs(folder, exist_ok=True)
+    combos = list(itertools.product(VARIANT_ANGLES, (-45, 45), VARIANT_BGS))
+    random.Random(seed).shuffle(combos)
+    combos = sorted(combos[:n], key=lambda c: (c[0], c[1]))  # same angle and light share one render
+    renders, thumbs = {}, []
+    for i, ((yaw, pitch), key, bg) in enumerate(combos, 1):
+        if (yaw, pitch, key) not in renders:
+            tmp = _out(None, "variant")
+            with _studio(keep, (size, size), yaw, pitch, engine=engine, key=key):
+                _render(tmp)
+            renders[(yaw, pitch, key)] = _load(tmp)
+            os.remove(tmp)
+        px = _over(renders[(yaw, pitch, key)], bg)
+        _save(px, os.path.join(folder, f"icon_{i:02d}_yaw{yaw}_pitch{pitch}_{'left' if key < 0 else 'right'}_{bg[1:]}.png"))
+        thumbs.append(px[::4, ::4])
+    t = size // 4 + (size % 4 > 0)
+    cols = min(5, len(thumbs))
+    rows = math.ceil(len(thumbs) / cols)
+    sheet = np.ones((rows * (t + 8), cols * (t + 8), 4), dtype=np.float32)
+    for i, th in enumerate(thumbs):
+        r_, c_ = divmod(i, cols)
+        y = (rows - 1 - r_) * (t + 8) + 4
+        sheet[y:y + th.shape[0], c_ * (t + 8) + 4:c_ * (t + 8) + 4 + th.shape[1]] = th
+    sheet_path = _save(sheet, os.path.join(folder, "variants_sheet.png"))
+    _preview(sheet, 768)
+    return f"{len(combos)} icon variants ({len(renders)} renders) in {folder}; sheet {sheet_path}"
 
 
 def store_shots(objects=None, folder=None, device="phone", angles=((35, 20), (-35, 12), (0, 5)), bg="#1e293b",

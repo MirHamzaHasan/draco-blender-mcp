@@ -143,3 +143,13 @@ print(bpy.context.scene.frame_end == end, 'DracoTurntable' in bpy.data.objects)
     assert "turntable 8 frames 64px 8fps" in out, out
     assert Path(a).stat().st_size > 1000 and Path(b).stat().st_size > 1000, out
     assert out.splitlines()[2] == "True False", out  # scene settings restored
+
+
+def test_render_icon_variants(tmp_path):
+    run("draco.scene.clear(); draco.make.crate(seed=1)")
+    out = run(f"print(draco.render.icon_variants(folder={str(tmp_path)!r}, n=10, size=64))", timeout=300)
+    assert out.startswith("10 icon variants"), out
+    pngs = sorted(p.name for p in tmp_path.glob("icon_*.png"))
+    assert len(pngs) == 10 and len(set(pngs)) == 10, pngs
+    (w, h), _ = _rgba(str(tmp_path / "variants_sheet.png"))
+    assert (w, h) == (5 * 24, 2 * 24), (w, h)

@@ -204,7 +204,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)` |
 | `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image; `compare()` reference and model side by side |
 | `draco.ref` | `load(path, view=)` reference images at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
-| `draco.render` | `icon()`, `store_shots()`, `sprite_sheet()`, `turntable()` (MP4) with a ready studio light setup |
+| `draco.render` | `icon()`, `icon_variants(n=10)` for store icon A/B tests, `store_shots()`, `sprite_sheet()`, `turntable()` (MP4) with a ready studio light setup |
 | `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress, `result()`, `cancel()` |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed |

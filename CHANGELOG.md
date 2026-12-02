@@ -2,7 +2,9 @@
 
 Each release lists what changed and how it was tested.
 
-## Unreleased
+## 0.7.0 (2026-12-02)
+
+Render studio and background jobs.
 
 - `draco.jobs`: `start(code)` runs long work in a background Blender on a copy of the scene, past the 60 s
   execute limit and without freezing Blender; `status()` with progress, `result(wait=)`, `log()`, `cancel()`,
@@ -10,6 +12,8 @@ Each release lists what changed and how it was tested.
 - `draco.render`: `icon` (transparent or on a colour), `store_shots` (phone, iphone, tablet, landscape),
   `sprite_sheet` (one framing for the whole clip), `turntable` (MP4, optionally as a background job). A temporary
   studio with soft suns and the Standard view transform, restored afterwards. New `rendering` skill. (#6)
+- `draco.render.icon_variants(obj, n=10)`: store-icon A/B sets varying angle, background and key-light side,
+  PNGs plus a contact sheet; variants that differ only in colour share a render. (#8)
 
 ## 0.6.0 (2026-12-02)
 
