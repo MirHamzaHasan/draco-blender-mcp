@@ -230,7 +230,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.face` | `setup()` eyes and mouth with blendshapes, `blink()`, `look_at()`, `expression()`, `lipsync(wav)` |
 | `draco.clip` | `simplify()`, `loop_check(fix=)`, `trim()`, `event()` for Unity animation events |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
-| `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed; `sweep(path, "road")` roads, pipes, cables and rails along a path with UVs that follow the length |
+| `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed; `sweep(path, "road")` roads, pipes, cables and rails along a path with UVs that follow the length; `logo(svg | text= | image=)` extruded logos and text, PNGs traced |
 | `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting, `mocap()` from video |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |

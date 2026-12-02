@@ -33,6 +33,14 @@ unchanged); each extra view pins another axis, so front + side beats front alone
 result is a live `DracoFit` lattice modifier; bake it with `draco.mesh.bake_modifiers(obj)`. Meant for blockouts
 (up to ~1k tris); fit a decimated copy of dense meshes.
 
+## Logos, text and traced images
+
+`draco.make.logo("logo.svg", size=2.0)` turns an SVG into one extruded, bevelled, triangulated mesh: SVG
+colours kept as materials, holes kept, standing up facing -Y, exactly `size` m wide, origin at the bottom.
+`logo(text="Draco", font="/path/font.ttf")` does the same for text. `logo(image="badge.png")` traces a PNG:
+its transparency, or a dark shape on a light background, at up to 256 px; `detail=2` traces looser for
+fewer triangles. `depth=` and `bevel=` are in metres.
+
 ## Exact sizes
 
 `draco.mesh.set_size(obj, 123.4, 56.7, 8.9, unit="mm")` makes a mesh exactly that big along its own axes

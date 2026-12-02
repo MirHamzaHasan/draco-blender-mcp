@@ -303,3 +303,162 @@ def sweep(path, profile="road", width=None, step=None, name=None):
     obj = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(obj)
     return obj
+
+
+def _simplify(loop, tol):
+    """Douglas-Peucker on a closed loop of (x, y) points."""
+    if len(loop) < 4:
+        return loop
+    far = max(range(len(loop)), key=lambda i: math.dist(loop[0], loop[i]))
+
+    def dp(pts):
+        a, b = pts[0], pts[-1]
+        ab = math.dist(a, b) or 1e-9
+        d = [abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / ab for p in pts[1:-1]]
+        if not d or max(d) <= tol:
+            return [a, b]
+        i = d.index(max(d)) + 1
+        return dp(pts[:i + 1])[:-1] + dp(pts[i:])
+
+    return dp(loop[:far + 1])[:-1] + dp(loop[far:] + loop[:1])[:-1]
+
+
+def _trace(image, threshold=0.5, max_size=256):
+    """Outline loops (pixel units, y down) of an image's shape: alpha if it has any, else the dark pixels; plus its colour."""
+    import numpy as np
+
+    img = bpy.data.images.load(bpy.path.abspath(image))
+    try:
+        if max(img.size) > max_size:
+            img.scale(*[max(1, round(v * max_size / max(img.size))) for v in img.size])
+        w, h = img.size
+        px = np.empty(w * h * 4, np.float32)
+        img.pixels.foreach_get(px)
+    finally:
+        bpy.data.images.remove(img)
+    px = px.reshape(h, w, 4)[::-1]  # Blender rows run bottom-up
+    a = px[..., 3]
+    mask = a > threshold if a.min() < 0.99 else px[..., :3].mean(axis=2) < threshold
+    color = px[mask][:, :3].mean(axis=0) if mask.any() else np.zeros(3)
+    m = np.pad(mask, 1)
+    nxt = {}
+    # one directed edge per pixel side between inside and outside, inside always on the same hand
+    for dy, dx, e in ((-1, 0, ((0, 0), (1, 0))), (0, 1, ((1, 0), (1, 1))), (1, 0, ((1, 1), (0, 1))), (0, -1, ((0, 1), (0, 0)))):
+        ys, xs = np.nonzero(m[1:-1, 1:-1] & ~m[1 + dy:h + 1 + dy, 1 + dx:w + 1 + dx])
+        for y, x in zip(ys.tolist(), xs.tolist()):
+            nxt.setdefault((x + e[0][0], y + e[0][1]), []).append((x + e[1][0], y + e[1][1]))
+    loops = []
+    while nxt:
+        start = next(iter(nxt))
+        loop, p = [start], start
+        while True:
+            q = nxt[p].pop()
+            if not nxt[p]:
+                del nxt[p]
+            if q == start:
+                break
+            loop.append(q)
+            p = q
+        if len(loop) >= 4:
+            loops.append(loop)
+    return loops, (w, h), tuple(float(c) for c in color)
+
+
+def _loops_svg(loops, size, color, path):
+    w, h = size
+    d = " ".join("M" + " L".join(f"{x} {y}" for x, y in lp) + " Z" for lp in loops)
+    hexc = "#" + "".join(f"{round(min(max(c, 0), 1) ** (1 / 2.2) * 255):02x}" for c in color)
+    with open(path, "w") as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+                f'<path fill="{hexc}" fill-rule="evenodd" d="{d}"/></svg>')
+
+
+def logo(svg=None, text=None, image=None, depth=0.1, bevel=0.01, size=1.0, font=None, name=None, color="red", detail=1.0):
+    """Extruded, bevelled low-poly mesh from an SVG, a line of text, or a traced image (PNG alpha, or dark on light).
+    Stands up facing -Y, size m wide, origin at the bottom. detail = tracing tolerance in pixels (higher = fewer tris)."""
+    import os
+    import tempfile
+
+    import addon_utils
+
+    if image:
+        loops, px_size, rgb = _trace(image)
+        if not loops:
+            raise ValueError(f"no shape found in {image}: needs transparency, or a dark shape on a light background")
+        svg = os.path.join(tempfile.mkdtemp(prefix="draco_trace_"), "trace.svg")
+        _loops_svg([_simplify(lp, detail) for lp in loops], px_size, rgb, svg)
+        name = name or f"SM_{os.path.splitext(os.path.basename(image))[0]}"
+    before = set(bpy.data.objects)
+    if svg:
+        if not hasattr(bpy.ops.import_curve, "svg"):
+            addon_utils.enable("io_curve_svg", default_set=True)
+        bpy.ops.import_curve.svg(filepath=bpy.path.abspath(svg))
+        curves = [o for o in bpy.data.objects if o not in before and o.type == "CURVE"]
+    else:
+        cu = bpy.data.curves.new("Text", "FONT")
+        cu.body = text or "Draco"
+        if font:
+            cu.font = bpy.data.fonts.load(bpy.path.abspath(font), check_existing=True)
+        curves = [bpy.data.objects.new("Text", cu)]
+        bpy.context.scene.collection.objects.link(curves[0])
+        cu.align_x = "CENTER"
+    if not curves:
+        raise ValueError(f"no shapes found in {svg}")
+    # SVG units are tiny: work out the final scale first so depth and bevel are in output metres
+    xs = [(o.matrix_world @ Vector(b)).x for o in curves for b in o.bound_box]
+    k = size / max(max(xs) - min(xs), 1e-6)
+    bm = bmesh.new()
+    deps = bpy.context.evaluated_depsgraph_get()
+    mats = []
+    for c in curves:
+        c.data.dimensions = "2D"
+        c.data.fill_mode = "BOTH"
+        c.data.resolution_u = 3  # low poly: three segments per Bezier span
+        c.data.extrude = depth / 2 / k / c.matrix_world.to_scale().x
+        c.data.bevel_depth = bevel / k / c.matrix_world.to_scale().x
+        c.data.bevel_resolution = 0
+        deps.update()
+        ev = c.evaluated_get(deps)
+        me = ev.to_mesh()
+        off = len(mats)
+        mats += list(c.data.materials) or [None]  # originals: the evaluated mesh holds temporary copies
+        tmp = bmesh.new()
+        tmp.from_mesh(me)
+        for f in tmp.faces:
+            f.material_index += off
+        tmp.transform(c.matrix_world)
+        tmp_me = bpy.data.meshes.new("_tmp")
+        tmp.to_mesh(tmp_me)
+        tmp.free()
+        bm.from_mesh(tmp_me)
+        bpy.data.meshes.remove(tmp_me)
+        ev.to_mesh_clear()
+    for c in curves:
+        data = c.data
+        bpy.data.objects.remove(c, do_unlink=True)
+        if data.users == 0:
+            bpy.data.curves.remove(data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5 / k)
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1), verts=bm.verts, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # stand it up facing -Y, scale to size, origin at the bottom centre
+    bm.transform(Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Scale(k, 4))
+    lo = Vector((min(v.co.x for v in bm.verts), min(v.co.y for v in bm.verts), min(v.co.z for v in bm.verts)))
+    hi = Vector((max(v.co.x for v in bm.verts), max(v.co.y for v in bm.verts), max(v.co.z for v in bm.verts)))
+    bm.transform(Matrix.Scale(size / (hi.x - lo.x), 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
+    name = name or ("SM_Logo" if svg else f"SM_Text_{(text or 'Draco')[:12]}")
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    if any(mats):
+        for m in mats:
+            obj.data.materials.append(m)
+    else:
+        m = mat.palette()
+        mat.assign(obj, m)
+        cell = mat._cell_uv(m, color)
+        mat._uv_faces(obj, [(i, cell) for i in range(len(obj.data.polygons))])
+    return obj

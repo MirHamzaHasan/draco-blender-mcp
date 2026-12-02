@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.logo()`: an SVG, a line of text, or a traced PNG becomes one extruded, bevelled, closed mesh,
+  exactly `size` wide, with SVG colours as materials. A ring-and-star SVG gives 492 tris; a traced PNG of a ring
+  and a holed square gives 416 tris with both holes kept; all are manifold with outward normals. (#42, #48)
 - `draco.make.sweep(path, "road")`: roads, pipes, cables, rails or any cross-section along a list of points
   (smoothed) or a curve object. V follows arc length in profile widths: on an S-shaped 52 m road the UV-to-area
   ratio varies by 1.3% across faces and the texture repeats every 4 m. Pipe faces point outward and a

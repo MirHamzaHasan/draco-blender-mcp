@@ -268,3 +268,32 @@ print(round((vs[0].co - vs[len(vs) - 7].co).length, 4))
     assert float(stretch) < 0.05 and float(nz) > 0.95 and abs(float(v_per_width) - 1) < 0.01, out  # V = metres / width
     assert out.splitlines()[1] == "True 80", out  # pipe faces point outward, a ring every metre
     assert out.splitlines()[2] == "0.0", out  # a cyclic curve closes its loop
+
+
+SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
+<path fill="#e8432e" fill-rule="evenodd" d="M50 5 A45 45 0 1 1 49.9 5 Z M50 25 A25 25 0 1 0 50.1 25 Z"/>
+<path fill="#2e7de8" d="M150 5 L162 38 L197 38 L169 59 L179 95 L150 73 L121 95 L131 59 L103 38 L138 38 Z"/></svg>"""
+
+
+def test_logo_from_svg_text_and_traced_png(tmp_path):
+    (tmp_path / "logo.svg").write_text(SVG)
+    out = run(f"""
+import bmesh, numpy as np
+yy, xx = np.mgrid[0:150, 0:300]; r = np.hypot(xx - 75, yy - 75)
+inside = ((r < 60) & (r > 30)) | ((abs(xx - 220) < 50) & (abs(yy - 75) < 50) & ~((abs(xx - 220) < 15) & (abs(yy - 75) < 15)))
+px = np.zeros((150, 300, 4), np.float32); px[inside] = (0.1, 0.5, 0.9, 1.0)
+img = bpy.data.images.new('t', 300, 150, alpha=True); img.pixels.foreach_set(px[::-1].ravel())
+img.filepath_raw = r"{tmp_path / 'badge.png'}"; img.file_format = 'PNG'; img.save(); bpy.data.images.remove(img)
+draco.scene.clear()
+for o in (draco.make.logo(r"{tmp_path / 'logo.svg'}", size=2.0), draco.make.logo(text='Draco', size=2.0),
+          draco.make.logo(image=r"{tmp_path / 'badge.png'}", size=2.0)):
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    euler = len(bm.verts) - len(bm.edges) + len(bm.faces)
+    print(o.name, round(o.dimensions.x, 4), all(e.is_manifold for e in bm.edges), bm.calc_volume(signed=True) > 0, euler, len(bm.faces) < 1500)
+print(len(bpy.data.curves), sorted(o.name for o in bpy.data.objects))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "SM_Logo 2.0 True True 2 True", out  # ring (hole kept) + star, closed, normals out
+    assert lines[1].startswith("SM_Text_Draco 2.0 True True"), out
+    assert lines[2] == "SM_badge 2.0 True True 0 True", out  # traced ring and holed square: both holes survive
+    assert lines[3] == "0 ['SM_Logo', 'SM_Text_Draco', 'SM_badge']", out  # no curves left behind
