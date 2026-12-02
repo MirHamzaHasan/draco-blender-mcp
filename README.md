@@ -198,13 +198,14 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | Module | What you get |
 |---|---|
 | `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()` |
-| `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()` |
-| `draco.mat` | `pbr()`, `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()` |
+| `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()`, `repair()`, `remesh(target_faces)` (quads), `unwrap()` with matched `texel_density()`, `scan_cleanup()` for photogrammetry |
+| `draco.mat` | `pbr()`, `bake_detail(high, low)` normal/AO/colour, `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()` |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can |
 | `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)` |
 | `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image; `compare()` reference and model side by side |
-| `draco.ref` | `load(path, view=)` reference images at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
+| `draco.ref` | `load(path, view=)` reference photos or line sketches at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
 | `draco.render` | `icon()`, `icon_variants(n=10)` for store icon A/B tests, `store_shots()`, `sprite_sheet()`, `turntable()` (MP4) with a ready studio light setup |
+| `draco.gen` | `image_to_3d(image, views=)` with any free local generator (Hunyuan3D preset) as a background job; `to_asset()` makes a game asset of the result in one call |
 | `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress, `result()`, `cancel()` |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed |
