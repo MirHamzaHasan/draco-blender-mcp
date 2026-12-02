@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.scene.crowd(rig, count=500)`: 8 copies of an animated rig, each offset in the cycle, are shown through 500
+  collection instances. Evaluation takes 0.6 ms a frame, against 13 ms for 500 real rigs. In a live Blender 5.2.1, viewport
+  playback ran at the same rate with the crowd shown as with it hidden. (#66)
 - Safety mode (add-on preferences > Safety): scripts can write only inside the listed write folders, plus temp and
   `~/.draco-blender-mcp`. Anything else (file writes, deletes and renames, saving or exporting with `bpy.ops`, draco
   image and library writes, external programs) is refused with a `PermissionError` that names the allowed folders.

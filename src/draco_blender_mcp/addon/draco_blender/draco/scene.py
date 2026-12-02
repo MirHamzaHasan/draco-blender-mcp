@@ -295,3 +295,52 @@ def rollback(name):
         bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
     keep = f"; File > Save As {origin} to keep it there" if origin else "; File > Save As to keep it"
     return f"rolled back to '{name}': {len(bpy.data.objects)} objects{keep}"
+
+
+def crowd(rig, count=500, area=(40, 40), variants=8, seed=0, min_distance=0.8, scale=(0.9, 1.1), name="Crowd"):
+    """Many animated characters cheaply. `variants` copies of the rig and its meshes play its action from different
+    points in the cycle; `count` collection instances of those, scattered over `area`, share their evaluation, so
+    500 cost about as much as 8. The original rig is hidden. Returns the instance empties."""
+    import math
+
+    act = rig.animation_data.action if rig.animation_data else None
+    if act is None:
+        raise ValueError(f"{rig.name} has no action; animate it first, e.g. draco.rig.walk(rig)")
+    start, end = (int(round(v)) for v in act.frame_range)
+    length = max(1, end - start)
+    sc = bpy.context.scene
+    parts = [rig, *rig.children_recursive]
+    sources = []
+    for k in range(variants):
+        col = bpy.data.collections.new(f"{name}_Src{k}")
+        sc.collection.children.link(col)
+        new = {o: o.copy() for o in parts}
+        for o, d in new.items():
+            col.objects.link(d)
+            if o.parent in new:
+                d.parent = new[o.parent]
+            for m in d.modifiers:
+                if getattr(m, "object", None) in new:
+                    m.object = new[m.object]
+        ad = new[rig].animation_data
+        ad.action = None
+        strip = ad.nla_tracks.new().strips.new(act.name, start - round(k * length / variants), act)
+        strip.repeat = math.ceil((sc.frame_end - start) / length) + 2
+        col.instance_offset = rig.location
+        bpy.context.view_layer.layer_collection.children[col.name].exclude = True  # shown only through instances
+        sources.append(col)
+    for o in parts:
+        o.hide_set(True)
+        o.hide_render = True
+
+    holder = bpy.data.collections.new(name)
+    sc.collection.children.link(holder)
+    e = bpy.data.objects.new(f"{name}_Agent", None)
+    e.instance_type = "COLLECTION"
+    holder.objects.link(e)
+    out = scatter(e, count, area=area, seed=seed, scale=scale, min_distance=min_distance)
+    bpy.data.objects.remove(e)
+    for i, o in enumerate(out):
+        o.instance_collection = sources[i % variants]
+        o.name = f"{name}_{i:03d}"
+    return out

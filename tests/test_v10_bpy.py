@@ -837,3 +837,28 @@ def test_safety_mode_refuses_writes_outside_the_folders(tmp_path):
     assert ok.get("ok") and (tmp_path / "ok.txt").read_text() == "x", ok  # temp writes and reads anywhere still work
     assert addon.draco._runtime.SAFE is None
     assert run(f"open({str(tmp_path / 'after.txt')!r}, 'w').write('y')") == ""  # off again after the block
+
+
+def test_crowd_of_500_shares_8_animated_sources():
+    out = run("""
+draco.scene.clear()
+ch = draco.make.character(seed=1)
+draco.rig.humanoid(ch); rig = bpy.data.objects["SK_Character_1"]
+try:
+    draco.scene.crowd(rig, 10)
+except ValueError as e:
+    print(e)
+draco.rig.walk(rig)
+agents = draco.scene.crowd(rig, 500, area=(40, 40), variants=8)
+sc = bpy.context.scene; sc.frame_set(10); dg = bpy.context.evaluated_depsgraph_get()
+srcs = {a.instance_collection for a in agents}
+def hand(c):
+    r = next(o for o in c.objects if o.type == "ARMATURE").evaluated_get(dg)
+    return tuple(round(v, 3) for v in r.matrix_world @ r.pose.bones["mixamorig:RightHand"].head)
+print(len(agents), len(srcs), len({hand(c) for c in srcs}), sum(i.is_instance for i in dg.object_instances))
+print(rig.hide_get(), ch.hide_render, all(bpy.context.view_layer.layer_collection.children[c.name].exclude for c in srcs))
+""")
+    lines = [l for l in out.splitlines() if not l.startswith("FBX version")]
+    assert lines[0].startswith("SK_Character_1 has no action"), out
+    assert lines[1] == "500 8 8 1000", out  # 8 sources at 8 points in the walk; 500 rigs + 500 meshes drawn as instances
+    assert lines[2] == "True True True", out
