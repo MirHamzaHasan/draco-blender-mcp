@@ -133,6 +133,9 @@ Textures: T_Palette.png
 | `draco.snap.sheet()` | Front, right, top and 3/4 views in one image; with a selection, everything else is hidden. |
 | `draco.export.to_unity(project)` | Writes into `Assets/Draco/Models`: one FBX per prop (or `name=` for one prefab), `SK_Name.fbx` plus `SK_Name@Clip.fbx` per animation, textures once. Installs an import script on first use: Humanoid for `SK_` files, point-filtered palette, mobile mesh settings. |
 
+<p align="center"><img src="assets/v09-unity-walk.jpg" alt="Inside Unity 6000.3: five copies of the blocky character, each posed by the imported Humanoid walk clip at a different time" width="820"></p>
+<p align="center"><sub>In Unity 6000.3: <code>to_unity</code> output imported, the import script compiled with no warnings, the avatar valid Humanoid, and the <code>@Walk</code> clip posing the character at five points in the cycle.</sub></p>
+
 <p align="center"><img src="assets/v05-lineup.jpg" alt="Every generator: house 80 tris, round tree 44, pine 66, rock 80, crate 108, fence 84, vehicle 220, character 168" width="820"></p>
 
 <p align="center"><img src="assets/v05-bake-maps.jpg" alt="What baking writes: a 2048px atlas of 20 house meshes, a roof colour map and a roof normal map" width="820"></p>
@@ -344,9 +347,11 @@ The house itself lives in `bench/house.py`.
 | v0.5 live: village + rigged character + Unity export in one call; textured house baked to one atlas; contact sheet | Blender 5.2.1 on macOS, Claude desktop | 0.45 s, ~870 tokens sent, ~390 back; found 5 bugs (see "From nothing to Unity"), all fixed and re-run |
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 93% fewer tokens, 4 calls instead of 9 (v0.3, with the skill list) |
+| Unity import: `to_unity` output, the import script, Humanoid avatar, clips | Unity 6000.3 on macOS, batch mode | Script compiles with no warnings; avatar valid; Walk and Idle loop, Jump doesn't; root-motion walk 0.87 m/s; Footstep events at 0.33 s and 1.00 s. Found 2 bugs (auto-mapping missed the hands, clips took the scene length), fixed in 0.9.0 |
+| Mocap from video | Blender `bpy`, MediaPipe 1.2.3 | A 5 s CC jumping-jacks clip: 150/150 frames tracked, the rig's arms and legs match the person frame by frame |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 9 skills, 62 helpers, 140 links |
 
-Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, importing the exported FBX into Unity (including the import script `to_unity` writes), a real Mixamo download (tested with our own FBX walk), and the Sketchfab and Poly Pizza downloads (they need API keys).
+Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, a real Mixamo download (tested with our own FBX walk), and the Sketchfab and Poly Pizza downloads (they need API keys).
 Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Settings
