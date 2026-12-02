@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.kit(grid=2)` and `draco.scene.snap(objs, grid)`: floor, wall, door, window and post pieces with pivots that
+  tile with no gaps. A 3x2 room placed with up to 0.4 m and 20° of error snapped back with zero gaps along every
+  wall line. (#44)
 - `draco.make.osm(path)`: an OpenStreetMap .osm export becomes buildings at their tagged heights (or levels x 3 m) and
   asphalt roads. Exact footprints, heights and spacing on a test block; meshes closed and facing out even for
   clockwise ways. `draco.render.product` no longer z-fights with flat objects on the floor. (#74)

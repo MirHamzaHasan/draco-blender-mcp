@@ -142,6 +142,19 @@ def grid(obj, rows, cols, spacing=2.0, linked=True, name=None):
     return out
 
 
+def snap(objects, grid=2.0, angle=90.0, z=None):
+    """Snap kit pieces: X/Y to multiples of `grid`, yaw to multiples of `angle` degrees (z too when z=step is given)."""
+    import math
+
+    step = math.radians(angle)
+    for o in objects:
+        o = bpy.data.objects[o] if isinstance(o, str) else o
+        x, y, zz = o.location
+        o.location = (round(x / grid) * grid, round(y / grid) * grid, round(zz / z) * z if z else zz)
+        o.rotation_euler.z = round(o.rotation_euler.z / step) * step
+    return f"snapped {len(objects)} to a {grid} m grid, {angle:g} deg turns"
+
+
 def scatter(obj, count, area=(10, 10), seed=0, rotate=True, scale=(0.8, 1.2), linked=True, min_distance=0.0):
     """Scatter linked copies of an object randomly over an area (x, y) around the origin, with random yaw and scale."""
     import math

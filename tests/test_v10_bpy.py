@@ -646,3 +646,41 @@ print(round(min((r.matrix_world @ v.co).x for v in r.data.vertices) - max((t.mat
     assert lines[:3] == ["SM_OSM_Tower [20.0, 10.0, 12.0] True True", "SM_OSM_11 [15.0, 15.0, 15.0] True True",
                          "SM_OSM_12 [10.0, 8.0, 6.0] True True"], out  # height, levels x 3 m, default; outward even if clockwise
     assert lines[3] == "10.0 ['SM_OSM_Road_14']", out  # 10 m apart as mapped
+
+
+def test_kit_tiles_without_gaps_after_snap():
+    out = run("""
+import math, random
+draco.scene.clear()
+k = draco.make.kit()
+g = 2.0; W, D = 3, 2; placed = []
+def put(piece, x, y, rot=0):
+    o = k[piece].copy(); bpy.context.scene.collection.objects.link(o)
+    o.location = (x + random.uniform(-0.4, 0.4), y + random.uniform(-0.4, 0.4), 0); o.rotation_euler.z = rot + math.radians(random.uniform(-20, 20))
+    placed.append(o); return o
+random.seed(1)
+for i in range(W):
+    for j in range(D): put('Floor', i * g, j * g)
+for i in range(W + 1):
+    for j in range(D + 1):
+        if i in (0, W) or j in (0, D): put('Post', i * g, j * g)
+for i in range(W):
+    put('Wall_Door' if i == 1 else 'Wall', i * g, 0); put('Wall_Window', i * g, D * g)
+for j in range(D):
+    put('Wall', 0, j * g, math.pi / 2); put('Wall_Window', W * g, j * g, math.pi / 2)
+print(draco.scene.snap(placed, 2.0))
+bpy.context.view_layer.update()
+def span(o, ax):
+    vs = [(o.matrix_world @ v.co)[ax] for v in o.data.vertices]; return min(vs), max(vs)
+# along the south edge (y = 0): posts and walls must cover x from -0.1 to W*g + 0.1 with no gap
+south = sorted(span(o, 0) for o in placed if 'Floor' not in o.name and abs(span(o, 1)[0] + 0.1) < 1e-6)
+gaps = [round(b[0] - a[1], 6) for a, b in zip(south, south[1:])]
+west = sorted(span(o, 1) for o in placed if 'Floor' not in o.name and abs(span(o, 0)[0] + 0.1) < 1e-6)
+print(len(south), set(gaps), len(west), set(round(b[0] - a[1], 6) for a, b in zip(west, west[1:])))
+fl = [o for o in placed if 'Floor' in o.name]
+print(sorted({(round(span(o, 0)[0], 3), round(span(o, 1)[0], 3)) for o in fl}) == [(i * g, j * g) for i in range(W) for j in range(D)])
+""")
+    lines = out.splitlines()
+    assert lines[0] == "snapped 26 to a 2.0 m grid, 90 deg turns", out
+    assert lines[1] == "7 {0.0} 5 {0.0}", out  # south: 4 posts + 3 walls, west: 3 + 2, all touching exactly
+    assert lines[2] == "True", out  # floors exactly on their cells

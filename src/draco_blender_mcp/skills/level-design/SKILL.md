@@ -28,8 +28,11 @@ Keep a 1.8 m capsule named `PlayerScale` in the scene.
 
 ## Modular kits and repeats
 
-- Pieces on the grid: wall 4×3 m, floor 4×4 m, corner, doorway, stairs; origin at a corner or
-  bottom-centre so they snap.
+- `k = draco.make.kit(grid=2, height=3, wall=0.2)` makes Floor, Wall, Wall_Door, Wall_Window and Post pieces that
+  tile with no gaps: floors from their -X-Y corner, walls from a grid point along +X (turn 90° for Y), posts on
+  grid points wherever walls meet. Place copies with `o = k["Wall"].copy()` (mesh stays linked) and link them
+  to the scene, then `draco.scene.snap(objs, grid=2)` rounds positions to the grid and yaw to 90°.
+- Your own pieces: same rule, origin at a corner or bottom-centre so they snap.
 - `draco.scene.grid(piece, rows, cols, spacing=4)` lays out linked copies (one mesh, many objects).
 - `draco.scene.scatter(rock, 40, area=(30, 30), seed=7, min_distance=1.5)` for natural clutter with
   random yaw and scale. Keep gameplay-critical props placed exactly.

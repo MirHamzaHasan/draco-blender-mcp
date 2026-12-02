@@ -721,3 +721,45 @@ def osm(path, default_height=6.0, roads=True, name="OSM"):
             road = sweep([tuple(p) for p in pts], "road", width=width, name=f"SM_{name}_Road_{w.get('id')}")
             road.data.materials.append(asphalt)
     return buildings
+
+
+def _boxes(name, boxes, material):
+    """One mesh from axis-aligned boxes [(x0, y0, z0, x1, y1, z1)], origin at 0."""
+    bm = bmesh.new()
+    for x0, y0, z0, x1, y1, z1 in boxes:
+        m = Matrix.Translation(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1))
+        bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(material)
+    return me
+
+
+def kit(grid=2.0, height=3.0, wall=0.2, name="Kit"):
+    """Modular kit that tiles with no gaps on a `grid` m grid. Floor: origin at its -X-Y corner, top at z=0.
+    Wall, Wall_Door, Wall_Window: origin on a grid point, run along +X to the next one, centred on the grid line,
+    stopping half a post short at each end. Post: centred on grid points (put one wherever walls meet).
+    Copy pieces (obj.copy() keeps the mesh linked) and line them up with draco.scene.snap(objs, grid).
+    Returns {piece: object}, laid out in a row."""
+    g, t, h = grid, wall / 2, height
+    plaster = mat.pbr(f"M_{name}_Wall", (0.8, 0.77, 0.7, 1), roughness=0.8)
+    stone = mat.pbr(f"M_{name}_Floor", (0.45, 0.43, 0.4, 1), roughness=0.7)
+    a, b = t, g - t  # wall span between posts
+    door, win = min(1.0, g * 0.5), min(1.2, g * 0.6)
+    dl, wl = (g - door) / 2, (g - win) / 2
+    shapes = {
+        "Floor": ([(0, 0, -0.1, g, g, 0)], stone),
+        "Wall": ([(a, -t, 0, b, t, h)], plaster),
+        "Wall_Door": ([(a, -t, 0, dl, t, h), (g - dl, -t, 0, b, t, h), (dl, -t, min(2.1, h - 0.2), g - dl, t, h)], plaster),
+        "Wall_Window": ([(a, -t, 0, wl, t, h), (g - wl, -t, 0, b, t, h), (wl, -t, 0, g - wl, t, 0.9),
+                         (wl, -t, min(2.1, h - 0.2), g - wl, t, h)], plaster),
+        "Post": ([(-t, -t, 0, t, t, h)], plaster),
+    }
+    out = {}
+    for i, (piece, (boxes, m)) in enumerate(shapes.items()):
+        o = bpy.data.objects.new(f"SM_{name}_{piece}", _boxes(f"SM_{name}_{piece}", boxes, m))
+        bpy.context.scene.collection.objects.link(o)
+        o.location = (i * g * 1.5, -g * 2, 0)
+        out[piece] = o
+    return out
