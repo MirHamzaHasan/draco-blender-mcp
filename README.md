@@ -165,6 +165,19 @@ renders from the tests' setup.
 
 <p align="center"><img src="assets/v07-render-studio.jpg" alt="Renders from draco.render: a blue low-poly car icon on yellow, a phone store screenshot of a house with a tree and fence on navy, and an 8-frame walk sprite sheet" width="820"></p>
 
+## Batch: a whole folder, no Blender window
+
+```bash
+uvx draco-blender-mcp batch fix-and-export ./models --out ./unity_ready
+uvx draco-blender-mcp batch report ./models
+uvx draco-blender-mcp batch my_recipe.py ./models      # your script sees bpy, draco, path, name, out, objects
+```
+
+Every `.fbx .obj .glb .gltf .stl .ply .blend` under the folder opens on an empty scene in background Blender
+(`--blender`, `$BLENDER`, PATH or /Applications). `fix-and-export` applies transforms, cleans up, decimates to the
+mobile budget, unwraps if needed and writes a Unity FBX. One line per file; the exit code is 1 if any failed, so it
+works in CI. 100 FBX files take about 6 s.
+
 ## How it works
 
 <p align="center"><img src="assets/flow.svg" alt="Your AI calls search, then sends one script with execute; Blender runs it and returns a one-line summary" width="100%"></p>

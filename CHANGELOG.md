@@ -2,6 +2,14 @@
 
 Each release lists what changed and how it was tested.
 
+## Unreleased
+
+- `draco-blender-mcp batch <recipe> <folder>`: runs `fix-and-export`, `report` or your own `.py` on every model
+  in a folder in background Blender, one line per file, exit code 1 on any failure. 100 generated FBX files
+  (scaled 1.5x) plus a broken one: 100 ok, 1 reported failed, in 5.9 s with Blender 5.2.1 and 4.8 s with the
+  `bpy` wheel. (#27)
+- CI ran no tests since 1 December (`uv run` re-synced the venv and dropped pytest); it runs them again.
+
 ## 0.9.0 (2026-12-02)
 
 v0.9 Animation: a clip library, mocap from video, faces with lip sync, spring bones, vehicle rigs, planted feet

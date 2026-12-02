@@ -115,14 +115,23 @@ def main():
     from . import cli
 
     parser = argparse.ArgumentParser(prog="draco-blender-mcp", add_help=True)
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon", "stats", "graph"])
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon", "stats", "graph", "batch"])
+    parser.add_argument("recipe", nargs="?", help="batch: fix-and-export, report, or a .py file (sees path, name, out, objects)")
+    parser.add_argument("folder", nargs="?", help="batch: folder of models (.fbx .obj .glb .gltf .stl .ply .blend)")
+    parser.add_argument("--blender", default=None, help="batch: Blender binary (default: $BLENDER, PATH, /Applications)")
     parser.add_argument("--host", default=None)
     parser.add_argument("--port", type=int, default=None)
-    parser.add_argument("--out", default=None, help="build-addon: output zip path")
+    parser.add_argument("--out", default=None, help="build-addon: output zip path; batch: output folder")
     args, unknown = parser.parse_known_args()
     if unknown:
         logger.warning(f"Ignoring unrecognized arguments: {unknown}")
 
+    if args.command == "batch":
+        if not (args.recipe and args.folder):
+            parser.error("batch needs a recipe and a folder: draco-blender-mcp batch fix-and-export ./models")
+        for line in cli.batch(args.recipe, args.folder, args.out, args.blender):
+            print(line, flush=True)
+        return
     if args.command == "build-addon":
         print(cli.build_addon(args.out))
         return
