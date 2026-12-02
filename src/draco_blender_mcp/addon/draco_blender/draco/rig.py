@@ -160,6 +160,87 @@ def humanoid(obj, name=None, tpose=None, weights=None):
             f"{len(obj.data.vertices)} verts skinned ({method}); mesh {obj.name} parented")
 
 
+def vehicle(obj, name=None):
+    """Rig a car facing -Y: wheels (round islands touching the ground) spin from the rig's `speed` property (m/s),
+    front wheels turn with `steer` (degrees). Bones Root, Body, Wheel_FL/FR/RL/RR."""
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    bpy.context.view_layer.update()
+    mw = obj.matrix_world.copy()
+    ws = [mw @ v.co for v in obj.data.vertices]
+    ground = min(v.z for v in ws)
+    height = max(v.z for v in ws) - ground
+    wheels = []
+    for island in _islands(obj.data):
+        pts = [ws[i] for i in island]
+        lo = Vector([min(p[k] for p in pts) for k in range(3)])
+        hi = Vector([max(p[k] for p in pts) for k in range(3)])
+        d = hi - lo
+        if abs(d.y - d.z) < 0.15 * max(d.y, d.z) and d.x < 0.8 * d.y and lo.z - ground < 0.05 * height:
+            wheels.append(((lo + hi) / 2, d.z / 2, island))
+    if not wheels:
+        raise ValueError(f"no wheels found on {obj.name}: wheels must be separate round parts touching the ground")
+    cx = sum(c.x for c, _, _ in wheels) / len(wheels)
+    cy = sum(c.y for c, _, _ in wheels) / len(wheels)
+    rig_name = name or "RIG_" + obj.name.removeprefix("SM_")
+    old = bpy.data.objects.get(rig_name)
+    if old is not None and old.type == "ARMATURE":
+        bpy.data.objects.remove(old, do_unlink=True)
+    rig = bpy.data.objects.new(rig_name, bpy.data.armatures.new(rig_name))
+    for c in obj.users_collection:
+        c.objects.link(rig)
+    rig.location = (cx, cy, ground)
+    rig["speed"] = 0.0
+    rig["steer"] = 0.0
+    names = []
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = rig
+    with quiet():
+        bpy.ops.object.mode_set(mode="EDIT")
+        eb = rig.data.edit_bones
+        root = eb.new("Root")
+        root.head, root.tail = (0, 0, 0), (0, -0.5, 0)
+        body = eb.new("Body")
+        body.head, body.tail, body.parent = (0, 0, 0.5 * height), (0, 0, 0.8 * height), root
+        for c, r, _ in wheels:
+            n = f"Wheel_{'F' if c.y < cy else 'R'}{'L' if c.x > cx else 'R'}"
+            n = n if n not in names else f"{n}{len(names)}"
+            names.append(n)
+            b = eb.new(n)  # points along the axle (+X), so spin is the bone's Y rotation
+            b.head = c - rig.location
+            b.tail = b.head + Vector((r, 0, 0))
+            b.roll, b.parent = 0.0, root
+        bpy.ops.object.mode_set(mode="OBJECT")
+    fps = bpy.context.scene.render.fps / bpy.context.scene.render.fps_base
+    for n, (c, r, _) in zip(names, wheels):
+        pb = rig.pose.bones[n]
+        pb.rotation_mode = "YXZ"  # spin about the axle first, then steer about Z
+        # shortcut: angle = speed * time, so changing speed mid-clip jumps the wheel; key speed only at rest or bake
+        d = pb.driver_add("rotation_euler", 1).driver
+        v = d.variables.new()
+        v.name, v.targets[0].id, v.targets[0].data_path = "speed", rig, '["speed"]'
+        d.expression = f"speed * frame / {fps:g} / {r:.4f}"
+        if n.startswith("Wheel_F"):
+            d = pb.driver_add("rotation_euler", 2).driver
+            v = d.variables.new()
+            v.name, v.targets[0].id, v.targets[0].data_path = "steer", rig, '["steer"]'
+            d.expression = "steer * 0.0174533"
+    # skin: each wheel island to its bone, everything else to Body
+    for vg in [g for g in obj.vertex_groups if g.name in names or g.name == "Body"]:
+        obj.vertex_groups.remove(vg)
+    in_wheel = set()
+    for n, (_, _, island) in zip(names, wheels):
+        obj.vertex_groups.new(name=n).add(island, 1.0, "REPLACE")
+        in_wheel.update(island)
+    obj.vertex_groups.new(name="Body").add([i for i in range(len(ws)) if i not in in_wheel], 1.0, "REPLACE")
+    for m in [m for m in obj.modifiers if m.type == "ARMATURE"]:
+        obj.modifiers.remove(m)
+    obj.modifiers.new("Armature", "ARMATURE").object = rig
+    obj.parent = rig
+    obj.matrix_parent_inverse = rig.matrix_world.inverted()
+    return (f"{rig.name}: {len(names)} wheels ({', '.join(names)}); set {rig.name}['speed'] (m/s) to spin them, "
+            f"['steer'] (degrees) to turn the front ones")
+
+
 # --- animation helpers ----------------------------------------------------------------------------
 
 def _fcurves(idblock):

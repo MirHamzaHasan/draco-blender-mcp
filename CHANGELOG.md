@@ -6,6 +6,9 @@ Each release lists what changed and how it was tested.
 
 - Clip library: `draco.rig.run` (loop), `jump`, `attack`, `hit` (start and end at rest) and `death` (ends lying
   down), next to `walk` and `idle`. All six export as `SK_Hero@Clip.fbx`; poses checked live in Blender 5.2.1. (#19)
+- `draco.rig.vehicle(car)`: wheels found as round parts on the ground, skinned to Wheel_FL/FR/RL/RR bones; the
+  rig's `speed` property spins them (angle = speed x time / radius, exact in the test) and `steer` turns the
+  front pair. Quadrupeds and turrets are not covered yet. (#20)
 
 ## 0.8.0 (2026-12-02)
 

@@ -46,6 +46,12 @@ Doors, wheels, turrets and robots: parent rigid parts to bones or empties
 (`part.parent = rig; part.parent_type = "BONE"; part.parent_bone = "arm"`). Nothing deforms, nothing
 breaks. Pivots go where the real hinge is: set the origin there before parenting.
 
+Cars: `draco.rig.vehicle(car)` finds the wheels (round parts touching the ground, car facing -Y) and makes
+`RIG_<name>` with bones Root, Body and Wheel_FL/FR/RL/RR. `rig["speed"]` (m/s) spins the wheels and `rig["steer"]`
+(degrees) turns the front ones, through drivers. Key those properties to animate; when you set them from a
+script, call `rig.update_tag()` afterwards or Blender keeps the old value. Drivers don't reach Unity: bake
+the clip (`bpy.ops.nla.bake(visual_keying=True, bake_types={"POSE"})`) or spin wheels from a game script.
+
 ## Export
 
 `draco.export.unity_fbx(path, [rig, *parts], animations=True)`. In Unity set the clip to Loop Time
