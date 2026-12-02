@@ -210,3 +210,80 @@ def compare(view=None, size=512, shading="MATERIAL"):
             os.remove(path)
     _runtime.add_image(out)
     return f"compare {r['draco_ref']} {2 * cw + 4}x{ch} attached (reference left, model right)"
+
+
+_BEFORE = {}
+
+
+def _view_state():
+    found = _view3d()
+    if not found:
+        return None
+    rv3d = found[1].spaces.active.region_3d
+    return {a: (lambda v: v.copy() if hasattr(v, "copy") else v)(getattr(rv3d, a))
+            for a in ("view_perspective", "view_rotation", "view_location", "view_distance")}
+
+
+def _pixels(path):
+    import numpy as np
+
+    img = bpy.data.images.load(path)
+    try:
+        w, h = img.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        img.pixels.foreach_get(px)
+        return px.reshape(h, w, 4)
+    finally:
+        bpy.data.images.remove(img)
+
+
+def _highlight(a, b, threshold=0.08):
+    """Before | after side by side; on the after half changed pixels go red, the rest dims, a box frames the change."""
+    import numpy as np
+
+    h, w = min(a.shape[0], b.shape[0]), min(a.shape[1], b.shape[1])
+    a, b = a[:h, :w], b[:h, :w]
+    changed = np.abs(a[..., :3] - b[..., :3]).max(axis=2) > threshold
+    after = b.copy()
+    after[..., :3] = np.where(changed[..., None], after[..., :3] * 0.4 + np.array([0.6, 0.0, 0.0]), after[..., :3] * 0.45)
+    ys, xs = np.nonzero(changed)
+    if len(ys):
+        y0, y1, x0, x1 = max(ys.min() - 3, 0), min(ys.max() + 3, h - 1), max(xs.min() - 3, 0), min(xs.max() + 3, w - 1)
+        for sl in ((slice(y0, y0 + 2), slice(x0, x1)), (slice(y1 - 1, y1 + 1), slice(x0, x1)),
+                   (slice(y0, y1), slice(x0, x0 + 2)), (slice(y0, y1), slice(x1 - 1, x1 + 1))):
+            after[sl][..., :3] = (1.0, 0.85, 0.0)
+    canvas = np.concatenate([a, np.ones((h, 4, 4), np.float32), after], axis=1)
+    canvas[..., 3] = 1.0
+    return canvas, float(changed.mean())
+
+
+def before(size=512, shading="MATERIAL"):
+    """Remember the viewport as it looks now; draco.snap.diff() after your edits shows what changed."""
+    path, err = _capture(size, False, shading, False, "png")
+    if err:
+        return f"before failed: {err}"
+    _BEFORE.update(path=path, view=_view_state(), size=size, shading=shading)
+    return "before captured; make the change, then draco.snap.diff()"
+
+
+def diff(threshold=0.08):
+    """One image: the before shot and the current view from the same angle, changed areas in red with a box."""
+    if not _BEFORE:
+        return "diff failed: call draco.snap.before() first"
+    found = _view3d()
+    if found and _BEFORE.get("view"):
+        rv3d = found[1].spaces.active.region_3d
+        for a, v in _BEFORE["view"].items():
+            setattr(rv3d, a, v)
+    path, err = _capture(_BEFORE["size"], False, _BEFORE["shading"], False, "png")
+    if err:
+        return f"diff failed: {err}"
+    try:
+        canvas, share = _highlight(_pixels(_BEFORE["path"]), _pixels(path))
+    finally:
+        for p in (path, _BEFORE.pop("path")):
+            with suppress(OSError):
+                os.remove(p)
+        _BEFORE.clear()
+    _runtime.add_image(_save_jpeg(canvas, "draco_diff"))
+    return f"diff attached: {share:.1%} of the view changed" if share else "diff attached: no visible change"

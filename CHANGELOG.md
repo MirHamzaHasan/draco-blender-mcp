@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.snap.before()` then `draco.snap.diff()`: one image with the before shot and the same view after the
+  edit, changed pixels red inside a box, plus the share of the view that changed. Checked in Blender 5.2.1 by
+  moving a tree and stretching a house: both show red, the untouched wall does not. (#68)
 - `draco.check.asset_report("costs.html")` (or `.csv`): every asset with tris, verts, materials, draw calls and
   texture memory, linked copies grouped, colliders left out, and a totals row. (#72)
 - `draco-blender-mcp batch <recipe> <folder>`: runs `fix-and-export`, `report` or your own `.py` on every model

@@ -131,6 +131,7 @@ Textures: T_Palette.png
 | `draco.rig` | `humanoid(obj)` fits a Mixamo-named skeleton to a standing mesh and skins it (blocky models get rigid parts). `walk()` and `idle()` key looping clips. `apply_action(rig, "Run.fbx")` retargets a Mixamo download, matched by bone name and scaled to the rig. `mocap(rig, "clip.mp4")` turns a phone video of a person into a clip (free MediaPipe pose tracking). |
 | `draco.mat` | `bake(obj)` and `atlas(objs)` turn procedural or several materials into image textures and one material; glass and metal keep their colour. `palette()`, `paint(obj, "brick")` and `to_palette(objs)` put a whole game on one 256px texture. |
 | `draco.snap.sheet()` | Front, right, top and 3/4 views in one image; with a selection, everything else is hidden. |
+| `draco.snap.before()` / `diff()` | Before and after from the same view in one image, changed areas red inside a box ([example](assets/v10-visual-diff.jpg)). |
 | `draco.export.to_unity(project)` | Writes into `Assets/Draco/Models`: one FBX per prop (or `name=` for one prefab), `SK_Name.fbx` plus `SK_Name@Clip.fbx` per animation, textures once. Installs an import script on first use: Humanoid for `SK_` files, point-filtered palette, mobile mesh settings. |
 
 <p align="center"><img src="assets/v09-unity-walk.jpg" alt="Inside Unity 6000.3: five copies of the blocky character, each posed by the imported Humanoid walk clip at a different time" width="820"></p>

@@ -97,7 +97,7 @@ def fix(objects=None, max_tris=MOBILE_PROP_TRIS):
 def _images(mats):
     seen = []
     for m in mats:
-        for n in (m.node_tree.nodes if m and m.use_nodes and m.node_tree else []):
+        for n in (m.node_tree.nodes if m and m.node_tree else []):
             if n.type == "TEX_IMAGE" and n.image and n.image not in seen:
                 seen.append(n.image)
     return seen

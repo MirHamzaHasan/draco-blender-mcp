@@ -40,6 +40,8 @@ not after every step. `viewport(768)` when detail matters.
 `draco.snap.sheet()` puts front, right, top and 3/4 views in one image: the cheapest full check of a model.
 `draco.snap.compare("front")` puts a reference from `draco.ref.load` on the left and the model on the right,
 same orthographic view, cropped to the reference: one look shows what is off.
+To review an edit: `draco.snap.before()`, make the change, then `draco.snap.diff()`: before on the left,
+after on the right with changed pixels red inside a box, from the same view. It also says how much changed.
 
 ## Long work: background jobs
 

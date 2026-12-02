@@ -201,7 +201,7 @@ def test_asset_report_lists_every_asset_with_costs(tmp_path):
 draco.scene.clear()
 h = draco.make.house(seed=1)
 c = draco.make.crate(seed=2); c2 = c.copy(); bpy.context.scene.collection.objects.link(c2)
-m = bpy.data.materials.new('M_Wood'); m.use_nodes = True
+m = bpy.data.materials.new('M_Wood')
 m.node_tree.nodes.new('ShaderNodeTexImage').image = bpy.data.images.new('T_Wood', 1024, 1024)
 c.data.materials.clear(); c.data.materials.append(m); draco.mesh.collider(c)
 print(draco.check.asset_report(r"{tmp_path / 'r.csv'}")); draco.check.asset_report(r"{tmp_path / 'r.html'}")
@@ -212,3 +212,20 @@ print(draco.check.asset_report(r"{tmp_path / 'r.csv'}")); draco.check.asset_repo
     assert not any("Collider" in r for r in rows)
     html = (tmp_path / "r.html").read_text()
     assert "<td>SM_House_1</td>" in html and "TOTAL" in html
+
+
+def test_visual_diff_highlights_only_changed_pixels():
+    import numpy as np
+
+    snap = addon.draco.snap
+    a = np.full((40, 60, 4), 0.5, np.float32)
+    b = a.copy()
+    b[10:20, 30:40, :3] = 0.9  # the edit
+    canvas, share = snap._highlight(a, b)
+    assert canvas.shape == (40, 124, 4) and abs(share - 100 / 2400) < 1e-6
+    after = canvas[:, 64:]
+    assert after[15, 35, 0] > 0.6 and after[15, 35, 1] < 0.5  # changed: red
+    assert np.allclose(after[35, 5, :3], 0.5 * 0.45)  # unchanged: dimmed
+    assert np.allclose(after[7, 35, :3], (1.0, 0.85, 0.0))  # box edge just outside the change
+    assert np.allclose(canvas[:, :60], a[..., :] * [1, 1, 1, 0] + [0, 0, 0, 1])  # before untouched
+    assert "call draco.snap.before() first" in run("print(draco.snap.diff())")
