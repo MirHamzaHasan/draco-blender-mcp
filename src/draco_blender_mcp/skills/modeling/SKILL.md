@@ -50,13 +50,11 @@ then check it with `draco.check.report([obj])`.
 
 ## UVs
 
-```python
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.02)
-bpy.ops.object.mode_set(mode="OBJECT")
-```
-
-`draco.check.fix()` does this automatically for meshes without UVs.
+`draco.mesh.unwrap(objs, size=1024)` marks real seams (smart-project charts become seams), unwraps angle-based,
+packs, then scales every object to one shared texel density so textures look equally sharp across a set.
+`density=512` asks for 512 px/m instead (it says which objects then spill past 0-1).
+`draco.mesh.texel_density(objs, size=1024)` reports px per metre per object and the spread.
+`draco.check.fix()` smart-projects meshes that have no UVs at all.
 
 ## Imported, generated or scanned meshes
 

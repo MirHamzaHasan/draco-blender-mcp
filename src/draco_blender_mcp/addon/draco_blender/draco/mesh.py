@@ -262,3 +262,75 @@ def remesh(obj, target_faces=2000, mode="quad", sharp=False):
     quads = sum(1 for p in obj.data.polygons if len(p.vertices) == 4)
     n = len(obj.data.polygons)
     return f"remesh {obj.name}: {before} -> {n} faces ({quads / max(n, 1):.0%} quads, {note})"
+
+
+def _density(obj):
+    """sqrt(UV area / world surface area): texture-space units per metre (times texture size = px per metre)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.transform(obj.matrix_world)
+    uv = bm.loops.layers.uv.active
+    area3d = sum(f.calc_area() for f in bm.faces)
+    area_uv = 0.0
+    for f in bm.faces:
+        pts = [lp[uv].uv for lp in f.loops]
+        area_uv += abs(sum(a.x * b.y - b.x * a.y for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+    bm.free()
+    return (area_uv / area3d) ** 0.5 if area3d > 0 else 0.0
+
+
+def texel_density(objects, size=1024):
+    """Texel density per object in px per metre for a size-px texture, plus the spread between them."""
+    objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objects]
+    d = {o.name: _density(o) * size for o in objs if o.type == "MESH" and o.data.uv_layers}
+    if not d:
+        return "no meshes with UVs"
+    lo, hi = min(d.values()), max(d.values())
+    rows = ", ".join(f"{n} {v:.0f}" for n, v in d.items())
+    return f"texel density px/m at {size}px: {rows} (spread {hi / lo - 1 if lo else 0:.0%})"
+
+
+def unwrap(objects, size=1024, density=None, angle=66, margin=0.01):
+    """UVs with real seams (charts become seams, angle-based unwrap, packed) and matched texel density across objects."""
+    import math
+
+    from .mat import _edit_uv
+
+    objs = [o for o in ([bpy.data.objects[x] if isinstance(x, str) else x for x in objects]) if o.type == "MESH"]
+    if not objs:
+        return "unwrap: no meshes"
+
+    def charts():
+        bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin)
+        bpy.ops.uv.seams_from_islands(mark_seams=True)
+        bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=margin)
+        try:  # box packing: the default concave packer takes seconds even on small props
+            bpy.ops.uv.pack_islands(margin=margin, rotate=True, rotate_method="AXIS_ALIGNED", shape_method="AABB")
+        except TypeError:
+            bpy.ops.uv.pack_islands(margin=margin, rotate=True)
+
+    seen = set()
+    for o in objs:
+        if o.data in seen:
+            continue  # linked copies share the mesh and its UVs
+        seen.add(o.data)
+        if not o.data.uv_layers:
+            o.data.uv_layers.new(name="UVMap")
+        _edit_uv([o], charts)
+    have = {o: _density(o) for o in objs}
+    # the lowest density any object reaches when packed into 0-1 is the one they can all share
+    target = density / size if density else min(v for v in have.values() if v > 0)
+    over = []
+    for o, d in have.items():
+        if d <= 0:
+            continue
+        k = target / d
+        if k > 1.0001:
+            over.append(o.name)
+        co = [0.0] * (len(o.data.loops) * 2)
+        layer = o.data.uv_layers.active
+        layer.data.foreach_get("uv", co)
+        layer.data.foreach_set("uv", [c * k for c in co])
+        o.data.update()
+    note = f"; {', '.join(over)} now spill past 0-1 (lower density)" if over else ""
+    return f"unwrap {len(objs)} objects: seams marked, {target * size:.0f} px/m at {size}px for all{note}"

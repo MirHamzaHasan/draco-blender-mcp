@@ -99,3 +99,22 @@ print(any(n.type == 'NORMAL_MAP' for n in m.node_tree.nodes), bpy.context.scene.
     assert n[used, 0].std() > 0.03 and n[used, 1].std() > 0.03, n[used].std(axis=0)  # bumps came through
     ao = _px(str(tmp_path / "T_Low_AO.png"))
     assert ao[used, 0].std() > 0.01 and 0.3 < ao[used, 0].mean() < 1.0, (ao[used, 0].mean(), ao[used, 0].std())
+
+
+def test_unwrap_matches_texel_density_across_objects():
+    run("draco.scene.clear()")
+    out = run("""
+a = draco.make.crate(seed=1, palette=False); b = draco.make.rock(seed=2, palette=False); b.location = (3, 0, 0)
+c = draco.make.house(seed=1, palette=False); c.location = (-6, 0, 0); b.scale = (2.5, 2.5, 2.5)
+objs = [a, b, c]
+print(draco.mesh.texel_density(objs))
+print(draco.mesh.unwrap(objs, size=1024))
+print(draco.mesh.texel_density(objs))
+print(sum(e.use_seam for e in c.data.edges) > 0)
+import numpy as np
+uv = np.array([d.uv[:] for o in objs for d in o.data.uv_layers.active.data]); print(uv.min() >= -1e-4 and uv.max() <= 1 + 1e-4)
+""", timeout=120)
+    lines = out.splitlines()
+    spread = int(lines[2].split("spread ")[1].split("%")[0])
+    assert spread <= 10, out
+    assert lines[3] == "True" and lines[4] == "True", out  # real seams; everything still inside 0-1
