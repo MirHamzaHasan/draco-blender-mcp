@@ -209,6 +209,10 @@ A small knowledge graph is built from the source every time the server starts: w
 which helpers, which helpers call each other, and which Blender operators they run.
 `search` uses it to add a one-line "related" hint, and `draco-blender-mcp graph` writes it to JSON.
 
+Plugins add to both: a folder in `~/.draco-blender-mcp/plugins/` with `helpers.py` (becomes `draco.<folder>` in
+Blender) and `SKILL.md` shows up in `search`, in the server's helper list and in the graph, with no change here.
+See [plugins/README.md](plugins/README.md) and the `stairs` sample.
+
 <p align="center"><img src="assets/graph.svg" alt="Knowledge graph: 9 skills link to 10 helper modules, which run Blender operators" width="100%"></p>
 
 ## Helpers
@@ -396,6 +400,7 @@ uv run pytest   # runs the helpers in real Blender and a full socket round trip
 ```
 
 New helpers live in `src/draco_blender_mcp/addon/draco_blender/draco/`. `search` indexes the first line of each docstring, so keep it short and specific.
+Something niche? Ship it as a plugin instead ([plugins/README.md](plugins/README.md)).
 
 ## Credits
 

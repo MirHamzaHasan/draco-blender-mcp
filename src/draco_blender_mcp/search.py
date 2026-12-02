@@ -7,12 +7,8 @@ knowledge graph (graph.py). `search(skill=name)` returns a whole playbook.
 
 import ast
 import re
-from pathlib import Path
 
 from . import graph
-
-HERE = Path(__file__).parent
-HELPERS_DIR = HERE / "addon" / "draco_blender" / "draco"
 
 _WORD = re.compile(r"[a-z0-9]+")
 _index = None
@@ -34,10 +30,7 @@ def _signature(fn: ast.FunctionDef) -> str:
 
 
 def _helper_entries():
-    for path in sorted(HELPERS_DIR.glob("*.py")):
-        if path.name.startswith("_"):
-            continue
-        mod = path.stem
+    for mod, path in graph.helper_modules():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in tree.body:
             if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):

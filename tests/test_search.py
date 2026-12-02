@@ -43,3 +43,18 @@ def test_graph_covers_every_helper():
     helpers = [n for n, k in g["nodes"].items() if k == "helper"]
     linked = {h for s, ts in g["edges"].items() if s.startswith("skill:") for h in ts}
     assert set(helpers) <= linked, set(helpers) - linked
+
+
+def test_plugin_shows_in_search_and_graph(monkeypatch):
+    from pathlib import Path
+
+    from draco_blender_mcp import graph
+    monkeypatch.setenv("DRACO_BLENDER_PLUGINS", str(Path(__file__).parents[1] / "plugins"))
+    monkeypatch.setattr(graph, "_graph", None)
+    monkeypatch.setattr(search, "_index", None)
+    hits = search.search("stairs straight steps")
+    assert hits[0].startswith("draco.stairs.straight(steps=8, width=1.2, rise=0.18, run=0.28, name='SM_Stairs')"), hits
+    assert "related → skills: stairs" in hits[1]
+    assert graph.build()["edges"]["skill:stairs"] == ["draco.stairs.straight"]
+    assert "draco.stairs: straight" in search.cheat_sheet()
+    assert search.skill("stairs").startswith("# Stairs")

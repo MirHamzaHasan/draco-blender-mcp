@@ -4,6 +4,11 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Community plugins: a folder with `helpers.py` and/or `SKILL.md` in `~/.draco-blender-mcp/plugins/` (or a
+  `DRACO_BLENDER_PLUGINS` path) becomes `draco.<folder>` in Blender and a skill on the server. `search`, the helper
+  list in the server instructions and the knowledge graph pick it up. A sample `plugins/stairs` is tested in both: search
+  ranks `draco.stairs.straight` first with its skill as the related hint, and Blender loads it and builds a 10-step
+  flight. `draco.load_plugins()` reloads without a restart. (#70)
 - `draco.make.hair_cards(obj)`: hair, fur or grass as alpha cards, grown from a mesh surface or one per strand of a
   Curves hair object, with a generated strand texture. glTF exports the material as alphaMode MASK, and the Unity import
   script (v7) makes `*_Cards` materials cutout. In Unity 6000.3, grass cards imported as Standard Cutout with the

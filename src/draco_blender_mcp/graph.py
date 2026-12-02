@@ -12,6 +12,7 @@ Edges:  skill   -> helper   the skill names the helper
 
 import ast
 import json
+import os
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -20,6 +21,7 @@ HERE = Path(__file__).parent
 HELPERS_DIR = HERE / "addon" / "draco_blender" / "draco"
 SKILLS_DIR = HERE / "skills"
 
+PLUGINS_DIR = Path.home() / ".draco-blender-mcp" / "plugins"
 _HELPER_RE = re.compile(r"draco\.([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)")
 _graph = None
 
@@ -34,10 +36,25 @@ def _frontmatter(text):
     return meta, body.lstrip("\n")
 
 
+def plugin_dirs():
+    """Community plugins: each folder in ~/.draco-blender-mcp/plugins or a DRACO_BLENDER_PLUGINS path (os.pathsep
+    separated) with helpers.py (the module draco.<folder> in Blender) and/or SKILL.md (a skill)."""
+    roots = [PLUGINS_DIR] + [Path(p) for p in os.environ.get("DRACO_BLENDER_PLUGINS", "").split(os.pathsep) if p]
+    core = {p.stem for p in HELPERS_DIR.glob("*.py")}
+    return [d for r in roots if r.is_dir() for d in sorted(r.iterdir())
+            if d.is_dir() and re.fullmatch(r"[a-z][a-z0-9_]*", d.name) and d.name not in core]
+
+
+def helper_modules():
+    """[(module name, path)]: the add-on's helper modules, then plugin helpers."""
+    core = [(p.stem, p) for p in sorted(HELPERS_DIR.glob("*.py")) if not p.name.startswith("_")]
+    return core + [(d.name, d / "helpers.py") for d in plugin_dirs() if (d / "helpers.py").is_file()]
+
+
 def skills():
-    """{name: {"description", "body", "path"}} for every skills/<name>/SKILL.md."""
+    """{name: {"description", "body", "path"}} for every skills/<name>/SKILL.md and plugin SKILL.md."""
     out = {}
-    for p in sorted(SKILLS_DIR.glob("*/SKILL.md")):
+    for p in sorted(SKILLS_DIR.glob("*/SKILL.md")) + [d / "SKILL.md" for d in plugin_dirs() if (d / "SKILL.md").is_file()]:
         meta, body = _frontmatter(p.read_text(encoding="utf-8"))
         name = meta.get("name") or p.parent.name
         out[name] = {"description": meta.get("description", ""), "body": body, "path": p}
@@ -59,12 +76,10 @@ def _helper_edges():
     edges = defaultdict(set)
     publics = {}
     trees = {}
-    for path in sorted(HELPERS_DIR.glob("*.py")):
-        if path.name.startswith("_"):
-            continue
+    for mod, path in helper_modules():
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        trees[path.stem] = tree
-        publics[path.stem] = {n.name for n in tree.body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")}
+        trees[mod] = tree
+        publics[mod] = {n.name for n in tree.body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")}
     for mod, tree in trees.items():
         aliases = {}
         for n in ast.walk(tree):

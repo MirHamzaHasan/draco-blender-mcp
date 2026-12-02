@@ -36,6 +36,10 @@ variables inside the script. `draco.scripts.list()` shows what's saved. `draco.s
 anyone can install (Preferences > Add-ons > Install from Disk): a Run button in the sidebar's Draco tab, and the
 params as operator settings. Scripts that call `draco.*` need this add-on enabled too.
 
+Community plugins add `draco.<name>` modules and skills: folders in `~/.draco-blender-mcp/plugins/` (or the
+`DRACO_BLENDER_PLUGINS` paths), loaded when the add-on starts. `draco.load_plugins()` picks up a new one without a
+restart; `search` finds plugin helpers like the built-in ones.
+
 ## Seeing the result
 
 `draco.snap.viewport()` attaches a framed 384px JPEG without gizmos. Take one at the end of a task,

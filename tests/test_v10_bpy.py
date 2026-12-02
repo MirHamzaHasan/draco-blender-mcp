@@ -1134,3 +1134,14 @@ print([(m["name"], m.get("alphaMode"), m.get("doubleSided", False)) for m in j["
     assert lines[1] == "SM_Strands_Cards 30 M_Strands_Cards", out
     assert lines[2] == "[('M_Grass_Cards', 'MASK', False)]", out
     assert (tmp_path / "T_Grass.png").exists()
+
+
+def test_plugin_helpers_load_in_blender(monkeypatch):
+    monkeypatch.setenv("DRACO_BLENDER_PLUGINS", str(Path(__file__).parents[1] / "plugins"))
+    out = run("""
+draco.scene.clear()
+print(draco.load_plugins())
+o = draco.stairs.straight(steps=10)
+print(o.name, round(o.dimensions.z, 2), round(o.dimensions.y, 2), o.data.materials[0].name)
+""")
+    assert out.splitlines()[:2] == ["['stairs']", "SM_Stairs 1.8 2.8 M_Stairs"], out
