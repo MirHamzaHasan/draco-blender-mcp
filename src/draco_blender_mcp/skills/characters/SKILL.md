@@ -41,7 +41,7 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
 - `draco.shape.damage(obj, "Damaged", dents=3, seed=0)`: a dented state to blend in at runtime.
 - `draco.shape.key(obj, "Smile", fn, group="Mouth")`: anything else; `fn` maps the (N,3) rest coords to new
   ones, `group` limits it to a vertex group (expressions, visemes).
-- `draco.shape.drive(obj, "Damaged", obj, "damage")` links a key to a custom property for previews in Blender.
+- `draco.shape.drive(obj, "Damaged", obj, "damage")` links a key to a custom property for previews in Blender; `draco.shape.summary(obj)` lists the keys.
 
 They export in the same FBX and show up as blendshapes on Unity's SkinnedMeshRenderer, names intact. Blender's
 FBX exporter drops shape keys from objects with modifiers: bake other modifiers first.
