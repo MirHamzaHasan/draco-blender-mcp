@@ -138,3 +138,17 @@ print(draco.export.web(r"{tmp_path / 'raw'}", [h], name="house", draco_compressi
     packed, raw = (tmp_path / d / "house.glb" for d in ("site", "raw"))
     assert b"KHR_draco_mesh_compression" in packed.read_bytes()[:4096]
     assert packed.stat().st_size < raw.stat().st_size
+
+
+def test_usd_and_usdz_export(tmp_path):
+    import zipfile
+    out = run(f"""
+draco.scene.clear()
+h = draco.make.house(seed=3)
+print(draco.export.usd(r"{tmp_path / 'house.usda'}", [h]))
+print(draco.export.usd(r"{tmp_path / 'house.usdz'}", [h]))
+""")
+    assert "house.usdz (1 objects" in out, out
+    usda = (tmp_path / "house.usda").read_text()
+    assert 'upAxis = "Y"' in usda and "metersPerUnit = 1" in usda and "UsdPreviewSurface" in usda
+    assert any(n.endswith(".usdc") for n in zipfile.ZipFile(tmp_path / "house.usdz").namelist())

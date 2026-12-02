@@ -74,6 +74,26 @@ def glb(path, objects=None, apply_modifiers=True, draco_compression=False):
     return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
 
 
+
+def usd(path, objects=None, animations=True):
+    """USD export; a .usdz path packs textures for AR Quick Look / Vision Pro. Y up, meters, preview-surface materials."""
+    objs = _resolve(objects)
+    names = _select(objs)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with quiet():
+        bpy.ops.wm.usd_export(
+            filepath=path,
+            selected_objects_only=True,
+            export_animation=animations,
+            export_materials=True,
+            generate_preview_surface=True,
+            export_textures_mode="NEW",
+            convert_orientation=True,
+            export_global_forward_selection="NEGATIVE_Z",
+            export_global_up_selection="Y",
+        )
+    return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
+
 _VIEWER = """<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__NAME__</title>

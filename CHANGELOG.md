@@ -18,6 +18,9 @@ Each release lists what changed and how it was tested.
 - `draco.export.web(folder)`: a Draco-compressed GLB plus `index.html`, a three.js viewer that orbits and plays
   the first animation. A rigged hero loaded and walked in Chrome; the GLB is 29.5 KB against 47 KB raw. The
   unity-export skill now says Godot 4 needs `glb()` without Draco. (#30)
+- `draco.export.usd(path)`: USD or, for a `.usdz` path, USDZ with textures packed in. Y up, meters,
+  UsdPreviewSurface materials, armature and animation. A house and a walking rigged character both pass
+  `usdchecker --arkit`, and SceneKit draws them upright with their materials, the character mid-stride. (#31)
 - Fixed: `execute(timeout=)` could never stop `while True: pass`, because Python sends no trace event inside a
   one-line loop. A watchdog thread now raises `TimeoutError` in the script; the check stopped it after 1.0 s in
   Blender 5.2.1. Scripts also run faster without per-line tracing. This hang had kept CI running for hours;

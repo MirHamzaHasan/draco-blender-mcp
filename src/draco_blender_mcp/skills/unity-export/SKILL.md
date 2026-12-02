@@ -48,6 +48,9 @@ medium mesh compression. Bake procedural materials first (materials skill).
 - Web: `draco.export.web(folder, name="hero")` writes a Draco-compressed `hero.glb` plus `index.html`, a
   three.js viewer (orbit, plays the first animation). Serve it with `python3 -m http.server -d folder`.
 - Godot 4: `draco.export.glb(path)` without Draco; Godot's importer can't read Draco-compressed glTF.
+- Apple (AR Quick Look, Vision Pro), Omniverse, film: `draco.export.usd("hero.usdz", objs)`. A `.usdz`
+  path packs textures; `.usd`/`.usda`/`.usdc` writes plain USD. Y up, meters, UsdPreviewSurface
+  materials, armature and animation included. Check with `usdchecker --arkit file.usdz` if installed.
 - Other engines: `draco.export.glb(path, draco_compression=True)`.
 
 ## In Unity
