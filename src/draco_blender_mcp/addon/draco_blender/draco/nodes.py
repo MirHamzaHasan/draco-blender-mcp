@@ -1,5 +1,5 @@
-"""Geometry Nodes setups as live modifiers with plain inputs: scatter and building. Only nodes that exist from
-Blender 4.2 to 5.x, found by type and socket name, so the trees survive version changes."""
+"""Geometry Nodes setups as live modifiers with plain inputs: scatter and building. Blender 5.0 and later; nodes are
+found by type and socket name, so the trees survive version changes."""
 
 import bpy
 
@@ -25,7 +25,7 @@ def _group(name, inputs):
 
 def set_input(modifier, name, value):
     """Set a Geometry Nodes modifier input by its name, e.g. set_input(obj.modifiers["Building"], "Floors", 6).
-    Works on 4.2 to 5.x (5.2 moved inputs from mod[id] to mod.properties.inputs)."""
+    Works on every 5.x (5.2 moved inputs from mod[id] to mod.properties.inputs)."""
     ident = next((i.identifier for i in modifier.node_group.interface.items_tree
                   if i.item_type == "SOCKET" and i.in_out == "INPUT" and i.name == name), None)
     if ident is None:

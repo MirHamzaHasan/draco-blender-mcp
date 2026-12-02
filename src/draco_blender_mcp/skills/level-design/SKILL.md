@@ -49,7 +49,7 @@ Keep a 1.8 m capsule named `PlayerScale` in the scene.
   walk at different points in the cycle, and 500 collection instances share them: 0.6 ms a frame against 13 ms for
   500 real rigs. For a game engine, use its GPU instancing instead.
 
-## Geometry Nodes: dense scatter and procedural buildings
+## Geometry Nodes: dense scatter and procedural buildings (Blender 5.0+)
 
 - `draco.nodes.scatter(ground, collection_or_obj, density=0.3, seed=3, scale=(0.8, 1.2))`: a live Geometry Nodes
   modifier puts upright instances with random yaw and size over the faces, `density` per m2, picking at random from a
@@ -57,7 +57,7 @@ Keep a 1.8 m capsule named `PlayerScale` in the scene.
 - `b = draco.nodes.building(width=10, depth=6, floors=4, floor_height=3, bay=2.5, window=0.6)`: a block with a
   recessed glass window per bay and floor, wall and glass materials on the geometry.
 - Tweak either later: `draco.nodes.set_input(b.modifiers[0], "Floors", 6)`. Plain `mod["Socket_2"] = 6` broke in
-  Blender 5.2, and set_input works on every version.
+  Blender 5.2, and set_input works on every 5.x.
 - For Unity: `draco.mesh.bake_modifiers(obj)` makes it a real mesh, scattered instances included (or
   `draco.scene.scatter` for linked copies that stay prefab instances).
 
