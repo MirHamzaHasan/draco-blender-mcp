@@ -150,6 +150,15 @@ snapshots from those runs, before and after each fix. Each fix also has a test i
 
 The fifth bug left no picture: `to_unity` listed all 22 files in its reply. It now returns a four-line summary instead.
 
+## Render studio
+
+Store graphics straight from the model: `draco.render.icon(car, "icon.png", bg="#ffd166")`,
+`store_shots(device="phone")`, `sprite_sheet(rig, frames=8)` and `turntable()` for an MP4. Each call sets up
+camera, lights and world, frames the model, and puts the scene back afterwards. All three below are unedited
+renders from the tests' setup.
+
+<p align="center"><img src="assets/v07-render-studio.jpg" alt="Renders from draco.render: a blue low-poly car icon on yellow, a phone store screenshot of a house with a tree and fence on navy, and an 8-frame walk sprite sheet" width="820"></p>
+
 ## How it works
 
 <p align="center"><img src="assets/flow.svg" alt="Your AI calls search, then sends one script with execute; Blender runs it and returns a one-line summary" width="100%"></p>
@@ -193,7 +202,11 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.mat` | `pbr()`, `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()` |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can |
 | `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)` |
-| `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image |
+| `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image; `compare()` reference and model side by side |
+| `draco.ref` | `load(path, view=)` reference images at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
+| `draco.render` | `icon()`, `store_shots()`, `sprite_sheet()`, `turntable()` (MP4) with a ready studio light setup |
+| `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress, `result()`, `cancel()` |
+| `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed |
 | `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |

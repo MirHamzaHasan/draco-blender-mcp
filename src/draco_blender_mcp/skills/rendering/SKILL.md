@@ -1,0 +1,32 @@
+---
+name: rendering
+description: Store graphics and media from 3D - app icons, store screenshots, sprite sheets, turntable videos, and long renders as background jobs.
+---
+
+# Rendering
+
+Every `draco.render` call builds a temporary studio: a camera framed tight on the model, three soft suns, a
+neutral world and the Standard view transform (palette colours stay true). Everything else in the scene is
+hidden for the render, and all of it is put back after. EEVEE by default; `engine="cycles"` or `"workbench"`.
+
+| Need | Call |
+|---|---|
+| App or store icon | `draco.render.icon(obj, "/out/icon.png", size=1024, bg="#2b6cb0")` |
+| Transparent icon or thumbnail | `draco.render.icon(obj, path, bg=None)` |
+| Store screenshots | `draco.render.store_shots(objs, "/out/store", device="phone", angles=((35, 20), (-35, 12)))` |
+| Sprite sheet of a clip | `draco.render.sprite_sheet(rig, "SK_Hero_Walk", frames=8, size=128, path=...)` |
+| Turntable video (MP4) | `draco.render.turntable(obj, "/out/spin.mp4", seconds=4)` |
+
+Devices: `phone` 1080x1920, `iphone` 1290x2796, `tablet` 2048x2732, `landscape` 1920x1080, or `(w, h)`.
+Stores reject icons with transparency: pass `bg`. Angles are `(yaw, pitch)` in degrees: `(0, 5)` front,
+`(35, 20)` front-left three-quarter, `(90, 0)` right side (sprite sheets default to the side).
+
+Each call attaches a small preview. Sprite sheets frame every frame of the clip the same way, so the
+character doesn't jump between cells.
+
+## Long renders
+
+`execute` stops at 60 s and Blender freezes while rendering. Anything longer goes to a background job:
+`job = draco.render.turntable(obj, path, background=True)` returns a `draco.jobs` job; check it on later
+calls with `job.status()` and `job.result(wait=30)`. Any other render works the same way through
+`draco.jobs.start("draco.render.icon('Car', '/out/icon.png', size=2048, engine='cycles')")`.

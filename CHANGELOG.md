@@ -7,6 +7,9 @@ Each release lists what changed and how it was tested.
 - `draco.jobs`: `start(code)` runs long work in a background Blender on a copy of the scene, past the 60 s
   execute limit and without freezing Blender; `status()` with progress, `result(wait=)`, `log()`, `cancel()`,
   `get(name)`. Tested headless (progress, result, cancel, failure, a real render) and live in Blender 5.2.1. (#7)
+- `draco.render`: `icon` (transparent or on a colour), `store_shots` (phone, iphone, tablet, landscape),
+  `sprite_sheet` (one framing for the whole clip), `turntable` (MP4, optionally as a background job). A temporary
+  studio with soft suns and the Standard view transform, restored afterwards. New `rendering` skill. (#6)
 
 ## 0.6.0 (2026-12-02)
 

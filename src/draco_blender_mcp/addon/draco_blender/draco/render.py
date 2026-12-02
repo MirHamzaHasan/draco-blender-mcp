@@ -1,0 +1,324 @@
+"""Render studio: app icons, store screenshots, sprite sheets and turntables, lit and framed for you."""
+
+import math
+import os
+import tempfile
+import time
+from contextlib import contextmanager, suppress
+
+import numpy as np
+
+import bpy
+from mathutils import Vector
+
+from . import _runtime
+from ._runtime import quiet
+
+DEVICES = {"phone": (1080, 1920), "iphone": (1290, 2796), "tablet": (2048, 2732), "landscape": (1920, 1080)}
+
+
+def _rgb(c):
+    if isinstance(c, str):
+        c = c.lstrip("#")
+        return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return tuple(c[:3])
+
+
+def _objs(objects):
+    if objects is None:
+        objects = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get() and "draco_ref" not in o]
+    elif not isinstance(objects, (list, tuple)):
+        objects = [objects]
+    objects = [bpy.data.objects[o] if isinstance(o, str) else o for o in objects]
+    keep = set(objects)
+    for o in objects:
+        keep |= set(o.children_recursive)
+    return keep
+
+
+def _corners(keep):
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for o in keep:
+        if o.type in {"MESH", "CURVE", "SURFACE", "META", "FONT"}:
+            e = o.evaluated_get(dg)
+            pts += [e.matrix_world @ Vector(c) for c in e.bound_box]
+    return pts or [o.matrix_world.translation for o in keep]
+
+
+def _engine(r, engine):
+    names = {"eevee": ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"), "cycles": ("CYCLES",), "workbench": ("BLENDER_WORKBENCH",)}
+    for e in names.get(engine.lower(), (engine,)):
+        with suppress(TypeError):
+            r.engine = e
+            return
+
+
+@contextmanager
+def _studio(keep, size, yaw=35, pitch=20, pts=None, engine="eevee", margin=1.08):
+    """Temporary camera, three-point lights and world around `keep`; everything else hidden; all restored after."""
+    scene = bpy.context.scene
+    r = scene.render
+    saved = {a: getattr(r, a) for a in ("engine", "resolution_x", "resolution_y", "resolution_percentage",
+                                        "film_transparent", "filepath")}
+    saved_cam, saved_world = scene.camera, scene.world
+    saved_view = (scene.view_settings.view_transform, scene.view_settings.look)
+    hidden = [o for o in scene.objects if o not in keep and not o.hide_render]
+    made = []
+    world = bpy.data.worlds.new("DracoStudio")
+    try:
+        for o in hidden:
+            o.hide_render = True
+        _engine(r, engine)
+        r.resolution_x, r.resolution_y = size
+        r.resolution_percentage = 100
+        r.film_transparent = True
+        world.color = (0.5, 0.5, 0.5)
+        if bpy.app.version < (5, 0, 0):  # nodes are always on in 5.0+
+            world.use_nodes = True
+        bg = next((n for n in world.node_tree.nodes if n.type == "BACKGROUND"), None) if world.node_tree else None
+        if bg:
+            bg.inputs[0].default_value = (0.6, 0.62, 0.66, 1)
+            bg.inputs[1].default_value = 0.35
+        scene.world = world
+
+        pts = pts or _corners(keep)
+        c = sum(pts, Vector()) / len(pts)
+        y, p = math.radians(yaw), math.radians(pitch)
+        back = Vector((-math.sin(y) * math.cos(p), -math.cos(y) * math.cos(p), math.sin(p)))  # centre -> camera
+        cam = bpy.data.objects.new("DracoStudioCam", bpy.data.cameras.new("DracoStudioCam"))
+        scene.collection.objects.link(cam)
+        made.append(cam)
+        cam.rotation_euler = (-back).to_track_quat("-Z", "Y").to_euler()
+        cam.data.lens = 50
+        bpy.context.view_layer.update()
+        right, up = cam.matrix_world.to_3x3() @ Vector((1, 0, 0)), cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
+        wide = 2 * math.atan(16 / cam.data.lens)  # 36 mm sensor, AUTO fit: the angle spans the longer side
+        long_side, short_side = max(size), min(size)
+        tx = math.tan(wide / 2) * (size[0] / long_side)
+        ty = math.tan(wide / 2) * (size[1] / long_side)
+        dist = max((q - c).dot(back) + max(abs((q - c).dot(right)) / tx, abs((q - c).dot(up)) / ty) * margin for q in pts)
+        dist = max(dist, 0.01)
+        cam.location = c + back * dist
+        cam.data.clip_end = dist * 10 + 100
+        scene.camera = cam
+        # soft suns: same look at any model size; Standard view keeps palette colours true
+        for name, yaw_off, pitch_l, power in (("Key", -45, 50, 2.2), ("Fill", 70, 20, 0.6), ("Rim", 165, 35, 1.4)):
+            ly, lp = y + math.radians(yaw_off), math.radians(pitch_l)
+            d = Vector((-math.sin(ly) * math.cos(lp), -math.cos(ly) * math.cos(lp), math.sin(lp)))
+            light = bpy.data.objects.new(f"DracoStudio{name}", bpy.data.lights.new(f"DracoStudio{name}", "SUN"))
+            scene.collection.objects.link(light)
+            made.append(light)
+            light.location = c + d * dist
+            light.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+            light.data.energy = power
+            light.data.angle = math.radians(20)
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.look = "None"
+        yield cam
+    finally:
+        for o in made:
+            data = o.data
+            bpy.data.objects.remove(o)
+            if data is not None and data.users == 0:
+                (bpy.data.cameras if isinstance(data, bpy.types.Camera) else bpy.data.lights).remove(data)
+        scene.camera, scene.world = saved_cam, saved_world
+        scene.view_settings.view_transform, scene.view_settings.look = saved_view
+        bpy.data.worlds.remove(world)
+        for a, v in saved.items():
+            setattr(r, a, v)
+        for o in hidden:
+            o.hide_render = False
+
+
+def _render(path):
+    r = bpy.context.scene.render
+    r.filepath = path
+    r.image_settings.file_format = "PNG"
+    r.image_settings.color_mode = "RGBA"
+    with quiet():
+        bpy.ops.render.render(write_still=True)
+    return path
+
+
+def _load(path):
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return px.reshape(h, w, 4)
+
+
+def _save(px, path, fmt="PNG"):
+    h, w = px.shape[:2]
+    img = bpy.data.images.new("draco_render_out", w, h, alpha=True)
+    img.pixels.foreach_set(px.astype(np.float32).ravel())
+    img.filepath_raw, img.file_format = path, fmt
+    img.save()
+    bpy.data.images.remove(img)
+    return path
+
+
+def _over(px, bg):
+    out = px.copy()
+    a = px[..., 3:]
+    out[..., :3] = px[..., :3] * a + np.array(_rgb(bg)) * (1 - a)
+    out[..., 3] = 1
+    return out
+
+
+def _preview(px, longest=384):
+    """Attach a small JPEG of an RGBA array so the model sees the result cheaply."""
+    h, w = px.shape[:2]
+    k = max(1, math.ceil(max(w, h) / longest))
+    small = _over(px[::k, ::k], (1, 1, 1))
+    path = os.path.join(tempfile.gettempdir(), f"draco_preview_{time.time_ns()}.jpg")
+    _save(small, path, "JPEG")
+    _runtime.add_image(path)
+
+
+def _out(path, stem, ext="png"):
+    if path:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        return os.path.abspath(path)
+    return os.path.join(tempfile.gettempdir(), f"draco_{stem}_{time.time_ns()}.{ext}")
+
+
+def icon(objects=None, path=None, size=1024, bg=None, yaw=35, pitch=20, engine="eevee", preview=True):
+    """App/store icon PNG: lit, framed, size px square; bg=None transparent, or a colour like '#2b6cb0' (stores want opaque)."""
+    keep = _objs(objects)
+    path = _out(path, "icon")
+    with _studio(keep, (size, size), yaw, pitch, engine=engine):
+        _render(path)
+    px = _load(path)
+    if bg is not None:
+        px = _over(px, bg)
+        _save(px, path)
+    if preview:
+        _preview(px)
+    return f"icon {size}x{size} -> {path}"
+
+
+def store_shots(objects=None, folder=None, device="phone", angles=((35, 20), (-35, 12), (0, 5)), bg="#1e293b",
+                engine="eevee"):
+    """Store screenshots, one per (yaw, pitch) angle, on a solid background; device phone/iphone/tablet/landscape or (w, h)."""
+    keep = _objs(objects)
+    size = DEVICES.get(device, device) if isinstance(device, str) else tuple(device)
+    folder = folder or tempfile.mkdtemp(prefix="draco_store_")
+    os.makedirs(folder, exist_ok=True)
+    paths, shots = [], []
+    for i, (yaw, pitch) in enumerate(angles):
+        p = os.path.join(folder, f"shot_{i + 1}_{size[0]}x{size[1]}.png")
+        with _studio(keep, size, yaw, pitch, engine=engine, margin=1.1):
+            _render(p)
+        px = _over(_load(p), bg)
+        _save(px, p)
+        paths.append(p)
+        shots.append(px[::4, ::4])
+    _preview(np.concatenate([np.pad(s, ((0, 0), (0, 8), (0, 0)), constant_values=1) for s in shots], axis=1))
+    return f"{len(paths)} store shots {size[0]}x{size[1]} in {folder}"
+
+
+def sprite_sheet(obj, action=None, frames=8, size=128, path=None, yaw=90, pitch=0, columns=8, engine="eevee"):
+    """Sprite sheet PNG of an animation: `frames` evenly spaced frames, side view by default, transparent, framed for all frames."""
+    rig = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    scene = bpy.context.scene
+    saved_frame = scene.frame_current
+    ad = rig.animation_data
+    saved_action = ad.action if ad else None
+    if action is not None:
+        rig.animation_data_create()
+        rig.animation_data.action = bpy.data.actions[action] if isinstance(action, str) else action
+    act = rig.animation_data.action if rig.animation_data else None
+    f0, f1 = (int(act.frame_range[0]), int(act.frame_range[1])) if act else (scene.frame_start, scene.frame_end)
+    # a looping clip repeats its first frame at the end; leave that one out
+    picks = [round(f0 + (f1 - f0) * i / frames) for i in range(frames)]
+    keep = _objs([rig])
+    path = _out(path, "sprites")
+    cells = []
+    try:
+        pts = []
+        for f in picks:
+            scene.frame_set(f)
+            pts += _corners(keep)
+        with _studio(keep, (size, size), yaw, pitch, pts=pts, engine=engine):
+            for f in picks:
+                scene.frame_set(f)
+                cells.append(_load(_render(_out(None, "cell"))))
+    finally:
+        scene.frame_set(saved_frame)
+        if rig.animation_data:
+            rig.animation_data.action = saved_action
+    cols = min(columns, frames)
+    rows = math.ceil(frames / cols)
+    sheet = np.zeros((rows * size, cols * size, 4), dtype=np.float32)
+    for i, c in enumerate(cells):
+        r_, c_ = divmod(i, cols)
+        y = (rows - 1 - r_) * size  # first frame top-left (Blender rows run bottom-up)
+        sheet[y:y + size, c_ * size:(c_ + 1) * size] = c
+    _save(sheet, path)
+    _preview(sheet)
+    return f"sprite sheet {frames} frames {cols}x{rows} of {size}px -> {path}"
+
+
+def turntable(objects=None, path=None, seconds=4, fps=30, size=720, pitch=20, engine="eevee", background=False):
+    """Turntable MP4 orbiting the model once; background=True renders it as a draco.jobs job and returns the Job."""
+    path = _out(path, "turntable", "mp4")
+    if background:
+        from . import jobs
+
+        names = [o.name for o in _objs(objects)] if objects is not None else None
+        return jobs.start(f"result = draco.render.turntable({names!r}, {path!r}, {seconds}, {fps}, {size}, {pitch}, "
+                          f"{engine!r})", name=f"turntable_{len(jobs.JOBS) + 1}")
+    keep = _objs(objects)
+    scene = bpy.context.scene
+    r = scene.render
+    frames = max(2, int(seconds * fps))
+    saved = (scene.frame_start, scene.frame_end, r.fps, r.image_settings.file_format)
+    pts = _corners(keep)
+    c = sum(pts, Vector()) / len(pts)
+    # the camera rigs around a spinning pivot so the model never moves; framed for every angle
+    radius = max((q - c).length for q in pts)
+    ring = [c + Vector((math.cos(a) * radius, math.sin(a) * radius, z - c.z)) for a in np.linspace(0, 2 * math.pi, 16)
+            for z in (min(q.z for q in pts), max(q.z for q in pts))]
+    pivot = bpy.data.objects.new("DracoTurntable", None)
+    scene.collection.objects.link(pivot)
+    pivot.location = c
+    try:
+        with _studio(keep, (size, size), 0, pitch, pts=ring, engine=engine) as cam:
+            lights = [o for o in scene.objects if o.name.startswith("DracoStudio")]  # camera and lights orbit together
+            for o in lights:
+                mw = o.matrix_world.copy()
+                o.parent = pivot
+                o.matrix_parent_inverse = pivot.matrix_world.inverted()
+                o.matrix_world = mw
+            fc = pivot.driver_add("rotation_euler", 2)
+            fc.driver.expression = f"(frame - {scene.frame_start}) * {2 * math.pi / frames}"
+            scene.frame_end = scene.frame_start + frames - 1
+            r.fps = fps
+            with suppress(AttributeError, TypeError):
+                r.image_settings.media_type = "VIDEO"  # 5.0+
+            r.image_settings.file_format = "FFMPEG"
+            r.ffmpeg.format = "MPEG4"
+            r.ffmpeg.codec = "H264"
+            r.ffmpeg.constant_rate_factor = "HIGH"
+            r.filepath = path
+            with quiet():
+                bpy.ops.render.render(animation=True)
+            for o in lights:
+                o.parent = None
+    finally:
+        bpy.data.objects.remove(pivot)
+        scene.frame_start, scene.frame_end, r.fps = saved[:3]
+        with suppress(AttributeError, TypeError):
+            r.image_settings.media_type = "IMAGE"
+        with suppress(TypeError):
+            r.image_settings.file_format = saved[3]
+    # Blender may append the frame range to the name
+    if not os.path.exists(path):
+        stem = os.path.splitext(path)[0]
+        found = [f for f in os.listdir(os.path.dirname(path)) if os.path.join(os.path.dirname(path), f).startswith(stem)]
+        if found:
+            os.replace(os.path.join(os.path.dirname(path), found[0]), path)
+    return f"turntable {frames} frames {size}px {fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
