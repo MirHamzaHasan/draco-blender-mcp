@@ -2,6 +2,11 @@
 
 Each release lists what changed and how it was tested.
 
+## Unreleased
+
+- Clip library: `draco.rig.run` (loop), `jump`, `attack`, `hit` (start and end at rest) and `death` (ends lying
+  down), next to `walk` and `idle`. All six export as `SK_Hero@Clip.fbx`; poses checked live in Blender 5.2.1. (#19)
+
 ## 0.8.0 (2026-12-02)
 
 - `draco.mesh.repair(obj)`: doubles, loose geometry, degenerate faces, holes, flipped normals and unapplied or

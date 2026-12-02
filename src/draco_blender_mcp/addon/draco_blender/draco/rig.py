@@ -223,10 +223,9 @@ def _elbow(sgn, deg, tpose):
     return _rot((0, 0, 1), -deg * sgn) if tpose else _rot((1, 0, 0), -deg)
 
 
-def walk(rig, frames=32, stride=1.0):
-    """Procedural looping walk cycle on a draco.rig.humanoid rig (legs, knees, arm swing, hip bob)."""
+def _gait(rig, label, frames, stride, knee, lean, elbow, bob):
     rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
-    _start_action(rig, "Walk")
+    _start_action(rig, label)
     H = (rig.data.bones[P + "HeadTop_End"].tail_local.z) or 1.8
     down = rig.get("draco_tpose", True)
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -237,17 +236,91 @@ def walk(rig, frames=32, stride=1.0):
         leg = 28 * stride * s
         _key(rig, "LeftUpLeg", f, _rot(X, leg))
         _key(rig, "RightUpLeg", f, _rot(X, -leg))
-        _key(rig, "LeftLeg", f, _rot(X, max(0, -math.cos(ph)) * 45 * stride))
-        _key(rig, "RightLeg", f, _rot(X, max(0, math.cos(ph)) * 45 * stride))
+        _key(rig, "LeftLeg", f, _rot(X, max(0, -math.cos(ph)) * knee * stride))
+        _key(rig, "RightLeg", f, _rot(X, max(0, math.cos(ph)) * knee * stride))
         arm = 22 * stride * s
         for side, sgn, a in (("Left", 1, -arm), ("Right", -1, arm)):
             q = _rot(X, a) @ (_rot(Y, 72 * sgn) if down else Quaternion())
             _key(rig, f"{side}Arm", f, q)
-            _key(rig, f"{side}ForeArm", f, _elbow(sgn, 15 + 10 * max(0, -s * sgn), down))
-        _key(rig, "Hips", f, _rot(Z, 4 * s), loc=(0, 0, -abs(math.cos(ph)) * 0.025 * H))
-        _key(rig, "Spine1", f, _rot(Z, -6 * s))
+            _key(rig, f"{side}ForeArm", f, _elbow(sgn, elbow + 10 * max(0, -s * sgn), down))
+        _key(rig, "Hips", f, _rot(Z, 4 * s), loc=(0, 0, -abs(math.cos(ph)) * bob * H))
+        _key(rig, "Spine1", f, _rot(X, lean) @ _rot(Z, -6 * s))
     _loop(rig, frames)
     return f"{rig.animation_data.action.name}: {frames} frames, loops"
+
+
+def walk(rig, frames=32, stride=1.0):
+    """Procedural looping walk cycle on a draco.rig.humanoid rig (legs, knees, arm swing, hip bob)."""
+    return _gait(rig, "Walk", frames, stride, knee=45, lean=0, elbow=15, bob=0.025)
+
+
+def run(rig, frames=20, stride=1.0):
+    """Procedural looping run: longer stride, high knees, forward lean, bent elbows pumping."""
+    return _gait(rig, "Run", frames, 1.5 * stride, knee=60, lean=12, elbow=70, bob=0.045)
+
+
+def _clip(rig, label, frames, poses):
+    """One-shot clip from [(t 0..1, {bone: rotation or (rotation, loc as fraction of height)})]; bones not named rest."""
+    rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
+    _start_action(rig, label)
+    H = (rig.data.bones[P + "HeadTop_End"].tail_local.z) or 1.8
+    down = rig.get("draco_tpose", True)
+    names = {b for _, pose in poses for b in pose} | {"LeftArm", "RightArm"}
+    for t, pose in poses:
+        f = 1 + t * (frames - 1)
+        for b in names:
+            v = pose.get(b, Quaternion())
+            q, loc = v if isinstance(v, tuple) else (v, None)
+            if b in ("LeftArm", "RightArm") and down:  # T-pose rigs: arms hang at the sides unless posed
+                q = q @ _rot((0, 1, 0), 72 if b == "LeftArm" else -72)
+            _key(rig, b, f, q, loc=tuple(x * H for x in (loc or (0, 0, 0))))
+    for fc in _fcurves(rig):
+        for k in fc.keyframe_points:
+            k.interpolation = "BEZIER"
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 1, frames
+    return f"{rig.animation_data.action.name}: {frames} frames, ends {'at rest' if not poses[-1][1] else 'held'}"
+
+
+def jump(rig, frames=30):
+    """Jump in place: crouch, take off, airborne with knees tucked, land, recover to rest."""
+    X = (1, 0, 0)
+    crouch = {"Hips": (_rot(X, 10), (0, 0, -0.08)), "LeftUpLeg": _rot(X, -45), "RightUpLeg": _rot(X, -45),
+              "LeftLeg": _rot(X, 75), "RightLeg": _rot(X, 75), "LeftFoot": _rot(X, -30), "RightFoot": _rot(X, -30),
+              "Spine1": _rot(X, 15), "LeftArm": _rot(X, 30), "RightArm": _rot(X, 30)}
+    air = {"Hips": (Quaternion(), (0, 0, 0.25)), "LeftUpLeg": _rot(X, -30), "RightUpLeg": _rot(X, -30),
+           "LeftLeg": _rot(X, 50), "RightLeg": _rot(X, 50), "LeftArm": _rot(X, -60), "RightArm": _rot(X, -60)}
+    return _clip(rig, "Jump", frames, [(0, {}), (0.2, crouch), (0.5, air), (0.75, crouch), (1, {})])
+
+
+def attack(rig, frames=24, side="Right"):
+    """Melee swing: wind up behind the shoulder, strike forward and across, recover to rest."""
+    X, Z = (1, 0, 0), (0, 0, 1)
+    sgn = 1 if side == "Right" else -1
+    wind = {"Spine1": _rot(Z, -25 * sgn), f"{side}Arm": _rot(X, -150), f"{side}ForeArm": _rot(X, -60),
+            "Hips": (_rot(Z, -10 * sgn), (0, 0, -0.02))}
+    hit = {"Spine1": _rot(Z, 30 * sgn) @ _rot(X, 15), f"{side}Arm": _rot(X, -70) @ _rot(Z, 40 * sgn),
+           f"{side}ForeArm": _rot(X, -10), "Hips": (_rot(Z, 12 * sgn), (0, 0, -0.04)),
+           "LeftUpLeg": _rot(X, -15), "RightLeg": _rot(X, 20)}
+    return _clip(rig, "Attack", frames, [(0, {}), (0.3, wind), (0.5, hit), (0.65, hit), (1, {})])
+
+
+def hit(rig, frames=16):
+    """Hit reaction: knocked back at the chest and head, recover to rest."""
+    X = (1, 0, 0)
+    back = {"Spine1": _rot(X, -18), "Spine2": _rot(X, -10), "Head": _rot(X, -20), "Hips": (_rot(X, 5), (0, 0.02, -0.02)),
+            "LeftArm": _rot(X, 25), "RightArm": _rot(X, 35)}
+    return _clip(rig, "Hit", frames, [(0, {}), (0.2, back), (1, {})])
+
+
+def death(rig, frames=40):
+    """Death: buckle at the knees, fall backwards and lie flat on the ground; ends held."""
+    X = (1, 0, 0)
+    knees = {"Hips": (_rot(X, 10), (0, 0, -0.2)), "LeftUpLeg": _rot(X, -50), "RightUpLeg": _rot(X, -40),
+             "LeftLeg": _rot(X, 90), "RightLeg": _rot(X, 80), "Spine1": _rot(X, 20), "Head": _rot(X, 15)}
+    flat = {"Hips": (_rot(X, -88), (0, 0.15, -0.44)), "Spine1": _rot(X, -4), "Head": _rot(X, -10),
+            "LeftUpLeg": _rot(X, 6), "RightUpLeg": _rot(X, -4), "LeftArm": _rot(X, 40), "RightArm": _rot(X, -20)}
+    return _clip(rig, "Death", frames, [(0, {}), (0.3, knees), (0.75, flat), (1, flat)])
 
 
 def idle(rig, frames=60):

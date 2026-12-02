@@ -1,6 +1,6 @@
 ---
 name: characters
-description: Characters for games - a quick low-poly humanoid, a Mixamo-named skeleton with skinning, walk and idle cycles, Mixamo retargeting, and Unity Humanoid export.
+description: Characters for games - a quick low-poly humanoid, a Mixamo-named skeleton with skinning, walk, run, idle, jump, attack, hit and death clips, Mixamo retargeting, and Unity Humanoid export.
 ---
 
 # Characters
@@ -27,8 +27,11 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
 
 ## Animations
 
-- `draco.rig.walk(rig, frames=32, stride=1.0)` and `draco.rig.idle(rig, frames=60)` key looping clips,
-  named `<rig>_Walk` and `<rig>_Idle`.
+- `draco.rig.walk(rig, frames=32, stride=1.0)`, `draco.rig.run(rig, frames=20)` and `draco.rig.idle(rig, frames=60)`
+  key looping clips, named `<rig>_Walk`, `<rig>_Run`, `<rig>_Idle`.
+- One-shots that start and end at rest: `draco.rig.jump(rig)`, `draco.rig.attack(rig, side="Right")`,
+  `draco.rig.hit(rig)`. `draco.rig.death(rig)` ends held, lying on the ground. Each becomes
+  `SK_Name@Clip.fbx` in `draco.export.to_unity`.
 - Mixamo: download "FBX for Unity", **Without Skin**, then
   `draco.rig.apply_action(rig, "/path/Running.fbx", name="Run")`. Bones are matched by name, the motion
   is copied in world space (so different bone rolls and sizes still line up) and scaled to the rig's
