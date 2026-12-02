@@ -4,6 +4,7 @@ import bmesh
 import bpy
 
 from . import scene as _scene
+from ._runtime import quiet
 
 
 def _select_only(obj):
@@ -232,3 +233,32 @@ def repair(obj, merge_distance=0.0001, fill_holes=True, apply_scale=True):
         hint = f"; {size * 1000:.1f} mm across, check the units"
     return (f"repair {obj.name}: {', '.join(done) or 'nothing to fix'}; "
             f"{'watertight' if watertight else f'not watertight ({bad} non-manifold edges)'}{hint}")
+
+
+def remesh(obj, target_faces=2000, mode="quad", sharp=False):
+    """Rebuild messy, triangulated or non-manifold meshes: mode 'quad' (voxel then QuadriFlow, clean quads) or 'voxel'; near target_faces."""
+    if obj.type != "MESH" or not obj.data.polygons:
+        return f"remesh {obj.name}: no faces"
+    before = len(obj.data.polygons)
+    bake_modifiers(obj)
+    area = sum(p.area for p in obj.data.polygons) * max(obj.scale) ** 2
+    # voxel faces ~ area / size^2; for quad mode go 4x finer so QuadriFlow has detail to work from
+    voxel = (area / (target_faces * (4 if mode == "quad" else 1))) ** 0.5 / max(max(obj.scale), 1e-6)
+    m = obj.modifiers.new("DracoRemesh", "REMESH")
+    m.mode = "VOXEL"
+    m.voxel_size = max(voxel, 1e-4)
+    m.use_smooth_shade = not sharp
+    bake_modifiers(obj)
+    note = "voxel"
+    if mode == "quad":
+        _select_only(obj)
+        try:
+            with bpy.context.temp_override(active_object=obj, object=obj, selected_objects=[obj]), quiet():
+                r = bpy.ops.object.quadriflow_remesh(target_faces=int(target_faces), use_preserve_sharp=sharp,
+                                                     use_mesh_symmetry=False, smooth_normals=not sharp)
+            note = "quadriflow" if "FINISHED" in r else "voxel (quadriflow failed)"
+        except RuntimeError as e:
+            note = f"voxel (quadriflow failed: {str(e).splitlines()[0]})"
+    quads = sum(1 for p in obj.data.polygons if len(p.vertices) == 4)
+    n = len(obj.data.polygons)
+    return f"remesh {obj.name}: {before} -> {n} faces ({quads / max(n, 1):.0%} quads, {note})"

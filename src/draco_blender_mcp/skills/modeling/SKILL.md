@@ -70,8 +70,8 @@ Keep the original, work on a copy:
 |---|---|
 | Static game prop | `draco.mesh.decimate(obj, target_tris=...)`, bake normals from the original |
 | Hard-surface | Decimate planar: modifier `decimate_type="DISSOLVE"` |
-| Watertight solid | Voxel remesh: `obj.data.remesh_voxel_size = size/200; bpy.ops.object.voxel_remesh()` |
-| Deforming character | `bpy.ops.object.quadriflow_remesh(target_faces=4000)` after a voxel remesh |
+| Watertight solid | `draco.mesh.remesh(obj, target_faces=3000, mode="voxel")` |
+| Clean quads (UVs, rigging, sculpt) | `draco.mesh.remesh(obj, target_faces=4000)`: voxel, then QuadriFlow |
 
 Shrinkwrap the low mesh onto the high one to recover the silhouette after remeshing.
 

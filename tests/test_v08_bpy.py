@@ -42,3 +42,28 @@ print(draco.mesh.repair(o))
         assert part in lines[0], (part, lines[0])
     assert lines[1] == "True True 8 (1.0, 1.0, 1.0)", out  # closed cube, outward normals, scale 1
     assert lines[2] == "repair Broken: nothing to fix; watertight", out
+
+
+def test_remesh_triangle_soup_to_quads():
+    run("draco.scene.clear()")
+    out = run("""
+import bmesh, random
+random.seed(1)
+me = bpy.data.meshes.new('Soup'); o = bpy.data.objects.new('Soup', me); bpy.context.scene.collection.objects.link(o)
+bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1)
+for v in bm.verts: v.co *= 1 + random.uniform(-0.03, 0.03)
+bmesh.ops.split_edges(bm, edges=random.sample(bm.edges[:], 400))   # cracks and doubles: a scan-like soup
+bm.to_mesh(me); bm.free()
+print(draco.mesh.remesh(o, target_faces=1500))
+""")
+    first = out.splitlines()[0]
+    faces = int(first.split("-> ")[1].split()[0])
+    quads = int(first.split("(")[1].split("%")[0])
+    assert "quadriflow" in first and 1000 <= faces <= 2000 and quads >= 95, first
+
+
+def test_remesh_voxel_mode_hits_target_roughly():
+    run("draco.scene.clear()")
+    out = run("o = draco.make.rock(seed=4, name='R'); print(draco.mesh.remesh(o, target_faces=3000, mode='voxel'))")
+    faces = int(out.split("-> ")[1].split()[0])
+    assert "voxel)" in out and 1500 <= faces <= 6000, out

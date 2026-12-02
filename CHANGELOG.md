@@ -6,6 +6,8 @@ Each release lists what changed and how it was tested.
 
 - `draco.mesh.repair(obj)`: doubles, loose geometry, degenerate faces, holes, flipped normals and unapplied or
   mirrored scale in one call; reports what it fixed, whether the mesh is watertight, and a units hint. (#17)
+- `draco.mesh.remesh(obj, target_faces, mode='quad'|'voxel')`: a cracked 5,120-triangle soup becomes 1,356
+  faces, 100% quads (target 1,500); voxel size is derived from surface area so both modes land near the target. (#12)
 
 ## 0.7.0 (2026-12-02)
 
