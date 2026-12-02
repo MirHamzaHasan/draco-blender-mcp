@@ -457,3 +457,23 @@ print(dark.sum() > 40, len({{p[:, i * 32:(i + 1) * 32, 3].tobytes() for i in ran
     assert lines[0].startswith("pixel art 128x32"), out
     assert lines[1] == "[0.0, 1.0] True", out  # hard alpha, 8 colours plus the outline
     assert lines[2] == "True 4", out  # outlined, every frame a different pose
+
+
+def test_chart_from_csv_grows_bars(tmp_path):
+    (tmp_path / "d.csv").write_text('Quarter,2025,2026\nQ1,100,150\nQ2,"1,000",200\nQ3,50,250\n', encoding="utf-8")
+    out = run(f"""
+draco.scene.clear()
+bpy.context.scene.render.fps = 24
+bars = draco.make.chart(r"{tmp_path / 'd.csv'}", height=4, seconds=1, stagger=0.25)
+s = bpy.context.scene
+print(len(bars), s.frame_end, sorted(o.name for o in bpy.data.objects if o.type == 'FONT'))
+print([round(b.scale.z, 2) for b in bars])
+s.frame_set(1); print([round(b.scale.z, 2) for b in bars[:3]])
+s.frame_set(13); print([round(b.scale.z, 2) for b in bars[:3]])
+""")
+    lines = out.splitlines()
+    assert lines[0] == "6 79 ['Chart_Q1_label', 'Chart_Q2_label', 'Chart_Q3_label']", out  # 6th bar 31-55, +1 s hold
+    assert lines[1] == "[0.4, 0.6, 4.0, 0.8, 0.2, 1.0]", out  # scaled to the tallest (1,000 -> 4 m)
+    assert lines[2] == "[0.0, 0.0, 0.0]", out
+    first, second, third = eval(lines[3])
+    assert 0.1 < first < 0.4 and 0 < second / 0.6 < first / 0.4 and third == 0, out  # staggered, eased in

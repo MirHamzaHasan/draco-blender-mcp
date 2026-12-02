@@ -49,8 +49,8 @@ def sequence(shots, fps=24, lens=35, start=1):
         for o in (cam, aim):
             scene.collection.objects.link(o)
         aim.location = centre + Vector((0, 0, radius * 0.15))
-        fov = 2 * math.atan(18 / cam.data.lens)  # 36 mm sensor width
-        dist = radius / math.tan(fov / 2) * 1.15
+        tan_v = 18 / cam.data.lens * 9 / 16  # 36 mm sensor across a 16:9 frame (what render.video makes): fit the height
+        dist = radius / tan_v * 1.05
         yaw, pitch = math.radians(shot.get("angle", -30)), math.radians(shot.get("pitch", 10))
 
         def at(yaw_deg, d, h=0.0):

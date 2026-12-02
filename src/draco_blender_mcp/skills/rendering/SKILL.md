@@ -44,6 +44,13 @@ cameras. `line` sets the shot length from the words (~2.5 a second plus a beat);
 `angle` is the yaw in degrees (default -30, front-left), plus `pitch`, `lens`, `shake` (0-1). Running it
 again replaces the shots.
 
+## Charts from data
+
+`bars = draco.make.chart("sales.csv")` turns a CSV (header row, first column labels, each number column a
+coloured series; "1,340" style numbers are fine), a `{label: value}` dict or `[(label, v1, v2)]` rows into 3D
+bars that grow one after another, the tallest `height` m, labels on the floor. Then
+`draco.camera.sequence([{"move": "static", "target": bars, "seconds": 3.5}])` and `draco.render.video(path)`.
+
 ## Long renders
 
 `execute` stops at 60 s and Blender freezes while rendering. Anything longer goes to a background job:

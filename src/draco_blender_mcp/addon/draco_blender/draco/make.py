@@ -501,3 +501,64 @@ def terrain(size=100.0, height=20.0, resolution=129, seed=0, roughness=0.5, eros
     obj = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(obj)
     return obj
+
+
+_SERIES = ((0.15, 0.45, 0.85), (0.95, 0.55, 0.1), (0.2, 0.7, 0.35), (0.85, 0.2, 0.3), (0.55, 0.35, 0.8), (0.1, 0.7, 0.75))
+
+
+def chart(data, height=4.0, width=0.8, gap=0.6, seconds=1.5, stagger=0.12, labels=True, name="Chart"):
+    """Animated 3D bar chart from a CSV path (header row; first column labels, each number column a coloured series),
+    {label: value} or [(label, v1, v2...)]. Bars grow from zero one after another, eased; the tallest is `height` m.
+    Returns the bars; point draco.camera.sequence at them and render with draco.render.video."""
+    import csv
+
+    if isinstance(data, str):
+        with open(data, newline="", encoding="utf-8-sig") as f:
+            table = [r for r in csv.reader(f) if r]
+        series, rows = table[0][1:], [(r[0], *[float(x.replace(",", "") or 0) for x in r[1:]]) for r in table[1:]]
+    elif isinstance(data, dict):
+        series, rows = ["value"], list(data.items())
+    else:
+        rows = [tuple(r) for r in data]
+        series = [f"series {i + 1}" for i in range(len(rows[0]) - 1)]
+    top = max(abs(v) for r in rows for v in r[1:]) or 1.0
+    ns = len(series)
+    step = ns * width + gap
+    x0 = -(len(rows) * step - gap) / 2
+    sc = bpy.context.scene
+    fps = sc.render.fps
+    meshes = []
+    for j, s in enumerate(series):
+        me = bpy.data.meshes.new(f"{name}_{s}")
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, 0.5))  # origin at the bottom, so scale z grows it up
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(mat.pbr(f"M_{name}_{s}", (*_SERIES[j % len(_SERIES)], 1), roughness=0.4))
+        meshes.append(me)
+    bars, end = [], 1
+    ink = mat.pbr(f"M_{name}_Label", (0.05, 0.05, 0.06, 1), roughness=0.8)
+    for i, (label, *vals) in enumerate(rows):
+        gx = x0 + i * step
+        for j, v in enumerate(vals):
+            o = bpy.data.objects.new(f"{name}_{label}_{series[j]}", meshes[j])
+            sc.collection.objects.link(o)
+            o.location = (gx + (j + 0.5) * width, 0, 0)
+            f0 = 1 + round((i * ns + j) * stagger * fps)
+            f1 = f0 + round(seconds * fps)
+            o.scale = (width * 0.9, width * 0.9, 1e-4)
+            o.keyframe_insert("scale", index=2, frame=f0)
+            o.scale.z = v / top * height
+            o.keyframe_insert("scale", index=2, frame=f1)
+            bars.append(o)
+            end = max(end, f1)
+        if labels:
+            t = bpy.data.objects.new(f"{name}_{label}_label", bpy.data.curves.new(f"{name}_{label}", "FONT"))
+            t.data.body, t.data.align_x, t.data.align_y, t.data.size = str(label), "CENTER", "TOP", width * 0.8
+            t.data.materials.append(ink)
+            t.location = (gx + ns * width / 2, -width, 0.001)
+            sc.collection.objects.link(t)
+    sc.frame_start, sc.frame_end = 1, end + fps  # hold a second on the finished chart
+    sc.frame_set(sc.frame_end)
+    return bars

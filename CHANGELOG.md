@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.chart(csv)`: a CSV, dict or rows becomes 3D bars per series that grow in turn, with labels. Rendered from a
+  4-quarter, 2-series CSV to MP4. Fixed `draco.camera.sequence` framing: it fit the target to the horizontal view, so
+  16:9 video cropped wide or tall targets; it now fits the height. (#75)
 - `draco.render.pixelate(path, colors=16)`: pixel art from a small render, with hard alpha, a k-means palette shared by the
   whole sheet and a 1 px outline. An 8-frame walk at 32 px came out crisp with 13 colours. (#59)
 - `draco.render.glow(path)`: bloom on a transparent PNG whose halo keeps its own alpha (Blender's Glare node leaves it
