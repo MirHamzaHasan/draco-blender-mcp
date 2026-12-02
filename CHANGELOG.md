@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.mat.toon(objects, steps=3, outline=0.02)`: cel shading in EEVEE, plus an inverted-hull outline mesh of even
+  thickness that follows the rig and renders in Cycles too. Exported to FBX, Unity 6000.3 imports the hull as a
+  skinned mesh with a black material, and it draws the outline (657 rim pixels with it, 0 without). (#53)
 - `draco.scene.crowd(rig, count=500)`: 8 copies of an animated rig, each offset in the cycle, are shown through 500
   collection instances. Evaluation takes 0.6 ms a frame, against 13 ms for 500 real rigs. In a live Blender 5.2.1, viewport
   playback ran at the same rate with the crowd shown as with it hidden. (#66)

@@ -62,3 +62,4 @@ medium mesh compression. Bake procedural materials first (materials skill).
 
 Model import: Scale Factor 1, Convert Units on, Read/Write off for static props, Mesh
 Compression medium on mobile. Materials: extract them or remap to URP/Lit.
+Outlines from `draco.mat.toon(objs)` are `_Outline` meshes: export them with the model, nothing to set up.

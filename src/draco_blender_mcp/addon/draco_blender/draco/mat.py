@@ -659,3 +659,105 @@ def from_library(name=None, folder=None):
     with bpy.data.libraries.load(path, link=False) as (src, dst):
         dst.materials = [n for n in src.materials if n == name] or src.materials[:1]
     return dst.materials[0]
+
+
+def _cel(m, steps):
+    """Add an EEVEE-only cel output; the Principled -> Output pair stays for Cycles and the FBX/glTF exporters."""
+    nt = m.node_tree
+    if any(n.label == "Draco Toon" for n in nt.nodes):
+        return
+    b = _bsdf(m)
+    out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+    if b is None or out is None:
+        return
+    out.target = "CYCLES"
+    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    rgb = nt.nodes.new("ShaderNodeShaderToRGB")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    els = ramp.color_ramp.elements
+    for i in range(1, steps):
+        e = els[i] if i < len(els) else els.new(0.0)
+        e.position = i / steps * 0.5  # Shader to RGB of a white diffuse rarely goes above ~0.5
+        e.color = (*(((i + 1) / steps,) * 3), 1)
+    els[0].color = (1 / steps, 1 / steps, 1 / steps, 1)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+    mix.inputs[0].default_value = 1.0
+    emit = nt.nodes.new("ShaderNodeEmission")
+    eevee = nt.nodes.new("ShaderNodeOutputMaterial")
+    eevee.target, eevee.label = "EEVEE", "Draco Toon"
+    base = b.inputs["Base Color"]
+    if base.is_linked:
+        nt.links.new(base.links[0].from_socket, mix.inputs[6])
+    else:
+        mix.inputs[6].default_value = base.default_value
+    nt.links.new(diff.outputs[0], rgb.inputs[0])
+    nt.links.new(rgb.outputs[0], ramp.inputs[0])
+    nt.links.new(ramp.outputs[0], mix.inputs[7])
+    nt.links.new(mix.outputs[2], emit.inputs[0])
+    nt.links.new(emit.outputs[0], eevee.inputs[0])
+
+
+def _ink(color):
+    """Outline material: near (reversed) faces transparent so only the rim shows, in Cycles too, which ignores
+    backface culling. A second, inactive output keeps a plain Principled pair for the FBX/glTF exporters."""
+    m = pbr("M_Outline", color, roughness=1.0)
+    m.use_backface_culling = True
+    nt = m.node_tree
+    if not any(n.type == "MIX_SHADER" for n in nt.nodes):
+        b, plain = _bsdf(m), next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+        geo, clear, mix = (nt.nodes.new(t) for t in ("ShaderNodeNewGeometry", "ShaderNodeBsdfTransparent",
+                                                     "ShaderNodeMixShader"))
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(geo.outputs["Backfacing"], mix.inputs[0])
+        nt.links.new(b.outputs[0], mix.inputs[1])
+        nt.links.new(clear.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs[0])
+        out.is_active_output = True
+        plain.label = "Export"
+    return m
+
+
+def toon(objects, steps=3, outline=0.02, outline_color=(0.02, 0.02, 0.03, 1)):
+    """Cel shading (EEVEE, `steps` light bands) and an inverted-hull outline `outline` m thick for meshes. The hull
+    is a child object <name>_Outline with reversed faces, so it shows in Unity or any engine with plain backface
+    culling and deforms with the same armature. outline=0 skips it. Returns the outline objects."""
+    if isinstance(objects, bpy.types.Object):
+        objects = [objects]
+    import bmesh
+    ink = _ink(outline_color)
+    hulls = []
+    for o in objects:
+        if o.type != "MESH" or o.name.endswith("_Outline"):
+            continue
+        for slot in o.material_slots:
+            if slot.material and slot.material.node_tree:
+                _cel(slot.material, steps)
+        if not outline:
+            continue
+        old = bpy.data.objects.get(f"{o.name}_Outline")
+        if old is not None:
+            bpy.data.objects.remove(old)
+        h = o.copy()
+        h.data = o.data.copy()
+        h.name = h.data.name = f"{o.name}_Outline"
+        bm = bmesh.new()
+        bm.from_mesh(h.data)
+        s = max(sum(o.scale) / 3, 1e-6)
+        for v in bm.verts:
+            v.co += v.normal * (outline / s * min(v.calc_shell_factor(), 3.0))  # even thickness at corners
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(h.data)
+        bm.free()
+        h.data.materials.clear()
+        h.data.materials.append(ink)
+        for ray in ("shadow", "diffuse", "glossy", "transmission", "volume_scatter"):
+            setattr(h, f"visible_{ray}", False)  # camera only: in Cycles the hull would shade the model inside it
+        for c in o.users_collection:
+            c.objects.link(h)
+        if o.parent is None:
+            h.parent = o
+            h.location, h.rotation_euler, h.scale = (0, 0, 0), (0, 0, 0), (1, 1, 1)
+        hulls.append(h)
+    return hulls

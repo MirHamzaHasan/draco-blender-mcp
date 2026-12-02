@@ -72,6 +72,15 @@ Procedural nodes and several materials per object don't survive FBX. Bake them:
 - `draco.mat.to_palette(objs)` converts existing objects, keeping each face's material colour.
 - Every `draco.make.*` prop already uses it.
 
+## Toon and outlines
+
+`draco.mat.toon([hero, crate], steps=3, outline=0.02)` gives cel shading in EEVEE (`steps` flat light bands; Cycles
+and the exporters keep the normal Principled material) and an inverted-hull outline: a child `<name>_Outline` object
+`outline` m thick, faces reversed, black `M_Outline`. On a rigged mesh it keeps the Armature modifier, so it bends with
+the rig. Exported with the model, the outline shows in Unity with any shader, since it only needs backface culling
+(on by default). For cel bands in Unity, put the model on a toon shader there. Running it again replaces the hulls;
+`outline=0` gives cel shading only.
+
 ## For mobile
 
 Each material slot is a draw call in Unity. Aim for 1 material per prop, 2 at most

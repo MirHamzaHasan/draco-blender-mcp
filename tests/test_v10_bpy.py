@@ -862,3 +862,30 @@ print(rig.hide_get(), ch.hide_render, all(bpy.context.view_layer.layer_collectio
     assert lines[0].startswith("SK_Character_1 has no action"), out
     assert lines[1] == "500 8 8 1000", out  # 8 sources at 8 points in the walk; 500 rigs + 500 meshes drawn as instances
     assert lines[2] == "True True True", out
+
+
+def test_toon_cel_and_outline_hull(tmp_path):
+    out = run(f"""
+draco.scene.clear()
+ch = draco.make.character(seed=2)
+draco.rig.humanoid(ch)
+crate = draco.make.crate(seed=1); crate.scale = (2, 2, 2)
+draco.mat.toon([ch, crate], outline=0.02)
+hulls = draco.mat.toon([ch, crate], outline=0.02)  # again: replaces the hulls, doesn't stack
+bpy.context.view_layer.update()
+h = bpy.data.objects["SM_Crate_1_Outline"]
+gap = max((h.matrix_world @ v.co).x for v in h.data.vertices) - max((crate.matrix_world @ v.co).x for v in crate.data.vertices)
+print(sorted(o.name for o in bpy.data.objects if o.name.endswith("_Outline")), round(gap, 3), h.parent.name, h.visible_shadow)
+print([m.type for m in bpy.data.objects["SM_Character_2_Outline"].modifiers], bpy.data.objects["SM_Character_2_Outline"].parent.type)
+m = ch.material_slots[0].material
+print(sorted((n.target, n.is_active_output, n.inputs[0].links[0].from_node.type) for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL"))
+ink = bpy.data.materials["M_Outline"]
+print(sorted((n.is_active_output, n.inputs[0].links[0].from_node.type) for n in ink.node_tree.nodes if n.type == "OUTPUT_MATERIAL"))
+draco.export.unity_fbx({str(tmp_path / 'toon.fbx')!r}, objects=[bpy.data.objects["SK_Character_2"], ch, crate] + hulls)
+""")
+    lines = [l for l in out.splitlines() if not l.startswith("FBX version")]
+    assert lines[0] == "['SM_Character_2_Outline', 'SM_Crate_1_Outline'] 0.02 SM_Crate_1 False", out  # world thickness
+    assert lines[1] == "['ARMATURE'] ARMATURE", out  # deforms with the rig
+    assert lines[2] == "[('CYCLES', True, 'BSDF_PRINCIPLED'), ('EEVEE', False, 'EMISSION')]", out  # exporters see Principled; EEVEE picks its own output
+    assert lines[3] == "[(False, 'BSDF_PRINCIPLED'), (True, 'MIX_SHADER')]", out
+    assert (tmp_path / "toon.fbx").stat().st_size > 10000
