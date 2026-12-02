@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Unity import script v4: a `T_FX_<Name>_<cols>x<rows>.png` flipbook dropped under `Assets/Draco` now becomes a
+  material and an `FX_<Name>` particle prefab that plays the sheet. In Unity 6000.3, the explosion and fire sheets
+  from `draco.render.flipbook` rendered frame by frame through their prefabs. `unity_setup` updates older copies of
+  the script. The compile test now checks the script exactly as it's written into the project, escapes included. (#60)
 - `draco.render.flipbook(path, kind="fire" | "smoke" | "explosion")`: simulates with Mantaflow, renders the frames
   transparent, crops them to the effect and packs them into a sheet (16 frames of 128 px in about 10 s). Flames take
   their alpha from their brightness, so they show over any background. Everything the sim makes is removed after.

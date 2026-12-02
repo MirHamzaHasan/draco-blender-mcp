@@ -37,6 +37,11 @@ Humanoid for `SK_` files (Mixamo bone names mapped explicitly; Loop Time and ani
 clip's `.draco.json`, see the animation skill's clip tools), point-filtered uncompressed palette, normal maps flagged, no cameras or lights,
 medium mesh compression. Bake procedural materials first (materials skill).
 
+VFX: `draco.render.flipbook("<UnityProject>/Assets/Draco/FX/T_FX_Explosion_4x4.png", kind="explosion")` after
+`unity_setup`. Any `T_FX_<Name>_<cols>x<rows>.png` under `Assets/Draco` imports clamped with no mipmaps and gets
+`M_FX_<Name>.mat` (Sprites/Default, any render pipeline) and an `FX_<Name>.prefab` particle system playing the
+sheet. Names with "explosion" burst once every 2 s; others emit steadily. Tune the prefab in Unity.
+
 ## Export
 
 - One prop: `draco.export.unity_fbx("<UnityProject>/Assets/Models/SM_Crate.fbx", [obj])`.

@@ -314,7 +314,7 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
 
 
 _POSTPROCESSOR = """// Draco Blender MCP: import settings for everything exported into Assets/Draco.
-// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v3
+// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v4
 using UnityEditor;
 using UnityEngine;
 
@@ -416,6 +416,58 @@ public class DracoAssetPostprocessor : AssetPostprocessor
         }
         if (file.EndsWith("_Normal")) tex.textureType = TextureImporterType.NormalMap;
         if (file.EndsWith("_Roughness")) tex.sRGBTexture = false;
+        if (Flipbook(file) != null)
+        {
+            tex.alphaIsTransparency = true;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.mipmapEnabled = false;  // mips bleed neighbouring cells into each other
+        }
+    }
+
+    // T_FX_<Name>_<cols>x<rows>.png from draco.render.flipbook -> {name, cols, rows}
+    static string[] Flipbook(string file)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(file, "^T_FX_(.+)_([0-9]+)x([0-9]+)$");
+        return m.Success ? new[] { m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value } : null;
+    }
+
+    // a material and an FX_<Name> particle prefab next to each new flipbook (assets can't be made during its import)
+    static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+    {
+        foreach (var path in imported)
+        {
+            var fb = Ours(path) && path.EndsWith(".png") ? Flipbook(System.IO.Path.GetFileNameWithoutExtension(path)) : null;
+            if (fb == null) continue;
+            var dir = path.Substring(0, path.LastIndexOf('/'));  // asset paths always use /
+            var prefabPath = dir + "/FX_" + fb[0] + ".prefab";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) != null) continue;
+            var mat = new Material(Shader.Find("Sprites/Default"));  // alpha blended, unlit, every render pipeline
+            mat.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            AssetDatabase.CreateAsset(mat, dir + "/M_FX_" + fb[0] + ".mat");
+            var go = new GameObject("FX_" + fb[0]);
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            bool burst = fb[0].ToLower().Contains("explosion");
+            main.duration = burst ? 2f : 1f;
+            main.startLifetime = 1.5f;
+            main.startSpeed = burst ? 0f : 0.3f;
+            main.startSize = 2f;
+            main.startRotation = burst ? new ParticleSystem.MinMaxCurve(0f, 6.283f) : new ParticleSystem.MinMaxCurve(0f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission;
+            em.rateOverTime = burst ? 0f : 3f;
+            if (burst) em.SetBursts(new[] { new ParticleSystem.Burst(0f, 1) });
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = burst ? 0.01f : 0.2f;
+            var sheet = ps.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.numTilesX = int.Parse(fb[1]);
+            sheet.numTilesY = int.Parse(fb[2]);
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
+            PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
+            Object.DestroyImmediate(go);
+        }
     }
 }
 """
@@ -439,7 +491,7 @@ def unity_setup(project):
         with open(path, encoding="utf-8") as f:
             old = f.read()
         # ours and older: update it; edited by hand (header gone) or current: leave it
-        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v3" in old:
+        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v4" in old:
             return f"{path} already there"
     with open(path, "w", encoding="utf-8") as f:
         f.write(_POSTPROCESSOR)

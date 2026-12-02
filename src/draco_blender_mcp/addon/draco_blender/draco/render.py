@@ -410,7 +410,7 @@ def flipbook(path=None, kind="fire", frames=16, columns=4, size=128, length=48, 
     scene = bpy.context.scene
     saved = (scene.frame_current, scene.frame_start, scene.frame_end)
     cache = tempfile.mkdtemp(prefix="draco_fx_")
-    path = _out(path, f"T_FX_{kind}")
+    path = _out(path, f"T_FX_{kind.title()}_{min(columns, frames)}x{math.ceil(frames / min(columns, frames))}")
     made = []
 
     def obj(name, bm):
