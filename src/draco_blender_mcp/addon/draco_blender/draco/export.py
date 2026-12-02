@@ -54,6 +54,7 @@ def unity_fbx(path, objects=None, apply_modifiers=True, animations=False, path_m
             bake_anim_use_nla_strips=False,
             path_mode=path_mode,
             embed_textures=False,
+            use_custom_props=True,  # unity_rigidbody and friends reach the Unity import script
         )
     return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
 
@@ -313,7 +314,7 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
 
 
 _POSTPROCESSOR = """// Draco Blender MCP: import settings for everything exported into Assets/Draco.
-// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v2
+// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v3
 using UnityEditor;
 using UnityEngine;
 
@@ -383,6 +384,24 @@ public class DracoAssetPostprocessor : AssetPostprocessor
         model.clipAnimations = clips;
     }
 
+    // draco.physics.rigidbody(objs, mass): live physics pieces (fractured props)
+    void OnPostprocessGameObjectWithUserProperties(GameObject go, string[] names, object[] values)
+    {
+        if (!Ours(assetPath)) return;
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (names[i] != "unity_rigidbody") continue;
+            var col = go.GetComponent<MeshCollider>();  // no ?? on Unity objects: "fake null" in the editor
+            if (col == null) col = go.AddComponent<MeshCollider>();
+            var mf = go.GetComponent<MeshFilter>();
+            if (mf != null) col.sharedMesh = mf.sharedMesh;
+            col.convex = true;
+            var rb = go.GetComponent<Rigidbody>();
+            if (rb == null) rb = go.AddComponent<Rigidbody>();
+            rb.mass = System.Convert.ToSingle(values[i], System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
     void OnPreprocessTexture()
     {
         if (!Ours(assetPath)) return;
@@ -420,7 +439,7 @@ def unity_setup(project):
         with open(path, encoding="utf-8") as f:
             old = f.read()
         # ours and older: update it; edited by hand (header gone) or current: leave it
-        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v2" in old:
+        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v3" in old:
             return f"{path} already there"
     with open(path, "w", encoding="utf-8") as f:
         f.write(_POSTPROCESSOR)

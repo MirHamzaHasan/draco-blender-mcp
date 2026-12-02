@@ -404,3 +404,66 @@ def scan_cleanup(obj, target_tris=5000, height=None, size=1024, folder=None, nam
     d = low.dimensions
     return (f"{low.name}: {before} -> {_scene.tris(low)} tris, {d.x:.2f} x {d.y:.2f} x {d.z:.2f} m on the ground at the "
             f"origin; source {src.name} hidden (delete it when happy)\n" + "\n".join(report))
+
+
+def fracture(obj, pieces=10, seed=0, inside=(0.35, 0.3, 0.25)):
+    """Break a mesh into `pieces` convex Voronoi chunks (cut faces get an inside material), origins at each chunk's
+    centre; the original is hidden. Then draco.physics.drop(chunks) for a baked fall, or physics.rigidbody for Unity."""
+    import random
+
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    from . import mat
+
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(obj.evaluated_get(dg))
+    tree = BVHTree.FromObject(obj, dg)
+    lo = Vector([min(v.co[i] for v in me.vertices) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in me.vertices) for i in range(3)])
+    rng = random.Random(seed)
+    seeds = []
+    for _ in range(pieces * 50):
+        if len(seeds) == pieces:
+            break
+        p = Vector([rng.uniform(lo[i], hi[i]) for i in range(3)])
+        hit, normal, _, _ = tree.find_nearest(p)
+        if hit is not None and (hit - p).dot(normal) > 0:  # behind the nearest surface = inside
+            seeds.append(p)
+    mats = [s.material for s in obj.material_slots] or [mat.pbr(f"M_{obj.name}", (0.8, 0.8, 0.8, 1))]
+    cut_mat = mat.pbr(f"M_{obj.name.removeprefix('SM_')}_Inside", (*inside, 1), roughness=0.9)
+    out = []
+    for i, p in enumerate(seeds):
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        for j, q in enumerate(seeds):
+            if i == j or not bm.verts:
+                continue
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(p + q) / 2,
+                                   plane_no=(q - p).normalized(), clear_outer=True)
+            holes = [e for e in bm.edges if e.is_boundary]
+            if holes:
+                for f in bmesh.ops.holes_fill(bm, edges=holes, sides=0)["faces"]:
+                    f.material_index = len(mats)
+        if len(bm.faces) < 4:
+            bm.free()
+            continue
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+        bmesh.ops.translate(bm, verts=bm.verts[:], vec=-c)
+        piece = bpy.data.meshes.new(f"{obj.name}_Piece_{len(out) + 1:02d}")
+        bm.to_mesh(piece)
+        bm.free()
+        for m in mats + [cut_mat]:
+            piece.materials.append(m)
+        o = bpy.data.objects.new(piece.name, piece)
+        for col in obj.users_collection:
+            col.objects.link(o)
+        o.matrix_world = obj.matrix_world.copy()
+        o.location = obj.matrix_world @ c
+        out.append(o)
+    bpy.data.meshes.remove(me)
+    obj.hide_set(True)
+    obj.hide_render = True
+    return out

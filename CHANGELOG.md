@@ -4,6 +4,12 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Destruction: `draco.mesh.fracture(obj, pieces)` makes convex Voronoi chunks with an inside material,
+  `draco.physics.drop(chunks)` bakes a rigid-body fall to keyframes, and `draco.physics.rigidbody(chunks, mass)` tags them
+  for Unity. The import script (now v3) adds a Rigidbody and a convex MeshCollider. In Unity 6000.3, the baked
+  crate imported with one clip animating all 8 pieces (y 3.38 -> 0.27, as in Blender). The live one imported with 8
+  Rigidbodies and convex colliders and fell to the ground under Unity physics. `unity_fbx` now exports custom
+  properties. (#38, #63)
 - `draco.make.kit(grid=2)` and `draco.scene.snap(objs, grid)`: floor, wall, door, window and post pieces with pivots that
   tile with no gaps. A 3x2 room placed with up to 0.4 m and 20° of error snapped back with zero gaps along every
   wall line. (#44)

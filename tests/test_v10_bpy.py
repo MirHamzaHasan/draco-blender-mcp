@@ -684,3 +684,33 @@ print(sorted({(round(span(o, 0)[0], 3), round(span(o, 1)[0], 3)) for o in fl}) =
     assert lines[0] == "snapped 26 to a 2.0 m grid, 90 deg turns", out
     assert lines[1] == "7 {0.0} 5 {0.0}", out  # south: 4 posts + 3 walls, west: 3 + 2, all touching exactly
     assert lines[2] == "True", out  # floors exactly on their cells
+
+
+def test_fracture_drop_and_unity_rigidbody_tags(tmp_path):
+    out = run(f"""
+import bmesh
+draco.scene.clear()
+s = bpy.context.scene; s.frame_set(1)
+c = draco.make.crate(seed=1); c.location = (0, 0, 3)
+bpy.context.view_layer.update()
+bm = bmesh.new(); bm.from_mesh(c.data); vol0 = bm.calc_volume()
+p = draco.mesh.fracture(c, pieces=6, seed=2)
+vols = []
+for o in p:
+    bm = bmesh.new(); bm.from_mesh(o.data); vols.append(bm.calc_volume(signed=True))
+print(len(p), abs(sum(vols) - vol0) < 1e-4, all(v > 0 for v in vols), c.hide_render, p[0].material_slots[-1].material.name)
+print(draco.physics.drop(p, frames=36), s.frame_end)
+s.frame_set(1); z0 = min(o.location.z for o in p); s.frame_set(37); z1 = [o.matrix_world.translation.z for o in p]
+print(z0 > 2, max(z1) < 1.5, min(z1) > -0.05, s.rigidbody_world is None, 'DracoFloor' in bpy.data.objects)
+print(draco.physics.rigidbody(p, mass=2.5))
+draco.export.unity_fbx(r"{tmp_path / 'c.fbx'}", p, animations=True)
+draco.scene.clear()
+bpy.ops.import_scene.fbx(filepath=r"{tmp_path / 'c.fbx'}")
+imp = [o for o in bpy.data.objects if '_Piece_' in o.name]
+print(len(imp), sum(1 for o in imp if o.animation_data and o.animation_data.action), {{round(o.get('unity_rigidbody', 0), 1) for o in imp}})
+""", timeout=180)
+    lines = [ln for ln in out.splitlines() if not ln.startswith("FBX version")]
+    assert lines[0] == "6 True True True M_Crate_1_Inside", out  # pieces add up to the crate, closed, outward
+    assert lines[1] == "6 objects dropped and baked over frames 1-37 37", out  # scene range = the drop, for FBX
+    assert lines[2] == "True True True True False", out  # fell, rests on the floor, simulation cleaned up
+    assert lines[4] == "6 6 {2.5}", out  # FBX keeps every piece, its fall and the Unity rigidbody tag

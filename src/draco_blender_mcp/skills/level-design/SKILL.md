@@ -67,6 +67,15 @@ Export an area at openstreetmap.org (Export > .osm file), then `draco.make.osm("
 their `height` tag or `building:levels` x 3 m (`default_height=6` otherwise), roads as asphalt `sweep` strips sized by
 type. Metres around the data's centre, +Y north. Good for a few city blocks; bigger areas drift (flat projection).
 
+## Destruction
+
+`chunks = draco.mesh.fracture(crate, pieces=10, seed=0)` cuts any mesh into convex Voronoi chunks that add up to the
+original. Cut faces get an `_Inside` material, each chunk's origin is at its centre, and the original is hidden. Then:
+- Baked fall (cutscenes, cheap mobile): `draco.physics.drop(chunks, frames=72)` simulates rigid bodies onto z=0 from
+  the current frame and bakes keyframes. Export with `unity_fbx(path, chunks, animations=True)`.
+- Live in Unity: `draco.physics.rigidbody(chunks, mass=1)`, then export. With `draco.export.unity_setup(project)`
+  each chunk imports with a Rigidbody and a convex MeshCollider. Keep it to about 20 chunks on phones.
+
 ## Lighting and camera
 
 - Poly Haven HDRI for ambient light (`draco.assets.polyhaven(id, "hdris")`), strength 0.5–1.5,

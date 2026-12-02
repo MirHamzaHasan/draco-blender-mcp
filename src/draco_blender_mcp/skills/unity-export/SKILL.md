@@ -22,6 +22,8 @@ Group from these suffixes). Colliders `Name_Collider` (Unity) or `UCX_Name_00` (
 - `draco.mesh.lod(obj, ratios=(1, 0.5, 0.25))` makes `_LOD0.._LOD2` copies.
 - `draco.mesh.collider(obj)` adds a box collider child; `kind="convex"` for a hull.
   In Unity, use it as a MeshCollider and turn its renderer off.
+- `draco.physics.rigidbody(objs, mass)`: the Draco import script adds a Rigidbody and a convex MeshCollider (FBX custom
+  property `unity_rigidbody`).
 - `draco.mesh.lightmap_uv(obj)` adds the second UV map Unity uses for baked lighting
   (or tick "Generate Lightmap UVs" in the import settings instead).
 
