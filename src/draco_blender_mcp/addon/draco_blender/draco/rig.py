@@ -25,8 +25,9 @@ _SPINE = [
 ]
 
 
-def _layout(H, W, tpose):
-    """Joint positions (relative to the feet centre) for a humanoid of height H and half-span W."""
+def _layout(H, W, tpose, arms=None):
+    """Joint positions (relative to the feet centre) for a humanoid of height H and half-span W; `arms` are fitted
+    shoulder, elbow and fingertip per side for arms held out (T- or A-pose)."""
     bones = [(n, p, Vector((0, 0, h[2] * H)), Vector((0, 0, t[2] * H))) for n, p, h, t in _SPINE]
     hip_x, sh_x = 0.09 * H, 0.06 * H
     for side, s in (("Left", 1), ("Right", -1)):
@@ -35,13 +36,12 @@ def _layout(H, W, tpose):
         bones.append((f"{side}Foot", f"{side}Leg", Vector((s * hip_x, 0.01 * H, 0.05 * H)), Vector((s * hip_x, -0.07 * H, 0.015 * H))))
         bones.append((f"{side}ToeBase", f"{side}Foot", Vector((s * hip_x, -0.07 * H, 0.015 * H)), Vector((s * hip_x, -0.11 * H, 0.015 * H))))
         z = 0.8 * H
-        bones.append((f"{side}Shoulder", "Spine2", Vector((s * 0.02 * H, 0, z)), Vector((s * 0.15 * H, 0, z))))
         if tpose:
-            reach = max(W, 0.3 * H)
-            e = 0.15 * H + (reach - 0.15 * H) * 0.5
-            hd = 0.15 * H + (reach - 0.15 * H) * 0.88
-            pts = [Vector((s * 0.15 * H, 0, z)), Vector((s * e, 0.005 * H, z)), Vector((s * hd, 0, z)), Vector((s * reach, 0, z))]
-        else:
+            a, tip = Vector((s * 0.15 * H, 0, z)), Vector((s * max(W, 0.3 * H), 0, z))
+            a, e, tip = arms[s] if arms else (a, a.lerp(tip, 0.5), tip)
+            pts = [a, e + Vector((0, 0.005 * H, 0)), e.lerp(tip, 0.76), tip]
+        bones.append((f"{side}Shoulder", "Spine2", Vector((s * 0.02 * H, 0, z)), pts[0] if tpose else Vector((s * 0.15 * H, 0, z))))
+        if not tpose:
             x = s * max(W - 0.04 * H, 0.17 * H)
             pts = [Vector((s * 0.17 * H, 0, z - 0.02 * H)), Vector((x, 0.01 * H, 0.62 * H)), Vector((x, 0, 0.47 * H)), Vector((x, 0, 0.4 * H))]
         for n, (a, b) in zip(("Arm", "ForeArm", "Hand"), zip(pts, pts[1:])):
@@ -53,6 +53,35 @@ def _dist_to_segment(p, a, b):
     ab = b - a
     t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-12)))
     return (a + ab * t - p).length
+
+
+def _arm_lines(pts, H):
+    """Shoulder, elbow and fingertip per side, fitted to the vertices out past the torso; None if the arms aren't out."""
+    import numpy as np
+
+    pts = np.array(pts)
+    out = {}
+    for s in (1, -1):
+        q = pts[(s * pts[:, 0] > 0.17 * H) & (pts[:, 2] > 0.45 * H)]
+        if len(q) < 8:
+            return None
+        c = q.mean(0)
+        d = np.linalg.svd(q - c, full_matrices=False)[2][0]
+        d = d if d[0] * s > 0 else -d
+        if d[0] * s < 0.5:  # steeper than 60 degrees: not held out, use the proportional layout
+            return None
+        t = (q - c) @ d
+        lo, hi = t.min(), t.max()
+        # shoulder and elbow from slices of the arm itself (arms bend and angle forward), fingertip at the far end
+        def at(f):  # blocky arms have few vertices: fall back to the fitted line
+            k = q[np.abs(t - (lo + f * (hi - lo))) <= 0.06 * (hi - lo)]
+            return Vector(k.mean(0) if len(k) >= 3 else c + d * (lo + f * (hi - lo)))
+
+        a, e = at(0.03), at(0.5)
+        # shoulder pivot where it always was (x 0.15 H, centred in y), at the height the upper arm points to
+        z = a.z + (e.z - a.z) * (0.15 * H * s - a.x) / (e.x - a.x)
+        out[s] = (Vector((0.15 * H * s, 0, z)), e, Vector(c + d * hi))
+    return out
 
 
 def _islands(me):
@@ -98,7 +127,10 @@ def humanoid(obj, name=None, tpose=None, weights=None):
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    layout = _layout(H, W, tpose)
+    arms = _arm_lines([v - base for v in ws], H) if tpose else None
+    # how far the rest arms already droop below horizontal (A-pose); clips hang them by the rest of the way
+    rig["draco_arm_drop"] = (sum(math.degrees(math.atan2(a.z - t.z, abs(t.x - a.x))) for a, _, t in arms.values()) / 2) if arms else 0.0
+    layout = _layout(H, W, tpose, arms)
     with quiet():
         bpy.ops.object.mode_set(mode="EDIT")
         eb = arm.edit_bones
@@ -299,9 +331,16 @@ def _rot(axis, deg):
     return Quaternion(Vector(axis), math.radians(deg))
 
 
-def _elbow(sgn, deg, tpose):
-    """Bend the forearm forward: about Z for T-pose arms (along X), about X for arms hanging down."""
-    return _rot((0, 0, 1), -deg * sgn) if tpose else _rot((1, 0, 0), -deg)
+def _hang(rig):
+    """Degrees about Y that bring a rig's rest arms down to the sides (0 for arms already down)."""
+    return 72 - rig.get("draco_arm_drop", 0.0) if rig.get("draco_tpose", True) else 0.0
+
+
+def _elbow(sgn, deg, tpose, drop=0.0):
+    """Bend the forearm forward: about the axis across a held-out arm (Z for a level T-pose arm), about X for arms
+    hanging down."""
+    d = math.radians(drop)
+    return _rot((-math.sin(d), 0, -sgn * math.cos(d)), deg) if tpose else _rot((1, 0, 0), -deg)
 
 
 def _leg_ik(rig, side, hip, target):
@@ -370,8 +409,8 @@ def _gait(rig, label, frames, stride, lift, stance, lean, elbow, root_motion):
         s = math.sin(ph * 2 * math.pi)
         arm = 22 * stride * s
         for sd, sgn, swing in (("Left", 1, -arm), ("Right", -1, arm)):
-            _key(rig, f"{sd}Arm", f, _rot(X, swing) @ (_rot(Y, 72 * sgn) if down else Quaternion()))
-            _key(rig, f"{sd}ForeArm", f, _elbow(sgn, elbow + 10 * max(0, -s * sgn), down))
+            _key(rig, f"{sd}Arm", f, _rot(X, swing) @ _rot(Y, _hang(rig) * sgn))
+            _key(rig, f"{sd}ForeArm", f, _elbow(sgn, elbow + 10 * max(0, -s * sgn), down, rig.get("draco_arm_drop", 0.0)))
         _key(rig, "Spine1", f, _rot(X, lean) @ _rot(Z, -6 * s))
     for fc in _fcurves(rig):
         m = fc.modifiers.new("CYCLES")
@@ -407,7 +446,7 @@ def _clip(rig, label, frames, poses):
             v = pose.get(b, Quaternion())
             q, loc = v if isinstance(v, tuple) else (v, None)
             if b in ("LeftArm", "RightArm") and down:  # T-pose rigs: arms hang at the sides unless posed
-                q = q @ _rot((0, 1, 0), 72 if b == "LeftArm" else -72)
+                q = q @ _rot((0, 1, 0), _hang(rig) if b == "LeftArm" else -_hang(rig))
             _key(rig, b, f, q, loc=tuple(x * H for x in (loc or (0, 0, 0))))
     for fc in _fcurves(rig):
         for k in fc.keyframe_points:
@@ -473,8 +512,8 @@ def idle(rig, frames=60):
         _key(rig, "Head", f, _rot(X, 2 * b) @ _rot(Z, 3 * b))
         _key(rig, "Hips", f, _rot(Y, 1.5 * b), loc=(0, 0, -0.006 * H * b))
         for side, sgn in (("Left", 1), ("Right", -1)):
-            _key(rig, f"{side}Arm", f, (_rot(Y, (75 - 3 * b) * sgn) if down else _rot(X, 3 * b)))
-            _key(rig, f"{side}ForeArm", f, _elbow(sgn, 10 + 5 * b, down))
+            _key(rig, f"{side}Arm", f, (_rot(Y, (_hang(rig) + 3 - 3 * b) * sgn) if down else _rot(X, 3 * b)))
+            _key(rig, f"{side}ForeArm", f, _elbow(sgn, 10 + 5 * b, down, rig.get("draco_arm_drop", 0.0)))
     _loop(rig, frames)
     return f"{rig.animation_data.action.name}: {frames} frames, loops"
 

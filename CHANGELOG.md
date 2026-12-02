@@ -40,6 +40,10 @@ with root motion, clip tools, and a Unity import that now builds a valid Humanoi
   armature node as Hips and missed the hands, so the avatar failed and no clips imported. Checked in Unity
   6000.3 batch mode: avatar valid, Walk/Idle loop, Jump doesn't, Footstep events land at 0.33 s and 1.00 s.
 - Each `SK_Name@Clip.fbx` now has its own length; before, every clip took the scene's frame range.
+- `draco.rig.humanoid` on A-pose meshes: arm bones are fitted to the arms (shoulder height, elbow, fingertip from
+  the vertices) instead of laid level at 0.8 of the height, which left a smooth A-pose character's arms with no arm
+  weights. Clips hang the arms by what's left of 72 degrees and bend elbows across the actual arm. Checked on
+  CesiumMan (CC BY 4.0): elbows at 100 degrees and a raised knee hold their shape.
 
 ## 0.8.0 (2026-12-02)
 

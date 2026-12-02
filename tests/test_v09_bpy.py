@@ -304,3 +304,43 @@ rest = r.data.bones[P+'LeftFoot'].head_local.z; print(round(rest, 3))
     assert f3[0] > 0.2 and f3[1] > 0.2, out  # arms up: hands above the head
     assert abs(f1[2] - rest) < 0.01 and abs(f1[3] - rest) < 0.01, out  # standing: both feet on the ground
     assert abs(f4[2] - rest) < 0.01 and f4[3] > rest + 0.3 and f4[4] < -0.2, out  # knee up: right foot up and forward
+
+
+def test_humanoid_fits_a_pose_arms():
+    # a smooth-ish figure (1.8 m) with arms 35 degrees below horizontal: the arm bones must run inside the arms
+    out = run("""
+import math, bmesh
+from mathutils import Matrix, Vector
+bm = bmesh.new()
+def part(size, at, rot=Matrix()):
+    m = Matrix.Translation(at) @ rot.to_4x4() @ Matrix.Diagonal((*size, 1))
+    bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+part((0.36, 0.22, 0.6), (0, 0, 1.15)); part((0.24, 0.24, 0.26), (0, 0, 1.65))
+for s in (1, -1):
+    part((0.13, 0.14, 0.85), (s * 0.1, 0, 0.43))
+    ang = math.radians(35)
+    d = Vector((s * math.cos(ang), 0, -math.sin(ang)))
+    root = Vector((s * 0.2, 0, 1.38))
+    part((0.62, 0.09, 0.09), root + d * 0.31, Matrix.Rotation(s * ang, 3, 'Y'))
+bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=6, use_grid_fill=True)  # dense like a real mesh
+me = bpy.data.meshes.new('SM_APose'); bm.to_mesh(me); bm.free()
+o = bpy.data.objects.new('SM_APose', me); bpy.context.scene.collection.objects.link(o)
+print(draco.rig.humanoid(o, weights='nearest'))
+r = bpy.data.objects['SK_APose']; P = 'mixamorig:'
+print(round(r['draco_arm_drop'], 1))
+for b in ('LeftForeArm', 'LeftHand', 'RightForeArm'):
+    h = r.data.bones[P + b].head_local
+    s = 1 if b.startswith('Left') else -1
+    root = Vector((s * 0.2, 0, 1.38)); d = Vector((s * math.cos(math.radians(35)), 0, -math.sin(math.radians(35))))
+    print(b, round(((h - root) - d * (h - root).dot(d)).length, 3))
+draco.rig.walk(r); bpy.context.scene.frame_set(1)
+hand = r.matrix_world @ r.pose.bones[P + 'LeftHand'].head
+print('hand', round(hand.x, 2), round(hand.z, 2))
+""")
+    lines = out.splitlines()
+    assert "T-pose" in lines[0], out  # arms held out
+    assert 28 < float(lines[1]) < 42, out  # measured droop
+    for l in lines[2:5]:
+        assert float(l.split()[1]) < 0.05, out  # joints on the arm's axis
+    x, z = (float(v) for v in lines[5].split()[1:])
+    assert 0.3 < x < 0.5 and z < 1.0, out  # walk hangs the arms 72 degrees down like a T-pose rig, not across the body

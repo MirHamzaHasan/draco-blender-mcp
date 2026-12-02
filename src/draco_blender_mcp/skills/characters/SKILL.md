@@ -18,7 +18,8 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
 ## Your own mesh
 
 - Stand it upright on the ground, facing -Y (Blender's front view looks at its face).
-  T-pose or A-pose both work; `humanoid` measures the mesh and fits the joints to it.
+  T-pose or A-pose both work; `humanoid` measures the mesh and fits the joints to it (held-out arms are fitted
+  to the arm vertices, so the elbow lands on the elbow).
 - `draco.rig.humanoid(obj)` builds the skeleton, parents the mesh with automatic weights, and gives any
   vertex the automatic weights missed to its nearest bone, so nothing is left behind.
 - Check the bends with `draco.snap.sheet()` on a few frames of `walk`. Bad deformation is almost always

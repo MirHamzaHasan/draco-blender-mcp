@@ -136,6 +136,9 @@ Textures: T_Palette.png
 <p align="center"><img src="assets/v09-unity-walk.jpg" alt="Inside Unity 6000.3: five copies of the blocky character, each posed by the imported Humanoid walk clip at a different time" width="820"></p>
 <p align="center"><sub>In Unity 6000.3: <code>to_unity</code> output imported, the import script compiled with no warnings, the avatar valid Humanoid, and the <code>@Walk</code> clip posing the character at five points in the cycle.</sub></p>
 
+<p align="center"><img src="assets/v09-smooth-weights.jpg" alt="A smooth single-mesh character rigged with automatic weights: four walk frames from the side, then elbows bent 100 degrees and a knee raised, without collapsing" width="820"></p>
+<p align="center"><sub>A smooth, artist-made mesh (A-pose arms) rigged with <code>humanoid(weights="auto")</code>: the walk, then elbows at 100° and a knee raised. Model: CesiumMan by Cesium, CC BY 4.0, from the Khronos glTF Sample Assets.</sub></p>
+
 <p align="center"><img src="assets/v05-lineup.jpg" alt="Every generator: house 80 tris, round tree 44, pine 66, rock 80, crate 108, fence 84, vehicle 220, character 168" width="820"></p>
 
 <p align="center"><img src="assets/v05-bake-maps.jpg" alt="What baking writes: a 2048px atlas of 20 house meshes, a roof colour map and a roof normal map" width="820"></p>
@@ -348,6 +351,7 @@ The house itself lives in `bench/house.py`.
 | Same prompt from Claude Code | Blender 5.2.1 on macOS | Worked; before the v0.2 snapshot fix it took 7 calls because of empty screenshots |
 | Token use against upstream 2.3.4 | `bench/bench.py`, Blender 5.3 | 93% fewer tokens, 4 calls instead of 9 (v0.3, with the skill list) |
 | Unity import: `to_unity` output, the import script, Humanoid avatar, clips | Unity 6000.3 on macOS, batch mode | Script compiles with no warnings; avatar valid; Walk and Idle loop, Jump doesn't; root-motion walk 0.87 m/s; Footstep events at 0.33 s and 1.00 s. Found 2 bugs (auto-mapping missed the hands, clips took the scene length), fixed in 0.9.0 |
+| Automatic weights on a smooth, artist-made character (CesiumMan, 4.7k tris, A-pose) | Blender `bpy` | Elbows and knees bend without collapsing; found that A-pose arms got bones 0.3 m above the arms, fixed in 0.9.0 |
 | Mocap from video | Blender `bpy`, MediaPipe 1.2.3 | A 5 s CC jumping-jacks clip: 150/150 frames tracked, the rig's arms and legs match the person frame by frame |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 9 skills, 62 helpers, 140 links |
 
