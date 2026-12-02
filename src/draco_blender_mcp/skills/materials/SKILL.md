@@ -22,6 +22,14 @@ description: PBR materials that survive Blender versions - believable values, te
 Keep base colours between ~0.02 and 0.9: nothing real is pure black or white.
 Emission: `draco.mat.pbr("Lamp", (1, 0.9, 0.7), emission=(1, 0.8, 0.5), strength=5)`.
 
+## Material library (across projects)
+
+`draco.mat.save_to_library([m1, "M_Brick"])` writes each material to `~/.draco-blender-mcp/materials/<name>.blend`,
+marked as an asset (`folder=` for a team share). In any later project, `m = draco.mat.from_library("M_Brick")`
+appends it (or reuses the copy already in the file), and `draco.mat.from_library()` lists what's saved. To drag them
+from the Asset Browser, add the folder under Preferences > File Paths > Asset Libraries. Image textures are stored
+as absolute paths: pack them (`bpy.ops.file.pack_all()`) before saving if the library moves to another machine.
+
 ## Procedural presets (no image files)
 
 `draco.mat.preset("Walls", "brick")` builds a textured material from Blender's own texture nodes:

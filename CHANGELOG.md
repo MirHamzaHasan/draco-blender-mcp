@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Material library: `draco.mat.save_to_library(materials)` saves each material as an asset in its own .blend, and
+  `draco.mat.from_library(name)` appends it into any file. A material saved from one Blender 5.2 session loaded in a
+  fresh factory-startup session with its asset flag and exact values. (#56)
 - Archviz: `draco.make.building(rooms, furnish=True)` furnishes rooms by name (bed, living, kitchen, office, bath),
   and `draco.make.furniture(kind)` builds single pieces. A 4-room plan rendered with `render.product(pitch=55)` as a
   furnished dollhouse view, and every piece stays inside its room. (#73)

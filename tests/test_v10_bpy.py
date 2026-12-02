@@ -788,3 +788,25 @@ except ValueError as e:
     lines = out.splitlines()
     assert lines[0] == "9 True 5", out  # sofa+table, table+4 chairs, bed+nightstand, nothing in the hall; 4 shared + front door
     assert lines[1].startswith("furniture kinds: bed, nightstand"), out
+
+
+def test_material_library_round_trip(tmp_path):
+    lib = str(tmp_path / "lib")
+    out = run(f"""
+m = draco.mat.pbr("M_Lib Steel", (0.4, 0.42, 0.45, 1), metallic=1.0, roughness=0.3)
+print(draco.mat.save_to_library(m, folder={lib!r}), m.asset_data is None)
+bpy.data.materials.remove(m)  # as in a new project
+m = draco.mat.from_library("M_Lib Steel", folder={lib!r})
+b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+print(m.name, m.asset_data is not None, b.inputs["Metallic"].default_value, m is draco.mat.from_library("M_Lib Steel", folder={lib!r}))
+print(draco.mat.from_library(folder={lib!r}))
+try:
+    draco.mat.from_library("M_Nope", folder={lib!r})
+except FileNotFoundError as e:
+    print(str(e).split(";")[0].startswith("no material 'M_Nope'"))
+""")
+    lines = out.splitlines()
+    assert lines[0] == f"1 material(s) -> {lib} True", out  # the open file's material is not left marked as an asset
+    assert lines[1] == "M_Lib Steel True 1.0 True", out
+    assert lines[2] == "['M_Lib_Steel']", out
+    assert lines[3] == "True", out

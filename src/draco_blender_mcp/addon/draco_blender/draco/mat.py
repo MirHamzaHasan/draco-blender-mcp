@@ -1,5 +1,8 @@
 """Materials: quick PBR, assignment, mobile-friendly checks."""
 
+import os
+import re
+
 import bpy
 
 
@@ -608,3 +611,45 @@ def vertex_ao(objects, distance=1.0, samples=64, gradient=0.3, name="AO"):
             nt.links.new(ca.outputs["Color"], mix.inputs["B"])
             nt.links.new(mix.outputs["Result"], base)
     return f"{len(objs)} meshes: AO (distance {distance} m) x height gradient baked into colour attribute '{name}'"
+
+
+LIBRARY = os.path.expanduser("~/.draco-blender-mcp/materials")
+
+
+def _lib_file(name, folder):
+    return os.path.join(os.path.abspath(folder or LIBRARY), re.sub(r"[^\w.-]", "_", name) + ".blend")
+
+
+def save_to_library(materials, folder=None):
+    """Save materials (names or objects) to a library folder, one .blend each, marked as assets. Add the folder in
+    Preferences > File Paths > Asset Libraries to drag them from the Asset Browser, or use from_library(name)."""
+    if isinstance(materials, (str, bpy.types.Material)):
+        materials = [materials]
+    out = []
+    for m in materials:
+        m = bpy.data.materials[m] if isinstance(m, str) else m
+        path = _lib_file(m.name, folder)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        was_asset = m.asset_data is not None
+        m.asset_mark()
+        # shortcut: image textures are stored as absolute paths, not packed; pack first if the library must travel
+        bpy.data.libraries.write(path, {m}, path_remap="ABSOLUTE", fake_user=True)
+        if not was_asset:
+            m.asset_clear()
+        out.append(path)
+    return f"{len(out)} material(s) -> {os.path.dirname(out[0]) if out else folder or LIBRARY}"
+
+
+def from_library(name=None, folder=None):
+    """A material from the library, appended into this file (reused if already here). No name: the saved names."""
+    if name is None:
+        d = os.path.abspath(folder or LIBRARY)
+        return sorted(f[:-6] for f in os.listdir(d) if f.endswith(".blend")) if os.path.isdir(d) else []
+    if name in bpy.data.materials and bpy.data.materials[name].library is None:
+        return bpy.data.materials[name]
+    path = _lib_file(name, folder)
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"no material '{name}' in {os.path.dirname(path)}; saved: {from_library(None, folder)}")
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.materials = [n for n in src.materials if n == name] or src.materials[:1]
+    return dst.materials[0]
