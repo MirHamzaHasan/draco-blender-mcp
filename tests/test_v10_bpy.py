@@ -175,3 +175,22 @@ print(j.result(wait=120)); print(j.log(200))
     assert job._progress() == (1.5 / 4, ", frame 2/4")
     log.write_text(f"DRACO_FRAME 1 1 1 1\nDRACO_SAMPLES 8/16 {time.time() - 5:.2f} 10\n")
     assert abs(job.progress() - 0.75) < 0.02  # half done, then half of Cycles' 10 s ETA has passed
+
+
+def test_unreal_fbx_ucx_siblings_in_centimeters(tmp_path):
+    fbx = tmp_path / "props.fbx"
+    out = run(f"""
+draco.scene.clear()
+c = draco.make.crate(seed=1, name='SM_Crate'); c.location = (2, 1, 0)
+print(draco.export.unreal_fbx(r"{fbx}", [c]))
+print(bpy.data.objects['UCX_SM_Crate_00'].parent.name)
+draco.scene.clear(); bpy.ops.import_scene.fbx(filepath=r"{fbx}")
+print(sorted((o.name, o.parent and o.parent.name, tuple(round(v, 3) for v in o.matrix_world.translation)) for o in bpy.data.objects))
+""")
+    lines = [l for l in out.splitlines() if not l.startswith("FBX version")]
+    assert "(2 objects" in lines[0] and lines[1] == "SM_Crate", out  # scene keeps the collider parented
+    assert lines[2] == "[('SM_Crate', None, (2.0, 1.0, 0.0)), ('UCX_SM_Crate_00', None, (2.0, 1.0, 0.0))]", out
+    import struct
+    data = fbx.read_bytes()
+    i = data.index(b"UnitScaleFactor")
+    assert struct.pack("<d", 100.0) in data[i:i + 60]  # centimeters, what Unreal expects

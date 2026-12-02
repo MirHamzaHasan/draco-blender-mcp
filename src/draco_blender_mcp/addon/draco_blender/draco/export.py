@@ -58,6 +58,44 @@ def unity_fbx(path, objects=None, apply_modifiers=True, animations=False, path_m
     return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
 
 
+def unreal_fbx(path, objects=None, collision="box", apply_modifiers=True):
+    """FBX for Unreal: cm units at scale 1, face smoothing, a UCX_ collider per mesh (box/convex/None) exported beside it."""
+    from . import mesh
+
+    objs = _resolve(objects)
+    if collision:
+        for o in [o for o in objs if o.type == "MESH" and not o.name.startswith("UCX_")]:
+            if not any(c.name.startswith(f"UCX_{o.name}_") for c in o.children):
+                mesh.collider(o, kind=collision, prefix="UCX_")
+    names = _select(objs)
+    # Unreal reads UCX_ meshes as siblings of their render mesh, so unparent them for the export only
+    ucx = [(c, c.parent, c.matrix_world.copy()) for c in map(bpy.data.objects.get, names) if c.name.startswith("UCX_") and c.parent]
+    for c, _, m in ucx:
+        c.parent = None
+        c.matrix_world = m
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    try:
+        with quiet():
+            bpy.ops.export_scene.fbx(
+                filepath=path,
+                use_selection=True,
+                apply_scale_options="FBX_SCALE_UNITS",
+                apply_unit_scale=True,
+                use_mesh_modifiers=apply_modifiers,
+                mesh_smooth_type="FACE",
+                add_leaf_bones=False,
+                use_armature_deform_only=True,
+                bake_anim=any(bpy.data.objects[n].type == "ARMATURE" for n in names),
+                path_mode="COPY",
+            )
+    finally:
+        for c, parent, m in ucx:
+            c.parent = parent
+            c.matrix_parent_inverse = parent.matrix_world.inverted()
+            c.matrix_world = m
+    # shortcut: checked by re-import in Blender only; no Unreal here to confirm a warning-free import
+    return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
+
 def glb(path, objects=None, apply_modifiers=True, draco_compression=False):
     """Export GLB (glTF binary) with materials; optional Draco mesh compression for web/WebGL."""
     objs = _resolve(objects)

@@ -21,6 +21,9 @@ Each release lists what changed and how it was tested.
 - `draco.export.usd(path)`: USD or, for a `.usdz` path, USDZ with textures packed in. Y up, meters,
   UsdPreviewSurface materials, armature and animation. A house and a walking rigged character both pass
   `usdchecker --arkit`, and SceneKit draws them upright with their materials, the character mid-stride. (#31)
+- `draco.export.unreal_fbx(path)`: FBX for Unreal, with a `UCX_` collider per mesh exported beside it,
+  centimetres at scale 1 (UnitScaleFactor 100), and face smoothing. A Blender round trip keeps positions,
+  sizes and sibling colliders; it has not been imported into Unreal yet (#29 stays open for that).
 - Render jobs report progress again: Blender 5.x prints no sample lines in background mode, so jobs now read
   samples and frames from render handlers, and between Cycles' bursty updates they move along Cycles' own
   time estimate. `status()` reads like `running 51%, frame 3/4 (13s)`. In Blender 5.2.1, a 4-frame 720p job

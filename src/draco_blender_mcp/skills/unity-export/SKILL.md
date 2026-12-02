@@ -51,6 +51,9 @@ medium mesh compression. Bake procedural materials first (materials skill).
 - Apple (AR Quick Look, Vision Pro), Omniverse, film: `draco.export.usd("hero.usdz", objs)`. A `.usdz`
   path packs textures; `.usd`/`.usda`/`.usdc` writes plain USD. Y up, meters, UsdPreviewSurface
   materials, armature and animation included. Check with `usdchecker --arkit file.usdz` if installed.
+- Unreal: `draco.export.unreal_fbx(path, objs, collision="box")` adds a `UCX_Name_00` collider to each mesh
+  without one ("convex" for a hull, None for none) and exports it beside its mesh, in centimetres at
+  scale 1 with face smoothing. Nanite needs nothing special at export: tick it on import.
 - Other engines: `draco.export.glb(path, draco_compression=True)`.
 
 ## In Unity
