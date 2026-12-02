@@ -425,6 +425,50 @@ def idle(rig, frames=60):
     return f"{rig.animation_data.action.name}: {frames} frames, loops"
 
 
+def spring(rig, bones, stiffness=0.15, damping=0.4, start=None, end=None):
+    """Secondary motion baked to keys: tails, hair, antennae, jiggle. `bones` is a list of bone names or one name
+    (that bone and its child chain). Each tip springs toward where it would be if rigid, so it lags and settles."""
+    rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
+    sc = bpy.context.scene
+    start, end = start or sc.frame_start, end or sc.frame_end
+    if isinstance(bones, str):
+        chain, b = [], rig.pose.bones[bones]
+        while b is not None:
+            chain.append(b)
+            b = b.children[0] if b.children else None
+    else:
+        chain = [rig.pose.bones[n] for n in bones]
+    if rig.animation_data is None or rig.animation_data.action is None:
+        _start_action(rig, "Spring")
+    for fc in _fcurves(rig):  # redo from scratch: drop earlier keys on the chain
+        if any(f'"{pb.name}"' in fc.data_path for pb in chain):
+            fc.keyframe_points.clear()
+    for pb in chain:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    mw = rig.matrix_world
+    tip, prev = {}, {}
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        for pb in chain:
+            pb.rotation_quaternion = (1, 0, 0, 0)
+            bpy.context.view_layer.update()
+            head, rigid = mw @ pb.head, mw @ pb.tail  # rigid: where the tip would be with no lag
+            if pb.name not in tip:
+                tip[pb.name] = prev[pb.name] = rigid.copy()
+            p, q = tip[pb.name], prev[pb.name]
+            # shortcut: stiffness and damping are per frame, so 60 fps springs feel stiffer than 24 fps; scale by fps if it matters
+            new = p + (p - q) * (1 - damping) + (rigid - p) * stiffness
+            new = head + (new - head).normalized() * (rigid - head).length  # bones don't stretch
+            prev[pb.name], tip[pb.name] = p, new
+            world = (rigid - head).rotation_difference(new - head)
+            m = (mw @ pb.matrix).to_quaternion()
+            pb.rotation_quaternion = m.inverted() @ world @ m
+            pb.keyframe_insert("rotation_quaternion", frame=f)
+    sc.frame_set(start)
+    return f"{rig.name}: spring on {', '.join(pb.name for pb in chain)} baked, frames {start}-{end}"
+
+
 # --- retargeting ----------------------------------------------------------------------------------
 
 def _short(n):

@@ -16,6 +16,8 @@ Each release lists what changed and how it was tested.
 - `draco.face.lipsync(mesh, wav)`: Rhubarb Lip Sync visemes when installed, otherwise mouth opening from loudness,
   held between changes so silences stay shut. Checked on a macOS `say` voice line (mouth shuts in the pauses) and
   with a stand-in Rhubarb; not yet run against the real Rhubarb binary. (#22)
+- `draco.rig.spring(rig, "Tail1")`: spring-bone secondary motion baked to rotation keys. A 4-bone tail on a body
+  that runs 2 m and stops trails by 0.9 m, swings past and settles within 2 cm by frame 70. (#24)
 
 ## 0.8.0 (2026-12-02)
 

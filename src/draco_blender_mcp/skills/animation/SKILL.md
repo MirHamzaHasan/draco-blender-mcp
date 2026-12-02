@@ -40,6 +40,13 @@ Easing per key: `kp.interpolation = "BEZIER"`; `"LINEAR"` for constant motion (w
 - Push finished actions to NLA strips to keep several clips on one object.
 - Feel: anticipation before big moves, overshoot and settle after, secondary parts offset 2–4 frames.
 
+## Secondary motion (tails, hair, jiggle)
+
+Animate the body first, then `draco.rig.spring(rig, "Tail1")` bakes spring motion onto that bone and its child
+chain (or a list of bone names) over the scene range: the tip trails moves, swings past and settles. `stiffness`
+(0.15) pulls it back each frame, `damping` (0.4) takes out bounce; floppier ears and hair want 0.08 / 0.25. Keys
+are plain rotations, so they export to Unity. Run it again after changing the body animation.
+
 ## Mechanical rigs (no skinning)
 
 Doors, wheels, turrets and robots: parent rigid parts to bones or empties

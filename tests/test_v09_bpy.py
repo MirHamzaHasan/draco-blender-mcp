@@ -155,3 +155,27 @@ print(at(0.2), at(0.4, 'Mouth_Round'), at(0.6))
     assert lines[2] == "Rhubarb visemes", out
     assert lines[3].split()[1] == "1.0" or float(lines[3].split()[1]) > 0.8, out  # F = rounded lips
     assert float(lines[3].split()[2]) < 0.05, out  # A = closed
+
+
+def test_spring_tail_lags_and_settles():
+    out = run("""
+draco.scene.clear()
+arm = bpy.data.armatures.new("Fox"); rig = bpy.data.objects.new("Fox", arm); bpy.context.scene.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT")
+prev = arm.edit_bones.new("Body"); prev.head, prev.tail = (0, 0, 0.5), (0, -0.5, 0.5)
+for i in range(4):
+    b = arm.edit_bones.new(f"Tail{i + 1}"); b.head, b.tail, b.parent = (0, 0.25 * i, 0.5), (0, 0.25 * (i + 1), 0.5), prev
+    b.use_connect = i > 0; prev = b
+bpy.ops.object.mode_set(mode="OBJECT")
+sc = bpy.context.scene; sc.frame_start, sc.frame_end = 1, 90
+for f, x in ((1, 0.0), (20, 2.0)):  # runs 2 m to the side, then stops
+    rig.location.x = x; rig.keyframe_insert("location", index=0, frame=f)
+print(draco.rig.spring(rig, "Tail1"))
+def off(f):
+    sc.frame_set(f); return (rig.matrix_world @ rig.pose.bones["Tail4"].tail).x - rig.matrix_world.translation.x
+print(round(off(10), 3), round(max(off(f) for f in range(20, 50)), 3), round(max(abs(off(f)) for f in range(70, 91)), 3))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "Fox: spring on Tail1, Tail2, Tail3, Tail4 baked, frames 1-90", out
+    lag, overshoot, rest = map(float, lines[1].split())
+    assert lag < -0.3 and overshoot > 0.1 and rest < 0.02, out  # trails while moving, swings past, settles
