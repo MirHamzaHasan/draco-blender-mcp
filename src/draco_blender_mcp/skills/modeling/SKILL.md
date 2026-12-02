@@ -64,6 +64,20 @@ their backbone. Only the first model and first alternate location are read. `obj
 `obj["draco_bonds"]` hold the counts to check. `draco.make.surface("sin(r) / (r + 0.5)", size=20)` plots z = f(x, y)
 with numpy names, where `r` is the distance from the centre.
 
+## Hard surface (sci-fi props, vehicles)
+
+```python
+draco.mesh.panels(obj, margin=0.06, min_area=0.5)   # V-groove panel line inside each big face
+draco.mesh.cut(obj, cutter)                          # live boolean; move the cutter, it's a wire child
+draco.mesh.hard_surface(obj, bevel=0.005)            # bevel edges over 30 deg + weighted normals
+```
+
+Order: `panels`, then `cut`s, then `hard_surface` (cuts added later still go under its bevel). Flat faces then
+shade exactly flat, also after FBX export, so there are no smears around holes or grooves. Mirror and
+array are plain modifiers (`obj.modifiers.new("Mirror", "MIRROR")`); add them before `hard_surface`. For
+hand-picked bevels instead of the angle limit, set the bevel modifier's `limit_method = "WEIGHT"` and give
+edges the `bevel_weight_edge` attribute.
+
 ## bmesh recipes
 
 ```python

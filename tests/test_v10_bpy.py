@@ -978,3 +978,30 @@ print(all(abs(a - c) < 1e-5 for r1, r2 in zip(crate.matrix_world, before["SM_Cra
     assert lines[1] == "[('SM_Crate_1', 'SM_Crate_1'), ('CrateB', 'SM_Crate_1')]", out  # the copy places the crate prefab
     assert lines[2] == "2 moved, 1 added as linked copies, 1 added as empties (no prefab here)", out
     assert lines[3] == "True (-3.0, 0.0, 0.0) True (0.0, 0.0, 1.0)", out  # untouched = identical; Unity +x = Blender -x
+
+
+def test_panelled_crate_keeps_flat_shading(tmp_path):
+    fbx = tmp_path / "SM_Panel.fbx"
+    out = run(f"""
+def worst(o):
+    # largest angle error between a big flat face and its corner normals, as the renderer / FBX sees it
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh()
+    d = min((m.corner_normals[i].vector.dot(p.normal) for p in m.polygons if p.area > 0.02 for i in p.loop_indices),
+            default=1); e.to_mesh_clear(); return round(d, 4)
+draco.scene.clear()
+bpy.ops.mesh.primitive_cube_add(size=1); c = bpy.context.object; c.name = "SM_Panel"
+bpy.ops.mesh.primitive_cylinder_add(radius=0.15, depth=0.4, location=(0, 0, 0.5)); hole = bpy.context.object
+print(draco.mesh.panels(c, min_area=0.5))
+draco.mesh.cut(c, hole)
+c.data.shade_smooth(); print("plain", worst(c) < 0.99)
+print(draco.mesh.hard_surface(c))
+print("clean", worst(c), [m.type for m in c.modifiers])
+draco.export.unity_fbx({str(fbx)!r}, [c])
+draco.scene.clear(); bpy.ops.import_scene.fbx(filepath={str(fbx)!r})
+print("fbx", worst(bpy.data.objects["SM_Panel"]))
+""")
+    lines = [ln for ln in out.splitlines() if not ln.startswith("FBX version")]
+    assert lines[0] == "SM_Panel: panel lines on 6 faces"
+    assert lines[1] == "plain True"
+    assert lines[3] == "clean 1.0 ['BOOLEAN', 'BEVEL', 'WEIGHTED_NORMAL']"
+    assert lines[4] == "fbx 1.0", out

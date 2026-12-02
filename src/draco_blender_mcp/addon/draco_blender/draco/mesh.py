@@ -467,3 +467,53 @@ def fracture(obj, pieces=10, seed=0, inside=(0.35, 0.3, 0.25)):
     obj.hide_set(True)
     obj.hide_render = True
     return out
+
+
+def panels(obj, margin=0.06, width=0.008, depth=0.008, min_area=0.0):
+    """Panel lines: a V groove `margin` m inside the edge of every face larger than `min_area` m2 (sci-fi plating).
+    Run before hard_surface so the groove edges get bevelled and the panels stay flat-shaded."""
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    faces = [f for f in bm.faces if f.calc_area() > min_area]
+    for thickness, d in ((margin, 0.0), (width, -depth), (width, depth)):
+        bmesh.ops.inset_individual(bm, faces=faces, thickness=thickness, depth=d, use_even_offset=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return f"{obj.name}: panel lines on {len(faces)} faces"
+
+
+def cut(obj, cutter, mode="DIFFERENCE"):
+    """Boolean cut, kept live: `cutter` (an object, e.g. a cylinder or box placed through `obj`) becomes a hidden-in-render
+    wire child; move it to change the cut. mode "UNION" or "INTERSECT" too. bake_modifiers(obj) makes it final."""
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    cutter = bpy.data.objects[cutter] if isinstance(cutter, str) else cutter
+    m = obj.modifiers.new(f"Cut_{cutter.name}", "BOOLEAN")
+    m.object, m.operation, m.solver = cutter, mode, "EXACT"
+    cutter.display_type, cutter.hide_render = "WIRE", True
+    mw = cutter.matrix_world.copy()
+    cutter.parent = obj
+    cutter.matrix_world = mw
+    # keep the bevel and normals modifiers last so they also round the cut edges
+    for name in ("HardSurface_Bevel", "HardSurface_Normals"):
+        if name in obj.modifiers:
+            obj.modifiers.move(obj.modifiers.find(name), len(obj.modifiers) - 1)
+    return m
+
+
+def hard_surface(obj, bevel=0.005, segments=2, angle=30.0):
+    """Clean hard-surface shading: bevel edges sharper than `angle` degrees (live modifier, hardened normals),
+    smooth shading and weighted normals, so flat panels render flat and edges catch light. Also exports to FBX."""
+    import math
+
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    me = obj.data
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(angle))
+    b = obj.modifiers.get("HardSurface_Bevel") or obj.modifiers.new("HardSurface_Bevel", "BEVEL")
+    b.width, b.segments, b.limit_method = bevel, segments, "ANGLE"
+    b.angle_limit, b.harden_normals, b.miter_outer = math.radians(angle), True, "MITER_ARC"
+    w = obj.modifiers.get("HardSurface_Normals") or obj.modifiers.new("HardSurface_Normals", "WEIGHTED_NORMAL")
+    w.keep_sharp, w.mode = True, "FACE_AREA"
+    return f"{obj.name}: bevel {bevel} m x{segments} on edges over {angle} deg, weighted normals"

@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Hard-surface helpers: `draco.mesh.panels()` (V-groove panel lines), `draco.mesh.cut(obj, cutter)` (live boolean)
+  and `draco.mesh.hard_surface()` (angle bevel with hardened normals plus weighted normals). A panelled cube with
+  a cut hole has every corner normal on its big faces equal to the face normal (plain smooth shading is off by
+  more than 8 degrees), and still does after an FBX round trip. Rendered side by side: no smear around the hole. (#45)
 - Scene layout round trip with Unity: `draco.export.unity_layout(project)` and `draco.scene.from_unity(project)`,
   plus Tools > Draco > Apply Layout / Save Layout in the Unity import script (v5). In Unity 6000.3, 5 rotated,
   scaled and linked props landed where they were in Blender (world vertex bounds within 1 mm). A crate moved and
