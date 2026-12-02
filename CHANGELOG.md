@@ -13,6 +13,9 @@ Each release lists what changed and how it was tested.
   bone) with 11 shape keys; `blink()` keys natural blinks, `look_at(mesh, target)` drives the eyes,
   `expression(mesh, "happy")`. Tested on `make.character` and on a subdivided, auto-weighted version; checked
   live in Blender 5.2.1. (#23)
+- `draco.face.lipsync(mesh, wav)`: Rhubarb Lip Sync visemes when installed, otherwise mouth opening from loudness,
+  held between changes so silences stay shut. Checked on a macOS `say` voice line (mouth shuts in the pauses) and
+  with a stand-in Rhubarb; not yet run against the real Rhubarb binary. (#22)
 
 ## 0.8.0 (2026-12-02)
 

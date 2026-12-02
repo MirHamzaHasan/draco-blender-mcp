@@ -121,3 +121,37 @@ for smooth in (False, True):
         assert float(shut) < 0.15 and float(left) > 0.5 and right == "0.0" and follows == "True" and simple == "True", out
         assert lines[i + 2] == f"{name}: happy keyed at 1 1.0", out
         assert lines[i + 3].split()[0] in ("2", "3") and "blinks keyed" in lines[i + 3] and "0 with issues" in lines[i + 4], out
+
+
+def test_lipsync_loudness_and_rhubarb(tmp_path):
+    import math
+    import struct
+    import wave
+
+    wav = tmp_path / "line.wav"
+    rate = 16000
+    with wave.open(str(wav), "w") as w:  # 0.5 s "word", 0.5 s silence, 0.5 s "word"
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
+        on = lambda i: (i // (rate // 2)) % 2 == 0
+        w.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(i * 0.12)) if on(i) else 0) for i in range(int(rate * 1.5))))
+    fake = tmp_path / "rhubarb"
+    fake.write_text("#!/bin/sh\nprintf '0.00\\tX\\n0.10\\tD\\n0.30\\tF\\n0.50\\tA\\n'\n")
+    fake.chmod(0o755)
+    out = run(f"""
+draco.scene.clear()
+c = draco.make.character(seed=1, name='SM_B'); draco.rig.humanoid(c); draco.face.setup(c)
+kb = c.data.shape_keys.key_blocks; sc = bpy.context.scene; fps = sc.render.fps
+def at(t, k='Mouth_Open'):
+    sc.frame_set(round(1 + t * fps)); return round(kb[k].value, 2)
+print(draco.face.lipsync(c, {str(wav)!r}).split(' from ')[1].split(' (')[0])
+print(at(0.25), at(0.75), at(1.25))
+print(draco.face.lipsync(c, {str(wav)!r}, rhubarb={str(fake)!r}).split(' from ')[1].split(',')[0])
+print(at(0.2), at(0.4, 'Mouth_Round'), at(0.6))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "loudness", out
+    word, gap, word2 = map(float, lines[1].split())
+    assert word > 0.5 and gap < 0.1 and word2 > 0.5, out
+    assert lines[2] == "Rhubarb visemes", out
+    assert lines[3].split()[1] == "1.0" or float(lines[3].split()[1]) > 0.8, out  # F = rounded lips
+    assert float(lines[3].split()[2]) < 0.05, out  # A = closed

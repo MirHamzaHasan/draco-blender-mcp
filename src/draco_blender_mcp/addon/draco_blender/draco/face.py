@@ -225,3 +225,80 @@ def look_at(obj, target):
             v.targets[0].transform_type, v.targets[0].transform_space = axis, "WORLD_SPACE"
         d.expression = f"max(0, min(1, {num} / max(0.2, {hy:.4f} - ty)))"
     return f"{obj.name}: eyes follow {target.name}"
+
+
+# Rhubarb Lip Sync mouth shapes (https://github.com/DanielSWolf/rhubarb-lip-sync) as face key weights
+VISEMES = {
+    "A": {}, "X": {},                                    # closed (M, B, P) / rest
+    "B": {"Mouth_Open": 0.3, "Mouth_Wide": 0.3},         # most consonants
+    "C": {"Mouth_Open": 0.6, "Mouth_Wide": 0.4},         # EH, AE
+    "D": {"Mouth_Open": 1.0},                            # AA
+    "E": {"Mouth_Open": 0.5, "Mouth_Round": 0.6},        # AO, ER
+    "F": {"Mouth_Open": 0.2, "Mouth_Round": 1.0},        # UW, OW, W
+    "G": {"Mouth_Open": 0.15, "Mouth_Wide": 0.5},        # F, V
+    "H": {"Mouth_Open": 0.5},                            # L
+}
+MOUTH = ("Mouth_Open", "Mouth_Wide", "Mouth_Round")
+
+
+def _rhubarb_cues(audio, exe):
+    import subprocess
+
+    out = subprocess.run([exe, "-f", "tsv", "--machineReadable", audio], capture_output=True, text=True, check=True).stdout
+    return [(float(t), shape.strip()) for t, shape in (line.split("\t") for line in out.splitlines() if "\t" in line)]
+
+
+def _loudness_cues(audio, fps):
+    """Mouth opening from loudness, one cue per frame (no tool needed; 16-bit PCM WAV)."""
+    import wave
+
+    with wave.open(audio) as w:
+        n, ch, rate, width = w.getnframes(), w.getnchannels(), w.getframerate(), w.getsampwidth()
+        if width != 2:
+            raise ValueError("lipsync needs 16-bit PCM WAV without Rhubarb (or install rhubarb for any WAV/OGG)")
+        x = np.frombuffer(w.readframes(n), dtype=np.int16).reshape(-1, ch).mean(axis=1) / 32768.0
+    hop = rate / fps
+    rms = np.array([np.sqrt(np.mean(x[int(i * hop):int((i + 1) * hop)] ** 2) + 1e-12) for i in range(int(len(x) / hop))])
+    loud = np.clip((rms - 0.02) / max(np.percentile(rms, 95) - 0.02, 1e-6), 0, 1)
+    return [(i / fps, float(v)) for i, v in enumerate(loud)]
+
+
+def lipsync(obj, audio, start=1, rhubarb=None):
+    """Key the mouth to a voice line (WAV): Rhubarb Lip Sync visemes when installed (PATH, rhubarb= or
+    DRACO_RHUBARB), else mouth opening from loudness."""
+    import os
+    import shutil
+
+    obj = _obj(obj)
+    kb = obj.data.shape_keys.key_blocks
+    sc = bpy.context.scene
+    fps = sc.render.fps / sc.render.fps_base
+    exe = rhubarb or os.environ.get("DRACO_RHUBARB") or shutil.which("rhubarb")
+    if exe:
+        cues = [(t, VISEMES.get(s, {})) for t, s in _rhubarb_cues(audio, exe)]
+        how = "Rhubarb visemes"
+    else:
+        cues = [(t, {"Mouth_Open": v * 0.9, "Mouth_Wide": v * 0.2}) for t, v in _loudness_cues(audio, fps)]
+        how = "loudness (install Rhubarb Lip Sync for real mouth shapes)"
+    from .rig import _fcurves
+
+    for fc in _fcurves(obj.data.shape_keys):  # redo: drop earlier mouth keys
+        if any(f'"{k}"' in fc.data_path for k in MOUTH):
+            fc.keyframe_points.clear()
+
+    def key(vals, t):
+        for k, v in zip(MOUTH, vals):
+            kb[k].value = v
+            kb[k].keyframe_insert("value", frame=start + t * fps)
+
+    last, prev_t = None, None
+    for t, w in cues:
+        vals = tuple(round(w.get(k, 0.0), 2) for k in MOUTH)
+        if vals == last:
+            continue
+        if last is not None and t - 1.5 / fps > prev_t:  # hold the previous shape until just before this one
+            key(last, t - 1.5 / fps)
+        key(vals, t)
+        last, prev_t = vals, t
+    end = start + (cues[-1][0] if cues else 0) * fps
+    return f"{obj.name}: mouth keyed from {how}, frames {start}-{round(end)}"

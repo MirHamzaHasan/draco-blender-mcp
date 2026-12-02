@@ -52,6 +52,11 @@ blocky and smooth meshes, skinned to the Head bone. Shape keys: `Blink_L/R`, `Lo
 (the character's own left), `Mouth_Open/Wide/Round`, `Smile`, `Frown`. They export as Unity blendshapes. Drivers
 don't: in Unity, set the Look_* weights from a script. Look-at aims from where the head was at setup.
 
+Lip sync: `draco.face.lipsync(mesh, "/path/line.wav", start=1)` keys the mouth keys to a voice line. With
+[Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (free) on PATH, `rhubarb=` or
+`DRACO_RHUBARB`, you get its mouth shapes (A-H, X, mapped in `draco.face.VISEMES`); without it, the mouth opens
+with loudness (16-bit WAV). Calling it again replaces the earlier mouth keys.
+
 ## Shape keys (blendshapes)
 
 - `draco.shape.slider(obj, "Heavy", scale=(1.3, 1.3, 1))`: character-creator sliders and prop variants.
