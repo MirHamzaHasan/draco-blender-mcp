@@ -133,10 +133,22 @@ Textures: T_Palette.png
 | `draco.snap.sheet()` | Front, right, top and 3/4 views in one image; with a selection, everything else is hidden. |
 | `draco.export.to_unity(project)` | Writes into `Assets/Draco/Models`: one FBX per prop (or `name=` for one prefab), `SK_Name.fbx` plus `SK_Name@Clip.fbx` per animation, textures once. Installs an import script on first use: Humanoid for `SK_` files, point-filtered palette, mobile mesh settings. |
 
-What the live runs caught, fixed before release: Blender's automatic weights smeared blocky characters
-(now each block follows one bone), a mesh moved earlier in the same script rigged around the wrong
-pivot, `check.fix` could bake an animated pose or a skeleton into the mesh (animated and skinned objects
-are left alone now), glass and metal baked black, and `to_unity` listed every file (now a summary).
+<p align="center"><img src="assets/v05-lineup.jpg" alt="Every generator: house 80 tris, round tree 44, pine 66, rock 80, crate 108, fence 84, vehicle 220, character 168" width="820"></p>
+
+<p align="center"><img src="assets/v05-bake-maps.jpg" alt="What baking writes: a 2048px atlas of 20 house meshes, a roof colour map and a roof normal map" width="820"></p>
+
+### What live testing caught
+
+Every feature was run in a real Blender from Claude desktop before release. These are the actual
+snapshots from those runs, before and after each fix. Each fix also has a test in `tests/test_v05_bpy.py`.
+
+<p align="center"><img src="assets/v05-fix-weights.jpg" alt="Before: blocky character with torso and legs bent through each other. After: rigid blocks walking cleanly" width="760"></p>
+
+<p align="center"><img src="assets/v05-fix-pivot.jpg" alt="Before: contact sheet showing limbs flung around a pivot 1 m away. After: the same sheet with a clean walking pose" width="820"></p>
+
+<p align="center"><img src="assets/v05-fix-bake.jpg" alt="Before: windows baked black; before: door baked open; after: blue glass, door shut, one material" width="820"></p>
+
+The fifth bug left no picture: `to_unity` listed all 22 files in its reply. It now returns a four-line summary instead.
 
 ## How it works
 

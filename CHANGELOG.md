@@ -2,6 +2,10 @@
 
 Each release lists what changed and how it was tested.
 
+## Unreleased
+
+- README: generator lineup, what baking writes, and before/after snapshots of every bug live testing caught.
+
 ## 0.5.0 (2026-12-02)
 
 From nothing to Unity in one call.
