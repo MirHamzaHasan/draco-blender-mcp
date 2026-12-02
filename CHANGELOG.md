@@ -21,6 +21,10 @@ Each release lists what changed and how it was tested.
 - `draco.export.usd(path)`: USD or, for a `.usdz` path, USDZ with textures packed in. Y up, meters,
   UsdPreviewSurface materials, armature and animation. A house and a walking rigged character both pass
   `usdchecker --arkit`, and SceneKit draws them upright with their materials, the character mid-stride. (#31)
+- Render jobs report progress again: Blender 5.x prints no sample lines in background mode, so jobs now read
+  samples and frames from render handlers, and between Cycles' bursty updates they move along Cycles' own
+  time estimate. `status()` reads like `running 51%, frame 3/4 (13s)`. In Blender 5.2.1, a 4-frame 720p job
+  changed progress at most 1.5 s apart with Cycles (39 updates in 25 s) and 0.5 s apart with Eevee. (#35)
 - Fixed: `execute(timeout=)` could never stop `while True: pass`, because Python sends no trace event inside a
   one-line loop. A watchdog thread now raises `TimeoutError` in the script; the check stopped it after 1.0 s in
   Blender 5.2.1. Scripts also run faster without per-line tracing. This hang had kept CI running for hours;

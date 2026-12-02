@@ -225,7 +225,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.ref` | `load(path, view=)` reference photos or line sketches at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
 | `draco.render` | `icon()`, `icon_variants(n=10)` for store icon A/B tests, `store_shots()`, `sprite_sheet()`, `turntable()` (MP4) with a ready studio light setup |
 | `draco.gen` | `image_to_3d(image, views=)` with any free local generator (Hunyuan3D preset) as a background job; `to_asset()` makes a game asset of the result in one call |
-| `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress, `result()`, `cancel()` |
+| `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress (render samples and frames), `result()`, `cancel()` |
 | `draco.face` | `setup()` eyes and mouth with blendshapes, `blink()`, `look_at()`, `expression()`, `lipsync(wav)` |
 | `draco.clip` | `simplify()`, `loop_check(fix=)`, `trim()`, `event()` for Unity animation events |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |

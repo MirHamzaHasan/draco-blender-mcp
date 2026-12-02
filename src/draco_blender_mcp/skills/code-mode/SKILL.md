@@ -53,7 +53,8 @@ bpy.ops.render.render(write_still=True); result = s.render.filepath
 ''', name="hero")            # job code sees bpy, draco, progress(0..1); set `result`
 ```
 
-Later calls: `state["r"].status()` (`running 40% (12s)`, from `progress()` calls or Cycles samples),
+Later calls: `state["r"].status()` (`running 40%, frame 2/4 (12s)`: from `progress()` calls, else render
+samples and frames for Cycles and Eevee, fresh every second or two; frame totals show from frame 2),
 `.result(wait=30)`, `.log()`, `.cancel()`; `draco.jobs.status()` lists all, `draco.jobs.get("hero")` finds one.
 The job works on a snapshot: changes made in it stay in its copy unless it saves files.
 

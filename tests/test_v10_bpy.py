@@ -152,3 +152,26 @@ print(draco.export.usd(r"{tmp_path / 'house.usdz'}", [h]))
     usda = (tmp_path / "house.usda").read_text()
     assert 'upAxis = "Y"' in usda and "metersPerUnit = 1" in usda and "UsdPreviewSurface" in usda
     assert any(n.endswith(".usdc") for n in zipfile.ZipFile(tmp_path / "house.usdz").namelist())
+
+
+def test_render_job_reports_frames_and_samples(tmp_path):
+    out = run(f"""
+draco.scene.clear(); draco.make.crate(seed=1)
+cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); bpy.context.scene.collection.objects.link(cam)
+cam.location = (3, -3, 2.5); bpy.context.scene.camera = cam
+j = draco.jobs.start('''
+s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.samples = 16; s.cycles.device = "CPU"
+s.render.resolution_x = s.render.resolution_y = 32; s.frame_start, s.frame_end = 1, 2
+s.render.filepath = {str(tmp_path / 'f_')!r}; bpy.ops.render.render(animation=True); result = "ok"
+''', name='anim')
+print(j.result(wait=120)); print(j.log(200))
+""", timeout=150)
+    assert out.startswith("ok"), out
+    assert "DRACO_FRAME 2 1 2 1" in out and "DRACO_SAMPLES 16/16" in out, out
+    import time
+    log = tmp_path / "log.txt"
+    job = addon.draco.jobs.Job("x", None, str(tmp_path))
+    log.write_text(f"DRACO_FRAME 1 1 4 1\nDRACO_SAMPLES 16/16 1.0 -1\nDRACO_FRAME 2 1 4 1\nDRACO_SAMPLES 8/16 {time.time():.2f} -1\n")
+    assert job._progress() == (1.5 / 4, ", frame 2/4")
+    log.write_text(f"DRACO_FRAME 1 1 1 1\nDRACO_SAMPLES 8/16 {time.time() - 5:.2f} 10\n")
+    assert abs(job.progress() - 0.75) < 0.02  # half done, then half of Cycles' 10 s ETA has passed
