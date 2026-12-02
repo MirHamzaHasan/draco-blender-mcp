@@ -22,6 +22,9 @@ Each release lists what changed and how it was tested.
 - `draco.gen.to_asset(obj, target_tris, height, export=)`: generated mesh to game asset in one call (repair,
   scale, decimate, unwrap, colour + normal bake, LODs, collider, check, FBX). A 65k-tri sphere 100 m wide under
   an empty becomes a 1 m, 3,000-tri textured asset with 3 LODs and a collider that passes the check. (#10)
+- Sketches as references: a closed line drawing counts as the shape it encloses (thin pen lines are pooled per
+  cell before filling). Front and side 1px sketches of a car take a wrong blockout from 49% / 47% to 94% / 96%
+  outline match with `draco.ref.fit()`; `draco.gen.image_to_3d(views=...)` sends several views. (#14)
 - Fix: `draco.snap.viewport()` framing no longer leaves the user's viewport zoomed and moved.
 
 ## 0.7.0 (2026-12-02)

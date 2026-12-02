@@ -83,8 +83,28 @@ def _grid(r, res):
     return max(2, round(res * w / h)), res
 
 
+def _fill(m):
+    """m plus every cell the border can't reach without crossing m (the inside of drawn outlines)."""
+    import numpy as np
+
+    out = np.zeros_like(m)
+    out[0], out[-1], out[:, 0], out[:, -1] = ~m[0], ~m[-1], ~m[:, 0], ~m[:, -1]
+    for _ in range(m.size):
+        grown = out.copy()
+        grown[1:] |= out[:-1]
+        grown[:-1] |= out[1:]
+        grown[:, 1:] |= out[:, :-1]
+        grown[:, :-1] |= out[:, 1:]
+        grown &= ~m
+        if (grown == out).all():
+            break
+        out = grown
+    return ~out
+
+
 def _ref_mask(r, res):
-    """Foreground of the reference image on a res-tall grid: alpha if it has any, else 'differs from the border colour'."""
+    """Foreground of the reference image on a res-tall grid: alpha if it has any, else 'differs from the border colour';
+    a line sketch counts as the shape its outline encloses."""
     import numpy as np
 
     img = r.data
@@ -95,13 +115,19 @@ def _ref_mask(r, res):
     w, h = img.size
     px = np.empty(w * h * 4, dtype=np.float32)
     img.pixels.foreach_get(px)
-    px = px.reshape(h, w, 4)[((np.arange(gh) + 0.5) * h / gh).astype(int)][:, ((np.arange(gw) + 0.5) * w / gw).astype(int)]
-    a = px[..., 3]
-    if a.min() < 0.5:
-        m = a > 0.5
+    px = px.reshape(h, w, 4)
+    if px[..., 3].min() < 0.5:
+        full = px[..., 3] > 0.5
     else:
         border = np.concatenate([px[0], px[-1], px[:, 0], px[:, -1]])[:, :3]
-        m = np.abs(px[..., :3] - np.median(border, axis=0)).max(axis=2) > 0.12
+        full = np.abs(px[..., :3] - np.median(border, axis=0)).max(axis=2) > 0.12
+    rows, cols = (np.arange(gh) * h // gh), (np.arange(gw) * w // gw)
+    m = full[((np.arange(gh) + 0.5) * h / gh).astype(int)][:, ((np.arange(gw) + 0.5) * w / gw).astype(int)]
+    # thin pen lines fall between sample points: pool them (any pixel in the cell) before filling the outline
+    pooled = np.logical_or.reduceat(np.logical_or.reduceat(full, rows, axis=0), cols, axis=1)
+    filled = _fill(pooled)
+    if filled.sum() > 2 * pooled.sum():  # mostly enclosed space, little ink: a drawing, not a photo
+        m = filled
     _MASKS[img.name] = (key, m)
     return m
 

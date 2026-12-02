@@ -24,9 +24,12 @@ in axis-aligned views, so perspective snapshots stay clean. `view="camera"` puts
 computed in numpy: no screenshot, a few tokens. Refine until each view passes 90%, then check once with
 `draco.snap.compare()`. It reads the foreground from transparency, or from the colour that differs from the image
 border: cut-outs and plain backgrounds score reliably, busy photos do not (cut the subject out first).
+Line sketches work too: a closed pen outline on plain paper counts as the shape it encloses, so a quick front
+and side drawing is enough to fit to.
 
 Build the parts yourself, then `draco.ref.fit()` fixes proportions: it wraps the model in a 3x3x3 lattice and
-moves the points to maximise the outline match against every reference (about 4 s, topology unchanged). The
+moves the points to maximise the outline match against every reference at once (about 4 s, topology
+unchanged); each extra view pins another axis, so front + side beats front alone. The
 result is a live `DracoFit` lattice modifier; bake it with `draco.mesh.bake_modifiers(obj)`. Meant for blockouts
 (up to ~1k tris); fit a decimated copy of dense meshes.
 

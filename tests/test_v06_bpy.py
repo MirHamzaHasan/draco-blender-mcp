@@ -194,3 +194,37 @@ print(sorted(k.name for k in m.data.shape_keys.key_blocks))
     assert lines[0] == "1.3 0.0 True True", out  # wider, still on the ground; dents moved vertices
     assert lines[1].startswith("0.7 Crate: Heavy=0.00, Damaged=0.70"), out
     assert "['Basis', 'Damaged', 'Heavy']" in lines, out  # names survive FBX
+
+
+def test_ref_fit_front_and_side_sketches(tmp_path):
+    """Line drawings (outline only, 1px pen, white paper) work as references: fit improves both views."""
+    run("draco.scene.clear()")
+    paths = {v: _png(tmp_path / f"{v}.png", w, 512) for v, w in (("front", 512), ("side", 1024))}
+    out = run(BOX + f"""
+import numpy as np
+def sketch_ref(path, view, target, height):
+    r = silhouette_ref(path, view, target, height)
+    w, h = r.data.size
+    px = np.empty(w * h * 4, np.float32); r.data.pixels.foreach_get(px)
+    m = px.reshape(h, w, 4)[..., 3] > 0.5
+    edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
+    px = np.ones((h, w, 4), np.float32); px[edge, :3] = 0.1; r.data.pixels.foreach_set(px.ravel())
+    draco.ref._MASKS.clear()
+t = draco.make.vehicle(seed=2, name='Target')
+sketch_ref({paths['front']!r}, 'front', t, 3.0); sketch_ref({paths['side']!r}, 'side', t, 3.0)
+print('ink', round(float(draco.ref._ref_mask(draco.ref._find('front'), 64).mean()), 2))
+car = draco.make.vehicle(seed=2, name='Car'); bpy.data.objects.remove(t)
+for v in car.data.vertices:
+    v.co.x *= 0.7; v.co.y *= 1.35; v.co.z *= 1.3
+print(draco.ref.score())
+draco.ref.fit()
+print(draco.ref.score())
+""", timeout=60)
+    print(out)
+    lines = out.splitlines()
+    assert float(lines[0].split()[1]) > 0.2, out  # the enclosed shape, not just the 1px outline
+    def pct(rows):
+        return {r.split("(")[1].split(")")[0]: int(r.split()[2][:-1]) for r in rows}
+    before, after = pct(lines[1:3]), pct(lines[3:5])
+    assert after["front"] > before["front"] and after["side"] > before["side"], out
+    assert min(after.values()) >= 85, out
