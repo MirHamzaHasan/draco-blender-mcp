@@ -42,6 +42,14 @@ One line each, low-poly, palette-coloured, origin on the ground; change `seed` f
 `draco.make.pack("tree", 20, seed=0)` lays out 20 variants to pick from. Then `scene.scatter` or `scene.grid`
 the ones you keep.
 
+## Roads, pipes, cables, rails
+
+`draco.make.sweep(points_or_curve, "road")` sweeps a profile along a path: `"road"` (4 m flat strip),
+`"pipe"`, `"cable"`, `"rail"`, or your own `[(x, y), ...]` cross-section (first point = last point for a
+closed one). A list of points is smoothed through every point; a curve object is used as drawn, cyclic
+ones close. One ring per metre (`step=`). U runs across the profile and V along the path in profile
+widths, so a road texture tiles every 4 m without stretching on the bends. Paths stay upright to world Z.
+
 ## Lighting and camera
 
 - Poly Haven HDRI for ambient light (`draco.assets.polyhaven(id, "hdris")`), strength 0.5–1.5,

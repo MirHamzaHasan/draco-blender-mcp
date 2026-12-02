@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.make.sweep(path, "road")`: roads, pipes, cables, rails or any cross-section along a list of points
+  (smoothed) or a curve object. V follows arc length in profile widths: on an S-shaped 52 m road the UV-to-area
+  ratio varies by 1.3% across faces and the texture repeats every 4 m. Pipe faces point outward and a
+  circle curve closes with no seam gap. (#41)
 - `draco.mesh.set_size(obj, 123.4, 56.7, 8.9, unit="mm")` and `draco.scene.measure(unit="mm")`: exact sizes and a
   report of size, area and volume in mm, cm, m, in or ft. A rotated, scaled box set to 123.4 x 56.7 x 8.9 mm
   measures exactly that, with volume and area matching the formula to 0.01. (#47)

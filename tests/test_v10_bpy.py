@@ -245,3 +245,26 @@ print(draco.scene.measure(unit='mm', digits=2)); print(tuple(p.scale), round(p.r
     assert lines[0].startswith("Plate: 123.40 x 56.70 x 8.90 mm, area 17199.34 mm2, volume 62271.35 mm3"), out
     assert lines[1].startswith("Ball: 25.40 x 25.40 x 25.40 mm"), out
     assert lines[2] == "(1.0, 1.0, 1.0) 0.3", out  # scale baked into the mesh, rotation left alone
+
+
+def test_sweep_road_uvs_follow_the_length():
+    out = run("""
+draco.scene.clear()
+road = draco.make.sweep([(0,0,0), (10,5,0), (20,-5,1), (30,0,2), (40,10,2)], 'road')
+me = road.data; uvl = me.uv_layers[0].data; r = []
+for p in me.polygons:
+    uv = [uvl[i].uv for i in p.loop_indices]
+    r.append(abs(sum(uv[i].x * uv[i-1].y - uv[i-1].x * uv[i].y for i in range(len(uv)))) / 2 / p.area)
+m = sum(r) / len(r); mid = [(me.vertices[i].co + me.vertices[i+1].co) / 2 for i in range(0, len(me.vertices), 2)]
+length = sum((a - b).length for a, b in zip(mid, mid[1:]))
+print(round(max(abs(x - m) for x in r) / m, 3), round(min(p.normal.z for p in me.polygons), 2), round(max(d.uv.y for d in uvl) * 4 / length, 3))
+pipe = draco.make.sweep([(0,0,1), (5,0,1), (10,0,1)], 'pipe', width=0.4)
+print(all(p.normal.dot(p.center - mathutils.Vector((p.center.x, 0, 1))) > 0 for p in pipe.data.polygons), len(pipe.data.polygons))
+bpy.ops.curve.primitive_bezier_circle_add(radius=5); c = bpy.context.object
+cab = draco.make.sweep(c, 'cable'); vs = cab.data.vertices
+print(round((vs[0].co - vs[len(vs) - 7].co).length, 4))
+""")
+    stretch, nz, v_per_width = out.splitlines()[0].split()
+    assert float(stretch) < 0.05 and float(nz) > 0.95 and abs(float(v_per_width) - 1) < 0.01, out  # V = metres / width
+    assert out.splitlines()[1] == "True 80", out  # pipe faces point outward, a ring every metre
+    assert out.splitlines()[2] == "0.0", out  # a cyclic curve closes its loop

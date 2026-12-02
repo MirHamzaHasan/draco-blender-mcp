@@ -217,3 +217,89 @@ def pack(kind, count=10, seed=0, spacing=None):
         out.append(o)
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in out)
     return f"{count} {kind} variants ({out[0].name}..{out[-1].name}), {tris} tris total, 1 material"
+
+
+_PROFILES = {
+    "road": lambda w: [(-w / 2, 0.0), (w / 2, 0.0)],
+    "pipe": lambda w: [(w / 2 * math.cos(a * math.pi / 4), w / 2 * math.sin(a * math.pi / 4)) for a in range(9)],
+    "cable": lambda w: [(w / 2 * math.cos(a * math.pi / 3), w / 2 * math.sin(a * math.pi / 3)) for a in range(7)],
+    "rail": lambda w: [(-w / 2, 0.0), (w / 2, 0.0), (w / 2, w * 1.5), (-w / 2, w * 1.5), (-w / 2, 0.0)],
+}
+_WIDTHS = {"road": 4.0, "pipe": 0.3, "cable": 0.06, "rail": 0.1}
+
+
+def _path_points(path):
+    """World points along a curve object, or a Catmull-Rom smoothed list of points."""
+    if isinstance(path, (str, bpy.types.Object)):
+        o = bpy.data.objects[path] if isinstance(path, str) else path
+        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        pts = [o.matrix_world @ v.co for v in me.vertices]  # curve vertices come out in path order
+        o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh_clear()
+        cyclic = o.type == "CURVE" and o.data.splines and o.data.splines[0].use_cyclic_u
+        return pts + pts[:1] if cyclic else pts
+    p = [Vector(c) for c in path]
+    if len(p) < 3:
+        return p
+    ext = [p[0] * 2 - p[1], *p, p[-1] * 2 - p[-2]]
+    out = []
+    for i in range(1, len(ext) - 2):
+        a, b, c, d = ext[i - 1:i + 3]
+        for k in range(16):
+            t = k / 16
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [p[-1]]
+
+
+def sweep(path, profile="road", width=None, step=None, name=None):
+    """Sweep a profile along a path (points or a curve object): road, pipe, cable, rail or [(x, y), ...]; a ring every step m.
+    U runs across the profile, V along the path in profile lengths, so a texture keeps its aspect."""
+    width = width or _WIDTHS.get(profile, 1.0)
+    prof = _PROFILES[profile](width) if isinstance(profile, str) else [tuple(p) for p in profile]
+    pts = _path_points(path)
+    # resample by arc length so rings are evenly spaced and V grows with distance
+    seg = [(pts[i + 1] - pts[i]).length for i in range(len(pts) - 1)]
+    total = sum(seg)
+    step = step or 1.0
+    n = max(2, round(total / step) + 1)
+    rings, i, acc = [], 0, 0.0
+    for k in range(n):
+        s = total * k / (n - 1)
+        while i < len(seg) - 1 and acc + seg[i] < s:
+            acc += seg[i]
+            i += 1
+        t = (s - acc) / seg[i] if seg[i] else 0.0
+        rings.append((pts[i].lerp(pts[i + 1], min(t, 1.0)), s))
+    plen = [0.0]
+    for a, b in zip(prof, prof[1:]):
+        plen.append(plen[-1] + math.dist(a, b))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    grid, side = [], Vector((1, 0, 0))
+    closed = (pts[0] - pts[-1]).length < 1e-5
+    for k, (p, s) in enumerate(rings):
+        nxt = rings[1][0] if closed and k == n - 1 else rings[min(k + 1, n - 1)][0]
+        prv = rings[n - 2][0] if closed and k == 0 else rings[max(k - 1, 0)][0]
+        tan = (nxt - prv).normalized()
+        # shortcut: frames keep world Z as up, so a path that goes straight up twists; fine for roads, pipes, rails
+        sd = tan.cross(Vector((0, 0, 1)))
+        side = sd.normalized() if sd.length > 1e-4 else side
+        up = side.cross(tan)
+        grid.append([(bm.verts.new(p + side * x + up * y), plen[j] / plen[-1], s / plen[-1]) for j, (x, y) in enumerate(prof)])
+    for a, b in zip(grid, grid[1:]):
+        for j in range(len(prof) - 1):
+            quad = (a[j], a[j + 1], b[j + 1], b[j])
+            f = bm.faces.new([q[0] for q in quad])
+            for loop, q in zip(f.loops, quad):
+                loop[uv].uv = (q[1], q[2])
+    bm.normal_update()
+    bm.faces.ensure_lookup_table()
+    f0 = bm.faces[0]
+    out = f0.calc_center_median() - rings[0][0] if prof[0] == prof[-1] else up
+    if f0.normal.dot(out) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces), flip_multires=False)
+    me = bpy.data.meshes.new(name or f"SM_{str(profile).title()}")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(me.name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
