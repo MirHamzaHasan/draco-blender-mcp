@@ -765,10 +765,53 @@ def kit(grid=2.0, height=3.0, wall=0.2, name="Kit"):
     return out
 
 
-def building(rooms, grid=2.0, height=3.0, wall=0.2, name="Building"):
+# piece: (colour, boxes) in metres, origin at the floor centre, front facing -Y
+_FURNITURE = {
+    "bed": ((0.85, 0.85, 0.9, 1), [(-0.8, -1.0, 0, 0.8, 1.0, 0.45), (-0.8, 0.9, 0, 0.8, 1.0, 1.0)]),
+    "nightstand": ((0.45, 0.3, 0.2, 1), [(-0.25, -0.2, 0, 0.25, 0.2, 0.5)]),
+    "sofa": ((0.3, 0.4, 0.55, 1), [(-1.1, -0.45, 0.15, 1.1, 0.45, 0.45), (-1.1, 0.25, 0.15, 1.1, 0.45, 0.9),
+                                   (-1.1, -0.45, 0, -0.9, 0.45, 0.65), (0.9, -0.45, 0, 1.1, 0.45, 0.65)]),
+    "coffee_table": ((0.45, 0.3, 0.2, 1), [(-0.6, -0.3, 0.35, 0.6, 0.3, 0.42), (-0.55, -0.25, 0, 0.55, 0.25, 0.35)]),
+    "table": ((0.55, 0.38, 0.25, 1), [(-0.8, -0.45, 0.7, 0.8, 0.45, 0.76)]
+              + [(x - 0.04, y - 0.04, 0, x + 0.04, y + 0.04, 0.7) for x in (-0.72, 0.72) for y in (-0.37, 0.37)]),
+    "chair": ((0.55, 0.38, 0.25, 1), [(-0.22, -0.22, 0.42, 0.22, 0.22, 0.47), (-0.22, 0.17, 0.47, 0.22, 0.22, 0.95)]
+              + [(x - 0.03, y - 0.03, 0, x + 0.03, y + 0.03, 0.42) for x in (-0.19, 0.19) for y in (-0.19, 0.19)]),
+    "desk": ((0.55, 0.38, 0.25, 1), [(-0.7, -0.35, 0.72, 0.7, 0.35, 0.76), (-0.7, -0.35, 0, -0.62, 0.35, 0.72),
+                                    (0.62, -0.35, 0, 0.7, 0.35, 0.72)]),
+    "tub": ((0.95, 0.95, 0.97, 1), [(-0.8, -0.38, 0, 0.8, 0.38, 0.55)]),
+}
+# room-name keyword: [(piece, dx, dy, turn in degrees)] around the room centre
+_ROOMS = {
+    "bed": [("bed", 0, 0, 0), ("nightstand", 1.15, 0.7, 0)],
+    "living": [("sofa", 0, 0.6, 0), ("coffee_table", 0, -0.4, 0)],
+    "lounge": [("sofa", 0, 0.6, 0), ("coffee_table", 0, -0.4, 0)],
+    "kitchen": [("table", 0, 0, 0)] + [("chair", x, y, t) for x, y, t in ((-0.35, 0.7, 0), (0.35, 0.7, 0),
+                                                                          (-0.35, -0.7, 180), (0.35, -0.7, 180))],
+    "dining": [("table", 0, 0, 0)] + [("chair", x, y, t) for x, y, t in ((-0.35, 0.7, 0), (0.35, 0.7, 0),
+                                                                         (-0.35, -0.7, 180), (0.35, -0.7, 180))],
+    "office": [("desk", 0, 0.3, 0), ("chair", 0, -0.3, 180)],
+    "study": [("desk", 0, 0.3, 0), ("chair", 0, -0.3, 180)],
+    "bath": [("tub", 0, 0, 0)],
+}
+
+
+def furniture(kind, name=None):
+    """One blockout furniture piece: bed, nightstand, sofa, coffee_table, table, chair, desk or tub. Origin at the
+    floor centre, front facing -Y."""
+    if kind not in _FURNITURE:
+        raise ValueError(f"furniture kinds: {', '.join(_FURNITURE)}")
+    rgba, boxes = _FURNITURE[kind]
+    name = name or f"SM_{kind.title().replace('_', '')}"
+    o = bpy.data.objects.new(name, _boxes(name, boxes, mat.pbr(f"M_Furniture_{kind}", rgba, roughness=0.7)))
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def building(rooms, grid=2.0, height=3.0, wall=0.2, name="Building", furnish=False):
     """Rooms to a walled building in one call, from draco.make.kit pieces. rooms = {"living": (x, y, w, d), ...} in grid
     cells. Each run of wall two rooms share gets a door in its middle. Outside walls alternate plain and window,
-    with a front door in the middle of the south side. Returns the collection."""
+    with a front door in the middle of the south side. furnish=True puts furniture in the middle of each room by its
+    name (bed, living/lounge, kitchen/dining, office/study, bath). Returns the collection."""
     rooms = dict(rooms) if isinstance(rooms, dict) else {f"room{i + 1}": r for i, r in enumerate(rooms)}
     owner = {}
     for rn, (x, y, w, d) in rooms.items():
@@ -822,6 +865,15 @@ def building(rooms, grid=2.0, height=3.0, wall=0.2, name="Building"):
         put("Post", *p)
     for o in k.values():
         bpy.data.objects.remove(o)
+    if furnish:
+        # shortcut: one fixed layout at the room centre, no clearance check; rooms under 2x2 cells may clip walls
+        for rn, (x, y, w, d) in rooms.items():
+            for kind, dx, dy, turn in next((v for key, v in _ROOMS.items() if key in rn.lower()), []):
+                o = furniture(kind, name=f"SM_{name}_{rn}_{kind}")
+                bpy.context.scene.collection.objects.unlink(o)
+                col.objects.link(o)
+                o.location = ((x + w / 2) * grid + dx, (y + d / 2) * grid + dy, 0)
+                o.rotation_euler.z = math.radians(turn)
     col["draco_doors"] = sum(1 for v in piece.values() if v == "Wall_Door")
     col["draco_windows"] = sum(1 for v in piece.values() if v == "Wall_Window")
     return col

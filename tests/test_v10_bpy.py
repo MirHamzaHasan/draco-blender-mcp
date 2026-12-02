@@ -765,3 +765,26 @@ except ValueError as e:
     assert lines[1] == "[('bridge', 'span', 24), ('home', 'house', 0), ('mia', 'character', 8), ('truck', 'vehicle', 16)]", out
     assert lines[2] == "[1, 21, 31, 41, 51]", out  # one cut per shot; names reused across shots, built once
     assert lines[3] == "shot 1 has no subject", out
+
+
+def test_furnished_building_keeps_furniture_in_its_room():
+    out = run("""
+draco.scene.clear()
+rooms = {"living": (0, 0, 3, 2), "Kitchen": (3, 0, 2, 2), "master bedroom": (0, 2, 3, 2), "hall": (3, 2, 2, 2)}
+col = draco.make.building(rooms, furnish=True)
+bpy.context.view_layer.update()
+inside = []
+for rn, (x, y, w, d) in rooms.items():
+    for o in col.objects:
+        if f"_{rn}_" in o.name:
+            lo = [o.matrix_world @ v.co for v in o.data.vertices]
+            inside.append(all(x * 2 + 0.1 < p.x < (x + w) * 2 - 0.1 and y * 2 + 0.1 < p.y < (y + d) * 2 - 0.1 for p in lo))
+print(len(inside), all(inside), col['draco_doors'])
+try:
+    draco.make.furniture("piano")
+except ValueError as e:
+    print(e)
+""")
+    lines = out.splitlines()
+    assert lines[0] == "9 True 5", out  # sofa+table, table+4 chairs, bed+nightstand, nothing in the hall; 4 shared + front door
+    assert lines[1].startswith("furniture kinds: bed, nightstand"), out

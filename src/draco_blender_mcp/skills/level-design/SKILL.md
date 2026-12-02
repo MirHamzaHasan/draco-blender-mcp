@@ -37,6 +37,9 @@ Keep a 1.8 m capsule named `PlayerScale` in the scene.
   as (x, y, width, depth) in grid cells. Each wall two rooms share gets a door in its middle. Outside walls
   alternate plain and window, with the front door mid-south. Returns a collection with `draco_doors` and
   `draco_windows` counts. No roof or stairs yet.
+- Archviz: `building(rooms, furnish=True)` puts furniture in each room by its name (bed, living/lounge,
+  kitchen/dining, office/study, bath); one piece alone with `draco.make.furniture("sofa")`. Render it roofless:
+  `draco.render.product(list(col.objects), path, yaw=30, pitch=55)`.
 - `draco.scene.grid(piece, rows, cols, spacing=4)` lays out linked copies (one mesh, many objects).
 - `draco.scene.scatter(rock, 40, area=(30, 30), seed=7, min_distance=1.5)` for natural clutter with
   random yaw and scale. Keep gameplay-critical props placed exactly.

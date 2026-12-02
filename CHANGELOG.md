@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Archviz: `draco.make.building(rooms, furnish=True)` furnishes rooms by name (bed, living, kitchen, office, bath),
+  and `draco.make.furniture(kind)` builds single pieces. A 4-room plan rendered with `render.product(pitch=55)` as a
+  furnished dollhouse view, and every piece stays inside its room. (#73)
 - `draco.camera.storyboard(shots)`: previz from a shot list. Each `"name:kind"` subject becomes one blockout
   (`draco.make` prop or a grey box), then every shot gets its own framed camera and a cut. A 5-shot board with 4
   subjects rendered to MP4 with every shot on its subjects. (#77)
