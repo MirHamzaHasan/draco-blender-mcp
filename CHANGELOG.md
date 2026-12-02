@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.render.glow(path)`: bloom on a transparent PNG whose halo keeps its own alpha (Blender's Glare node leaves it
+  at 0, so the glow vanishes on a new background). An emissive orb next to a matte crate, composited by ffmpeg over
+  dark and light backgrounds: cyan halo on both, crate untouched. (#62)
 - `draco.mat.vertex_ao(objects)`: Cycles AO from the whole scene times a height gradient, baked into vertex colours
   and multiplied into Base Color; exported as COLOR_0 in GLB. A primitives scene with no textures and no lights
   went from flat to readable form in Eevee, with contact shadows on the ground. (#51)

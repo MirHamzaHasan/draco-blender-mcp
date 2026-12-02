@@ -13,6 +13,7 @@ hidden for the render, and all of it is put back after. EEVEE by default; `engin
 |---|---|
 | App or store icon | `draco.render.icon(obj, "/out/icon.png", size=1024, bg="#2b6cb0")` |
 | Transparent icon or thumbnail | `draco.render.icon(obj, path, bg=None)` |
+| Glow that survives transparency | `draco.render.glow(path, strength=1, radius=0.05)` after any PNG render: bright/emissive parts get a halo with its own alpha, so it shows on any background |
 | Icon A/B test set | `draco.render.icon_variants(obj, "/out/icons", n=10)`: angle, background, light side; plus a sheet |
 | Store screenshots | `draco.render.store_shots(objs, "/out/store", device="phone", angles=((35, 20), (-35, 12)))` |
 | Sprite sheet of a clip | `draco.render.sprite_sheet(rig, "SK_Hero_Walk", frames=8, size=128, path=...)` |

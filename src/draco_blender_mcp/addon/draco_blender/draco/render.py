@@ -200,6 +200,32 @@ def icon(objects=None, path=None, size=1024, bg=None, yaw=35, pitch=20, engine="
     return f"icon {size}x{size} -> {path}"
 
 
+def _blur(a, r):
+    """Three box blurs (about a gaussian of radius ~1.7 r), zeros outside the image."""
+    for _ in range(3):
+        for ax in (0, 1):
+            pad = [(r + 1, r) if i == ax else (0, 0) for i in range(a.ndim)]
+            c = np.cumsum(np.pad(a, pad), axis=ax)
+            a = (np.take(c, range(2 * r + 1, c.shape[ax]), ax) - np.take(c, range(c.shape[ax] - 2 * r - 1), ax)) / (2 * r + 1)
+    return a
+
+
+def glow(path, strength=1.0, radius=0.05, threshold=0.75, out=None, preview=True):
+    """Bloom on a transparent PNG that stays transparent: bright pixels (emissive parts) spill a soft halo whose
+    alpha is kept, so the glow shows on any background. radius is a fraction of the image size."""
+    px = _load(path)
+    a = px[..., 3:]
+    prem = px[..., :3] * a
+    mask = np.clip((prem.max(-1, keepdims=True) - threshold) / max(1 - threshold, 1e-6), 0, 1)
+    g = np.clip(_blur(prem * mask, max(1, round(radius * max(px.shape[:2]) / 1.7))) * strength, 0, 1)
+    out_a = a + g.max(-1, keepdims=True) * (1 - a)
+    res = np.concatenate([np.clip((1 - (1 - prem) * (1 - g)) / np.maximum(out_a, 1e-6), 0, 1), out_a], -1)
+    path = _save(res, _out(out, "glow") if out else path)
+    if preview:
+        _preview(res)
+    return f"glow -> {path} ({int((out_a > 0.02).sum() - (a > 0.02).sum())} px of halo)"
+
+
 VARIANT_ANGLES = ((35, 20), (-35, 20), (20, 10), (50, 30), (0, 12))
 VARIANT_BGS = ("#2b6cb0", "#ffd166", "#ef476f", "#06d6a0", "#1e293b", "#ffffff", "#8338ec", "#ff8c42")
 

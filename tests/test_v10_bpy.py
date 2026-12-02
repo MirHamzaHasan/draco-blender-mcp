@@ -411,3 +411,30 @@ draco.export.glb(r"{tmp_path / 'ao.glb'}")
     b = (tmp_path / "ao.glb").read_bytes()
     j = json.loads(b[20:20 + struct.unpack("<I", b[12:16])[0]])
     assert all("COLOR_0" in p["attributes"] for m in j["meshes"] for p in m["primitives"])
+
+
+def test_glow_keeps_halo_in_alpha(tmp_path):
+    out = run(f"""
+import numpy as np
+draco.scene.clear()
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1); s = bpy.context.object
+draco.mat.assign(s, draco.mat.pbr('M_Orb', (0.1, 0.6, 1, 1), emission=(0.1, 0.6, 1, 1), strength=1.5))
+bpy.ops.mesh.primitive_cube_add(size=1.2, location=(2.2, 0, 0)); c = bpy.context.object
+draco.mat.assign(c, draco.mat.pbr('M_Box', (0.5, 0.3, 0.2, 1)))
+draco.render.icon([s, c], path=r"{tmp_path / 'i.png'}", size=128, yaw=0, pitch=0, preview=False)
+print(draco.render.glow(r"{tmp_path / 'i.png'}", out=r"{tmp_path / 'g.png'}", preview=False))
+a, b = draco.render._load(r"{tmp_path / 'i.png'}"), draco.render._load(r"{tmp_path / 'g.png'}")
+ys, xs = np.nonzero(a[..., 3] > 0.5); orb = xs < 64  # orb on the left half
+halo = (b[..., 3] > 0.05) & (a[..., 3] == 0)
+hx = np.nonzero(halo)[1]
+print(halo.sum() > 50, hx.max() < xs[~orb].min(), b[0, 0, 3] == 0)
+hy, hx = np.nonzero(halo)
+print(np.round(b[hy, hx, :3].mean(0), 2).tolist())
+box = (a[..., 3] > 0.99) & (np.arange(128)[None, :] > 80)
+print(float(np.abs(a[box] - b[box]).max()) < 0.02)
+""", timeout=120)
+    lines = out.splitlines()
+    assert lines[1] == "True True True", out  # halo only around the emissive orb (not the box), corners stay clear
+    r, g, b = eval(lines[2])
+    assert b > r + 0.2, out  # halo keeps the orb's cyan
+    assert lines[3] == "True", out  # the matte box is untouched
