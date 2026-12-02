@@ -20,6 +20,7 @@ hidden for the render, and all of it is put back after. EEVEE by default; `engin
 | Store screenshots | `draco.render.store_shots(objs, "/out/store", device="phone", angles=((35, 20), (-35, 12)))` |
 | Sprite sheet of a clip | `draco.render.sprite_sheet(rig, "SK_Hero_Walk", frames=8, size=128, path=...)` |
 | Pixel-art sprites | `sprite_sheet(rig, size=32, path=p)` then `draco.render.pixelate(p, colors=16)`: hard alpha, one shared palette, 1 px outline (`outline=None` to skip); import in the engine with point filtering, no compression |
+| Fire, smoke, explosion flipbook | `draco.render.flipbook("/out/T_FX_Fire_4x4.png", kind="fire", frames=16, columns=4, size=128)`: Mantaflow sim (`resolution=48`, `length=48` frames) rendered transparent and cropped to the effect, first frame top-left; flames get alpha from their brightness, so they blend without an additive shader. About 10 s at the defaults |
 | Turntable video (MP4) | `draco.render.turntable(obj, "/out/spin.mp4", seconds=4)` |
 | 9:16 clip for Shorts, Reels, TikTok | `draco.render.turntable(obj, path, aspect="9:16")` or, after `draco.camera.sequence(...)`, `draco.render.video(path, aspect="9:16")`; `size` is the short side |
 

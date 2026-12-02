@@ -1,5 +1,6 @@
 """v1.0 pipeline in real Blender: headless batch."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -889,3 +890,38 @@ draco.export.unity_fbx({str(tmp_path / 'toon.fbx')!r}, objects=[bpy.data.objects
     assert lines[2] == "[('CYCLES', True, 'BSDF_PRINCIPLED'), ('EEVEE', False, 'EMISSION')]", out  # exporters see Principled; EEVEE picks its own output
     assert lines[3] == "[(False, 'BSDF_PRINCIPLED'), (True, 'MIX_SHADER')]", out
     assert (tmp_path / "toon.fbx").stat().st_size > 10000
+
+
+
+BLENDER = os.environ.get("BLENDER", "/Applications/Blender.app/Contents/MacOS/Blender")
+
+
+@pytest.mark.skipif(not os.path.exists(BLENDER), reason="Mantaflow doesn't run in the bpy wheel; set BLENDER=<binary>")
+def test_fire_flipbook_from_a_mantaflow_sim(tmp_path):
+    import subprocess
+
+    p = tmp_path / "T_FX_Fire_2x2.png"
+    code = f"""
+import sys; sys.path.insert(0, {str(Path(__file__).parents[1] / "src" / "draco_blender_mcp" / "addon")!r})
+import bpy, numpy as np
+import draco_blender.draco as draco
+before = sorted(o.name for o in bpy.data.objects), bpy.context.scene.frame_end
+print(draco.render.flipbook({str(p)!r}, kind="fire", frames=4, columns=2, size=32, length=12, resolution=16))
+img = bpy.data.images.load({str(p)!r}); w, h = img.size
+px = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+cells = [px[y:y + 32, x:x + 32] for y in (0, 32) for x in (0, 32)]
+print(w, h, all(c[..., 3].max() > 0.3 for c in cells), all(c[..., 0][c[..., 3] > 0.3].mean() > c[..., 2][c[..., 3] > 0.3].mean() for c in cells))
+print((sorted(o.name for o in bpy.data.objects), bpy.context.scene.frame_end) == before, [m.name for m in bpy.data.materials if "DracoFX" in m.name])
+try:
+    draco.render.flipbook(kind="water")
+except ValueError as e:
+    print(e)
+"""
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-expr", code], capture_output=True, text=True,
+                       timeout=300)
+    lines = [l for l in r.stdout.splitlines() if l.startswith(("fire flipbook", "64 ", "True", "False", "kind is"))]
+    assert len(lines) == 4, r.stdout[-2000:] + r.stderr[-2000:]
+    assert lines[0].startswith("fire flipbook 4 frames 2x2 of 32px"), lines
+    assert lines[1] == "64 64 True True", lines  # every cell has flame, and it's warm (red over blue)
+    assert lines[2] == "True []", lines  # emitter, domain, material and frame range all cleaned up
+    assert lines[3] == "kind is one of fire, smoke, explosion", lines

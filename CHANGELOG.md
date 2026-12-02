@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.render.flipbook(path, kind="fire" | "smoke" | "explosion")`: simulates with Mantaflow, renders the frames
+  transparent, crops them to the effect and packs them into a sheet (16 frames of 128 px in about 10 s). Flames take
+  their alpha from their brightness, so they show over any background. Everything the sim makes is removed after.
+  Tested with Blender 5.2.1 (Mantaflow doesn't run in the `bpy` wheel, so that test needs `BLENDER=<binary>`). (#65)
 - `draco.mat.toon(objects, steps=3, outline=0.02)`: cel shading in EEVEE, plus an inverted-hull outline mesh of even
   thickness that follows the rig and renders in Cycles too. Exported to FBX, Unity 6000.3 imports the hull as a
   skinned mesh with a black material, and it draws the outline (657 rim pixels with it, 0 without). (#53)

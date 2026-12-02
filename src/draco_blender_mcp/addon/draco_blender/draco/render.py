@@ -8,6 +8,7 @@ from contextlib import contextmanager, suppress
 
 import numpy as np
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -345,8 +346,13 @@ def sprite_sheet(obj, action=None, frames=8, size=128, path=None, yaw=90, pitch=
         scene.frame_set(saved_frame)
         if rig.animation_data:
             rig.animation_data.action = saved_action
-    cols = min(columns, frames)
-    rows = math.ceil(frames / cols)
+    cols, rows = _sheet(cells, columns, size, path)
+    return f"sprite sheet {frames} frames {cols}x{rows} of {size}px -> {path}"
+
+
+def _sheet(cells, columns, size, path):
+    cols = min(columns, len(cells))
+    rows = math.ceil(len(cells) / cols)
     sheet = np.zeros((rows * size, cols * size, 4), dtype=np.float32)
     for i, c in enumerate(cells):
         r_, c_ = divmod(i, cols)
@@ -354,7 +360,139 @@ def sprite_sheet(obj, action=None, frames=8, size=128, path=None, yaw=90, pitch=
         sheet[y:y + size, c_ * size:(c_ + 1) * size] = c
     _save(sheet, path)
     _preview(sheet)
-    return f"sprite sheet {frames} frames {cols}x{rows} of {size}px -> {path}"
+    return cols, rows
+
+
+def _fx_cells(cells, size):
+    """Premultiplied linear renders -> straight sRGB cells cropped to one square around the effect in every frame.
+    Flames only emit (no alpha in a transparent render), so alpha is the larger of coverage and brightness."""
+    a = np.clip(np.maximum(cells[..., 3], cells[..., :3].max(-1)), 0, 1)
+    rgb = np.clip(cells[..., :3] / np.maximum(a[..., None], 1e-4), 0, 1)
+    rgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - 0.055)  # Standard view: sRGB curve
+    cells = np.concatenate([rgb, a[..., None]], -1).astype(np.float32)
+    ys, xs = np.nonzero(a.max(0) > 0.02)
+    n, h, w = a.shape
+    if len(ys):
+        side = int(max(ys.max() - ys.min(), xs.max() - xs.min()) * 1.1) + 2
+        cy, cx = (ys.max() + ys.min()) // 2, (xs.max() + xs.min()) // 2
+        pad = np.zeros((n, h + 2 * side, w + 2 * side, 4), np.float32)
+        pad[:, side:side + h, side:side + w] = cells
+        y0, x0 = cy - side // 2 + side, cx - side // 2 + side
+        cells = pad[:, y0:y0 + side, x0:x0 + side]
+    out = []
+    for c in cells:
+        img = bpy.data.images.new("draco_fx_cell", c.shape[1], c.shape[0], alpha=True)
+        img.pixels.foreach_set(c.ravel())
+        img.scale(size, size)
+        px = np.empty(size * size * 4, np.float32)
+        img.pixels.foreach_get(px)
+        bpy.data.images.remove(img)
+        out.append(px.reshape(size, size, 4))
+    return out
+
+
+# kind: (Mantaflow flow type, frames the flow runs (0 = all), outward speed, domain (x, y, z) m, volume density,
+# emitter radius, burning rate)
+_FX = {"fire": ("FIRE", 0, 0.0, (1.6, 1.6, 3.0), 5.0, 0.25, 0.75),
+       "smoke": ("SMOKE", 0, 0.0, (1.6, 1.6, 3.0), 5.0, 0.25, 0.75),
+       "explosion": ("BOTH", 6, 3.0, (3.0, 3.0, 3.0), 10.0, 0.4, 0.35)}
+
+
+def flipbook(path=None, kind="fire", frames=16, columns=4, size=128, length=48, resolution=48, engine="eevee"):
+    """Simulate fire, smoke or an explosion with Mantaflow and render `frames` of its `length` to a transparent
+    flipbook sheet (first frame top-left, `columns` wide) for a particle system's texture sheet animation. Name it
+    T_FX_<name>_<cols>x<rows>.png and the Unity import script builds the particle prefab. Scene is put back after."""
+    import shutil
+
+    if kind not in _FX:
+        raise ValueError(f"kind is one of {', '.join(_FX)}")
+    flow_type, burst, speed, dom, density, radius, burn = _FX[kind]
+    scene = bpy.context.scene
+    saved = (scene.frame_current, scene.frame_start, scene.frame_end)
+    cache = tempfile.mkdtemp(prefix="draco_fx_")
+    path = _out(path, f"T_FX_{kind}")
+    made = []
+
+    def obj(name, bm):
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new(name, me)
+        scene.collection.objects.link(o)
+        made.append(o)
+        return o
+
+    try:
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=radius)
+        em = obj("DracoFX_Emitter", bm)
+        em.location.z = 0.3 if burst == 0 else dom[2] / 2
+        fs = em.modifiers.new("Fluid", "FLUID")
+        fs.fluid_type = "FLOW"
+        fl = fs.flow_settings
+        fl.flow_type, fl.flow_behavior, fl.surface_distance = flow_type, "INFLOW", 1.0
+        if speed:
+            fl.use_initial_velocity, fl.velocity_normal = True, speed
+        if burst:
+            for f, on in ((1, True), (burst, True), (burst + 1, False)):
+                fl.use_inflow = on
+                fl.keyframe_insert("use_inflow", frame=f)
+        em.hide_render = True
+
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=dom, verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(0, 0, dom[2] / 2), verts=bm.verts)
+        domain = obj("DracoFX_Domain", bm)
+        ds = domain.modifiers.new("Fluid", "FLUID")
+        ds.fluid_type = "DOMAIN"
+        d = ds.domain_settings
+        d.domain_type, d.resolution_max, d.cfl_condition, d.burning_rate = "GAS", resolution, 4.0, burn
+        d.cache_directory, d.cache_type = cache, "REPLAY"
+        d.cache_frame_start, d.cache_frame_end = 1, length
+        m = bpy.data.materials.new("DracoFX_Volume")
+        nt = m.node_tree if bpy.app.version >= (5, 0, 0) else (setattr(m, "use_nodes", True) or m.node_tree)
+        nt.nodes.clear()
+        vol, out = nt.nodes.new("ShaderNodeVolumePrincipled"), nt.nodes.new("ShaderNodeOutputMaterial")
+        vol.inputs["Density"].default_value = density
+        vol.inputs["Blackbody Intensity"].default_value = 0.0 if kind == "smoke" else 1.0
+        vol.inputs["Color"].default_value = (0.3, 0.3, 0.32, 1)
+        nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+        domain.data.materials.append(m)
+
+        scene.frame_start, scene.frame_end = 1, length
+        picks = {round(1 + (length - 1) * i / max(frames - 1, 1)) for i in range(frames)}
+        cells = []
+        big = size * 2
+        with _studio({domain}, (big, big), yaw=0, pitch=0, engine=engine, margin=1.0):
+            with suppress(AttributeError):
+                scene.eevee.volumetric_tile_size = "2"
+            r = scene.render
+            fmt = (r.image_settings.file_format, r.image_settings.color_mode)
+            r.image_settings.file_format, r.image_settings.color_mode = "OPEN_EXR", "RGBA"
+            try:
+                for f in range(1, length + 1):
+                    scene.frame_set(f)  # REPLAY cache: the sim steps forward frame by frame
+                    if f in picks:
+                        r.filepath = _out(None, "fx", "exr")
+                        with quiet():
+                            bpy.ops.render.render(write_still=True)
+                        cells.append(_load(r.filepath))  # scene-linear, premultiplied
+            finally:
+                r.image_settings.file_format, r.image_settings.color_mode = fmt
+        cols, rows = _sheet(_fx_cells(np.array(cells), size), columns, size, path)
+    finally:
+        for o in made:
+            me = o.data
+            bpy.data.objects.remove(o)
+            bpy.data.meshes.remove(me)
+        m = bpy.data.materials.get("DracoFX_Volume")
+        if m:
+            bpy.data.materials.remove(m)
+        scene.frame_start, scene.frame_end = saved[1], saved[2]
+        scene.frame_set(saved[0])
+        shutil.rmtree(cache, ignore_errors=True)
+    return f"{kind} flipbook {len(cells)} frames {cols}x{rows} of {size}px -> {path}"
 
 
 def _res(size, aspect):
