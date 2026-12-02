@@ -54,3 +54,38 @@ print(tuple(round(s, 3) for s in o.scale), round(o.dimensions.z, 2))
     lines = list(cli.batch(str(recipe), src / "sub", out, blender=sys.executable))
     assert lines[1].startswith("ok   rock.fbx") and "1 meshes, first SM_Rock" in lines[1], lines
     assert lines[-1].startswith("done: 1 ok, 0 failed"), lines
+
+
+def test_scene_relations_match_ground_truth():
+    out = run("""
+draco.scene.clear()
+def cube(name, loc, size):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc); o = bpy.context.object; o.name = name; o.scale = size
+    return o
+cube('Floor', (0, 0, -0.05), (10, 10, 0.1))
+cube('Crate', (0, 0, 0.5), (1, 1, 1))            # rests on the floor
+cube('Box', (0, 0, 1.25), (0.5, 0.5, 0.5))         # rests on the crate
+cube('Wall', (3, 0, 1), (1, 4, 2))
+cube('Pipe', (3.4, 0, 1), (1, 0.2, 0.2))           # sticks 0.1 m into the wall... and 0.4 out
+cube('Lamp', (-3, 0, 2.5), (0.3, 0.3, 0.3))        # floating
+cube('Shell', (-3, 3, 1.5), (2, 2, 2))
+cube('Core', (-3, 3, 1.5), (0.5, 0.5, 0.5))        # inside the shell
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=(0.6, 2.0, 0.5)); bpy.context.object.name = 'Ball'
+cube('Side', (1.6, 2.0, 0.5), (1, 1, 1))           # its face at x=1.1 touches the ball's side
+cube('Far', (3.0, 2.0, 0.5), (0.5, 0.5, 1))        # 0.65 m from Side
+print(draco.scene.relations())
+""")
+    lines = set(out.splitlines()[:-1])
+    assert "Crate rests on Floor" in lines, out
+    assert "Box rests on Crate" in lines, out
+    assert any(l.startswith("Pipe overlaps Wall by ") or l.startswith("Wall overlaps Pipe by ") for l in lines), out
+    pipe = next(l for l in lines if "Pipe" in l and "overlaps" in l)
+    assert abs(float(pipe.split(" by ")[1].split()[0]) - 0.4) < 0.02, out  # deepest pipe vertex is 0.4 m into the wall
+    assert "Core is inside Shell" in lines, out
+    assert "Lamp floats 2.35 m above z=0" in lines, out
+    assert not any("Core" in l and "floats" in l for l in lines), out
+    assert not any("Crate" in l and "overlaps" in l for l in lines), out  # resting is not overlapping
+    assert "Ball rests on Floor" in lines and "Side rests on Floor" in lines, out
+    assert "Ball touches Side" in lines, out
+    assert not any("Far" in l and "Side" in l for l in lines), out
+    assert "Shell floats 0.50 m above z=0" in lines and not any(l.startswith("Pipe floats") for l in lines), out

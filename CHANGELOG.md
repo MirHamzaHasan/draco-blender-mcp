@@ -8,6 +8,9 @@ Each release lists what changed and how it was tested.
   in a folder in background Blender, one line per file, exit code 1 on any failure. 100 generated FBX files
   (scaled 1.5x) plus a broken one: 100 ok, 1 reported failed, in 5.9 s with Blender 5.2.1 and 4.8 s with the
   `bpy` wheel. (#27)
+- `draco.scene.relations()`: rests on, touches, overlaps (with depth), inside and floating, from BVH trees, so
+  the AI can check placement without a screenshot. On a 12-object test scene every relation matches the built
+  ground truth, including a pipe 0.400 m into a wall and a cube inside a closed shell. (#33)
 - CI ran no tests since 1 December (`uv run` re-synced the venv and dropped pytest); it runs them again.
 
 ## 0.9.0 (2026-12-02)

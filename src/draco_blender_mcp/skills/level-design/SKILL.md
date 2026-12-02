@@ -55,3 +55,8 @@ the ones you keep.
 
 `draco.scene.stats()` for totals, `draco.snap.viewport()` for a look, `draco.check.report()` before
 exporting the kit with the unity-export skill.
+
+`draco.scene.relations()` answers "what sits on what" from the geometry, cheaper and more exact than a
+screenshot: `Crate rests on Floor`, `Pipe overlaps Wall by 0.400 m`, `Core is inside Shell`, `Lamp floats 2.35 m
+above z=0`, `Ball touches Side`. Use it after scattering or placing props: anything floating or sunk too deep is
+a placement bug. `objects=[...]` limits it, `tol=` is the contact distance (2 mm).

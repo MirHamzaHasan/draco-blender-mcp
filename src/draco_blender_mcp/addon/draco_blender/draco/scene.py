@@ -141,3 +141,83 @@ def scatter(obj, count, area=(10, 10), seed=0, rotate=True, scale=(0.8, 1.2), li
         placed.append((x, y))
         out.append(o)
     return out
+
+
+def _world_bvh(o, dg):
+    import bmesh
+    from mathutils.bvhtree import BVHTree
+
+    bm = bmesh.new()
+    bm.from_object(o, dg)
+    bm.transform(o.matrix_world)
+    verts = [v.co.copy() for v in bm.verts]
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    return tree, verts
+
+
+def _inside(p, tree):
+    """Point inside a closed mesh: odd number of surface crossings along +X."""
+    from mathutils import Vector
+
+    d, hits, o = Vector((1, 0.0137, 0.0071)).normalized(), 0, p.copy()  # slightly off-axis: no grazing edges
+    for _ in range(64):
+        loc, _, _, dist = tree.ray_cast(o, d)
+        if loc is None:
+            break
+        hits += 1
+        o = loc + d * 1e-5
+    return hits % 2 == 1
+
+
+def relations(objects=None, tol=0.002):
+    """How meshes sit in the scene, from geometry (no screenshot): rests on, touches, overlaps (with depth), inside,
+    on the ground, floating. One line per finding."""
+    objs = objects or [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get()]
+    objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in objs]
+    dg = bpy.context.evaluated_depsgraph_get()
+    data = {o.name: _world_bvh(o, dg) for o in objs}
+    box = {}
+    for o in objs:
+        vs = data[o.name][1]
+        box[o.name] = ([min(v[i] for v in vs) for i in range(3)], [max(v[i] for v in vs) for i in range(3)])
+    lines, contact = [], set()
+
+    def sample(vs):  # shortcut: at most 1500 vertices per object are tested, enough for props, not for scans
+        return vs[:: max(1, len(vs) // 1500)]
+
+    for i, a in enumerate(objs):
+        for b in objs[i + 1:]:
+            (alo, ahi), (blo, bhi) = box[a.name], box[b.name]
+            if any(alo[k] > bhi[k] + tol or blo[k] > ahi[k] + tol for k in range(3)):
+                continue
+            (ta, va), (tb, vb) = data[a.name], data[b.name]
+            a_in = [v for v in sample(va) if _inside(v, tb)]
+            b_in = [v for v in sample(vb) if _inside(v, ta)]
+            if va and len(a_in) == len(sample(va)) and not ta.overlap(tb):
+                lines.append(f"{a.name} is inside {b.name}")
+                continue
+            if vb and len(b_in) == len(sample(vb)) and not ta.overlap(tb):
+                lines.append(f"{b.name} is inside {a.name}")
+                continue
+            depth = max([tb.find_nearest(v)[3] for v in a_in] + [ta.find_nearest(v)[3] for v in b_in] + [0.0])
+            if depth > tol:
+                lines.append(f"{a.name} overlaps {b.name} by {depth:.3f} m")
+                contact.update((a.name, b.name))  # held up by what it's stuck in, not floating
+                continue
+            gap = min(min(tb.find_nearest(v)[3] for v in sample(va)), min(ta.find_nearest(v)[3] for v in sample(vb)))
+            if gap > tol:
+                continue
+            contact.update((a.name, b.name))
+            top, low = (a, b) if (alo[2] + ahi[2]) > (blo[2] + bhi[2]) else (b, a)
+            if abs(box[top.name][0][2] - box[low.name][1][2]) <= max(tol, 0.01 * (box[top.name][1][2] - box[top.name][0][2])):
+                lines.append(f"{top.name} rests on {low.name}")
+            else:
+                lines.append(f"{a.name} touches {b.name}")
+    for o in objs:
+        z = box[o.name][0][2]
+        if abs(z) <= tol:
+            lines.append(f"{o.name} stands on the ground (z=0)")
+        elif o.name not in contact and z > tol and not any(l.startswith(o.name + " is inside") for l in lines):
+            lines.append(f"{o.name} floats {z:.2f} m above z=0")
+    return "\n".join(lines) or "no contacts"
