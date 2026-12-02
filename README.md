@@ -128,7 +128,7 @@ Textures: T_Palette.png
 | New | What it does |
 |---|---|
 | `draco.make.*` | `house`, `tree`, `rock`, `crate`, `fence`, `vehicle`, `character`: one line each, about 60–250 triangles, origin on the ground, same seed gives the same prop. `pack(kind, 20)` lays out variants to pick from. |
-| `draco.rig` | `humanoid(obj)` fits a Mixamo-named skeleton to a standing mesh and skins it (blocky models get rigid parts). `walk()` and `idle()` key looping clips. `apply_action(rig, "Run.fbx")` retargets a Mixamo download, matched by bone name and scaled to the rig. |
+| `draco.rig` | `humanoid(obj)` fits a Mixamo-named skeleton to a standing mesh and skins it (blocky models get rigid parts). `walk()` and `idle()` key looping clips. `apply_action(rig, "Run.fbx")` retargets a Mixamo download, matched by bone name and scaled to the rig. `mocap(rig, "clip.mp4")` turns a phone video of a person into a clip (free MediaPipe pose tracking). |
 | `draco.mat` | `bake(obj)` and `atlas(objs)` turn procedural or several materials into image textures and one material; glass and metal keep their colour. `palette()`, `paint(obj, "brick")` and `to_palette(objs)` put a whole game on one 256px texture. |
 | `draco.snap.sheet()` | Front, right, top and 3/4 views in one image; with a selection, everything else is hidden. |
 | `draco.export.to_unity(project)` | Writes into `Assets/Draco/Models`: one FBX per prop (or `name=` for one prefab), `SK_Name.fbx` plus `SK_Name@Clip.fbx` per animation, textures once. Installs an import script on first use: Humanoid for `SK_` files, point-filtered palette, mobile mesh settings. |
@@ -211,7 +211,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.clip` | `simplify()`, `loop_check(fix=)`, `trim()`, `event()` for Unity animation events |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed |
-| `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting |
+| `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting, `mocap()` from video |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()` |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
 

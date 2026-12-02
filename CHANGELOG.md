@@ -26,6 +26,10 @@ Each release lists what changed and how it was tested.
   `trim`, and `event(obj, frame, name)` for Unity animation events. `to_unity` writes a `.draco.json` per clip and
   the import script (now v2, older copies are updated) sets Loop Time and events from it; the script compiles
   against Unity 6000.3's editor assemblies. (#26)
+- `draco.rig.mocap(rig, video)`: a video of a person becomes a clip on the rig. MediaPipe pose tracking runs in
+  a separate Python and the world landmarks are retargeted bone by bone; the lower foot stays on the ground. A
+  5-second CC jumping-jacks clip (1920x1080, 150 frames) tracked in every frame and the rig matched the
+  person's arm and leg poses frame by frame, in 5 s. (#21)
 
 ### Fixed
 

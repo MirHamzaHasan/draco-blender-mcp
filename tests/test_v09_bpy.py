@@ -263,3 +263,44 @@ for clip in ('Idle', 'Walk', 'Jump'):  # each clip FBX carries its own length, n
     assert walk == {"loop": True, "events": [{"time": 0.25, "name": "Footstep"}, {"time": 0.75, "name": "Footstep"}]}, walk
     assert json.loads((models / "SK_Hero@Jump.fbx.draco.json").read_text())["loop"] is False
     assert "OnPreprocessAnimation" in (proj / "Assets" / "Draco" / "Editor" / "DracoAssetPostprocessor.cs").read_text()
+
+
+def test_mocap_from_landmarks(tmp_path):
+    # MediaPipe world landmarks (x right, y down, z away from camera) for a person facing the camera:
+    # frame 1 arms down, frame 2 arms up, frame 3 right knee raised forward
+    def person(arms, knee):
+        p = [[0, 0, 0]] * 33
+        for side, x in ((0, 0.12), (1, -0.12)):  # 0 = the person's left (image right)
+            p[7 + side], p[11 + side], p[23 + side] = [x * 0.6, -0.72, 0], [x * 1.5, -0.5, 0], [x, 0, 0]
+            p[13 + side] = [x * 1.5, -0.5 + 0.28 * arms, 0]
+            p[15 + side] = [x * 1.5, -0.5 + 0.55 * arms, 0]
+            p[17 + side] = p[19 + side] = [x * 1.5, -0.5 + 0.65 * arms, 0]
+            up = knee and side == 1
+            p[25 + side] = [x, 0 if up else 0.45, -0.45 if up else 0]
+            p[27 + side] = [x, 0.45 if up else 0.9, -0.45 if up else 0]
+            p[31 + side] = [x, p[27 + side][1] + 0.05, p[27 + side][2] - 0.15]
+        return p
+    land = tmp_path / "pose.json"
+    out = run(f"""
+import json
+c = draco.make.character(seed=3); draco.rig.humanoid(c); r = bpy.data.objects['SK_Character_3']
+sc = bpy.context.scene; fps = sc.render.fps / sc.render.fps_base
+json.dump({{"fps": fps, "frames": [{person(1, False)}, None, {person(-1, False)}, {person(1, True)}]}}, open({str(land)!r}, "w"))
+print(draco.rig.mocap(r, {str(land)!r}, smooth=0))
+P = 'mixamorig:'
+for f in (1, 2, 3, 4):
+    sc.frame_set(f); pb = r.pose.bones; w = r.matrix_world
+    head = (w @ pb[P+'Head'].head).z
+    print(f, round((w @ pb[P+'LeftHand'].head).z - head, 2), round((w @ pb[P+'RightHand'].head).z - head, 2),
+          round((w @ pb[P+'LeftFoot'].head).z, 3), round((w @ pb[P+'RightFoot'].head).z, 3), round((w @ pb[P+'RightFoot'].head).y, 2))
+rest = r.data.bones[P+'LeftFoot'].head_local.z; print(round(rest, 3))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "SK_Character_3_Mocap: 4 frames at %s fps from 4 video frames (3 tracked)" % lines[0].split(" at ")[1].split(" fps")[0], out
+    f1, f2, f3, f4 = ([float(v) for v in l.split()[1:]] for l in lines[1:5])
+    rest = float(lines[5])
+    assert f1[0] < -0.4 and f1[1] < -0.4, out  # arms down: hands well below the head
+    assert f2 == f1, out  # a frame with no detection holds the last pose
+    assert f3[0] > 0.2 and f3[1] > 0.2, out  # arms up: hands above the head
+    assert abs(f1[2] - rest) < 0.01 and abs(f1[3] - rest) < 0.01, out  # standing: both feet on the ground
+    assert abs(f4[2] - rest) < 0.01 and f4[3] > rest + 0.3 and f4[4] < -0.2, out  # knee up: right foot up and forward

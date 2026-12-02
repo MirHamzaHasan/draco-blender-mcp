@@ -1,6 +1,6 @@
 ---
 name: characters
-description: Characters for games - a quick low-poly humanoid, a Mixamo-named skeleton with skinning, walk, run, idle, jump, attack, hit and death clips, Mixamo retargeting, and Unity Humanoid export.
+description: Characters for games - a quick low-poly humanoid, a Mixamo-named skeleton with skinning, walk, run, idle, jump, attack, hit and death clips, Mixamo retargeting, mocap from video, and Unity Humanoid export.
 ---
 
 # Characters
@@ -40,6 +40,20 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
   is copied in world space (so different bone rolls and sizes still line up) and scaled to the rig's
   hip height. The imported file is cleaned out of the scene afterwards.
 - Another rig in the scene works too: `draco.rig.apply_action(rig, other_rig)`.
+
+## Mocap from a video
+
+`draco.rig.mocap(rig, "/path/clip.mp4", name="Jacks")` tracks one person with MediaPipe (free, local) and keys
+the pose onto the rig at the scene's fps. A 5-second clip takes about 5 seconds.
+
+- MediaPipe runs in a separate Python: `python3 -m pip install mediapipe` (3.9-3.12), then `python=` or
+  `DRACO_MEDIAPIPE_PYTHON` points at it. The pose model downloads once to `~/.cache/draco/`.
+- Film the whole body, facing the camera or at an angle, steady camera, good light. Loose clothes are fine.
+- The landmarks are saved next to the video as `clip.pose.json`; pass that instead of the video to retarget again
+  without tracking (`smooth=` frames either side, default 2).
+- Plays in place: the lower foot is kept on the ground, so jumps and travel are lost (add root motion by hand or
+  use `walk`/`run`). No forearm or head twist. Clean it up with the clip tools (animation skill): `simplify`,
+  `trim`, `loop_check`.
 
 ## Face: blinks, look-at, expressions
 

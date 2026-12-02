@@ -525,6 +525,34 @@ def spring(rig, bones, stiffness=0.15, damping=0.4, start=None, end=None):
 
 # --- retargeting ----------------------------------------------------------------------------------
 
+def _fk(rig, deltas, shift=Vector()):
+    """Armature-space bone matrices from armature-space rotation deltas off the rest pose (bones without one follow
+    their parent); `shift` moves the root."""
+    pose = {}
+    for b in rig.data.bones:  # parents come before children
+        rest = b.matrix_local
+        delta = deltas[b.name] if b.name in deltas else pose[b.parent.name][1] if b.parent else Quaternion()
+        if b.parent is None:
+            head = rest.translation + shift
+        else:
+            head = (pose[b.parent.name][0] @ b.parent.matrix_local.inverted() @ rest).translation
+        pose[b.name] = (Matrix.Translation(head) @ (delta @ rest.to_quaternion()).to_matrix().to_4x4(), delta)
+    return pose
+
+
+def _key_pose(rig, pose, f):
+    for b in rig.data.bones:
+        rel = b.matrix_local if b.parent is None else b.parent.matrix_local.inverted() @ b.matrix_local
+        parent_pose = Matrix() if b.parent is None else pose[b.parent.name][0]
+        basis = rel.inverted() @ parent_pose.inverted() @ pose[b.name][0]
+        pb = rig.pose.bones[b.name]
+        pb.rotation_quaternion = basis.to_quaternion()
+        pb.keyframe_insert("rotation_quaternion", frame=f)
+        if b.parent is None:
+            pb.location = basis.translation
+            pb.keyframe_insert("location", frame=f)
+
+
 def _short(n):
     return n.split(":")[-1]
 
@@ -563,43 +591,22 @@ def apply_action(rig, source, name=None, frames=None):
         ratio = th / sh if sh else 1.0
         _start_action(rig, label)
         sc = bpy.context.scene
-        rw_inv = rig.matrix_world.inverted()
+        rw_inv, rw_q = rig.matrix_world.inverted(), rig.matrix_world.to_quaternion()
         keyed = set()
         for f in range(f0, f1 + 1):
             sc.frame_set(f)
-            pose = {}
+            deltas, shift = {}, Vector()
             for b in order:
                 s = smap.get(_short(b.name))
-                rest = b.matrix_local
-                if s is not None:
-                    s_rest = (src.matrix_world @ s.bone.matrix_local).to_quaternion()
-                    s_pose = (src.matrix_world @ s.matrix).to_quaternion()
-                    delta = s_pose @ s_rest.inverted()
-                    keyed.add(b.name)
-                elif b.parent is not None:
-                    delta = pose[b.parent.name][1]
-                else:
-                    delta = Quaternion()
-                want = rw_inv.to_quaternion() @ delta @ (rig.matrix_world.to_quaternion() @ rest.to_quaternion())
+                if s is None:
+                    continue
+                s_rest = (src.matrix_world @ s.bone.matrix_local).to_quaternion()
+                s_pose = (src.matrix_world @ s.matrix).to_quaternion()
+                deltas[b.name] = rw_q.inverted() @ (s_pose @ s_rest.inverted()) @ rw_q  # world delta -> armature space
+                keyed.add(b.name)
                 if b.parent is None:
-                    head = rest.translation.copy()
-                    if s is not None:
-                        d = (src.matrix_world @ s.head) - (src.matrix_world @ s.bone.head_local)
-                        head += rw_inv.to_3x3() @ (d * ratio)
-                else:
-                    pm, prest = pose[b.parent.name][0], b.parent.matrix_local
-                    head = (pm @ prest.inverted() @ rest).translation
-                full = Matrix.Translation(head) @ want.to_matrix().to_4x4()
-                pose[b.name] = (full, delta)
-                rel = rest if b.parent is None else b.parent.matrix_local.inverted() @ rest
-                parent_pose = Matrix() if b.parent is None else pose[b.parent.name][0]
-                basis = rel.inverted() @ parent_pose.inverted() @ full
-                pb = rig.pose.bones[b.name]
-                pb.rotation_quaternion = basis.to_quaternion()
-                pb.keyframe_insert("rotation_quaternion", frame=f)
-                if b.parent is None:
-                    pb.location = basis.translation
-                    pb.keyframe_insert("location", frame=f)
+                    shift = rw_inv.to_3x3() @ (((src.matrix_world @ s.head) - (src.matrix_world @ s.bone.head_local)) * ratio)
+            _key_pose(rig, _fk(rig, deltas, shift), f)
         sc.frame_start, sc.frame_end = f0, f1
         return f"{rig.animation_data.action.name}: frames {f0}-{f1}, {len(keyed)}/{len(order)} bones matched from {src.name}"
     finally:
@@ -612,3 +619,136 @@ def apply_action(rig, source, name=None, frames=None):
                 coll = getattr(bpy.data, k)
                 for item in [x for x in coll if x not in data_before[k] and x is not keep]:
                     coll.remove(item)
+
+
+# Runs in a Python that has mediapipe (not Blender's): video -> per-frame world landmarks (metres, hip-centred).
+_TRACK = r'''
+import json, sys
+import cv2, mediapipe as mp
+from mediapipe.tasks.python import BaseOptions, vision
+video, model, out = sys.argv[1:4]
+cap = cv2.VideoCapture(video)
+fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+opts = vision.PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path=model),
+                                    running_mode=vision.RunningMode.VIDEO)
+frames = []
+with vision.PoseLandmarker.create_from_options(opts) as lm:
+    while True:
+        ok, img = cap.read()
+        if not ok:
+            break
+        r = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(img, cv2.COLOR_BGR2RGB)),
+                                int(len(frames) * 1000 / fps))
+        frames.append([[p.x, p.y, p.z] for p in r.pose_world_landmarks[0]] if r.pose_world_landmarks else None)
+json.dump({"fps": fps, "frames": frames}, open(out, "w"))
+'''
+_POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task"
+
+# bone -> (from, to) MediaPipe landmarks; "mh"/"ms"/"me" are the hip, shoulder and ear midpoints
+_MOCAP = [("Spine", "mh", "ms"), ("Spine1", "mh", "ms"), ("Spine2", "mh", "ms"), ("Neck", "ms", "me"),
+          ("LeftArm", 11, 13), ("LeftForeArm", 13, 15), ("LeftHand", 15, "lh"),
+          ("RightArm", 12, 14), ("RightForeArm", 14, 16), ("RightHand", 16, "rh"),
+          ("LeftUpLeg", 23, 25), ("LeftLeg", 25, 27), ("LeftFoot", 27, 31),
+          ("RightUpLeg", 24, 26), ("RightLeg", 26, 28), ("RightFoot", 28, 32)]
+
+
+def _track(video, python, model):
+    """Run MediaPipe on the video in a Python that has it; returns {"fps", "frames"}."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import sys
+    import tempfile
+    import urllib.request
+
+    cands = [python, os.environ.get("DRACO_MEDIAPIPE_PYTHON"), sys.executable, shutil.which("python3")]
+    py = next((c for c in cands if c and subprocess.run([c, "-c", "import mediapipe, cv2"], capture_output=True).returncode == 0), None)
+    if py is None:
+        raise RuntimeError("mocap needs a Python with mediapipe: `python3 -m pip install mediapipe`, then pass python= "
+                           "or set DRACO_MEDIAPIPE_PYTHON to it")
+    model = model or os.environ.get("DRACO_POSE_MODEL") or os.path.expanduser("~/.cache/draco/pose_landmarker_full.task")
+    if not os.path.exists(model):
+        os.makedirs(os.path.dirname(model), exist_ok=True)
+        urllib.request.urlretrieve(_POSE_MODEL, model + ".part")
+        os.replace(model + ".part", model)
+    with tempfile.TemporaryDirectory() as tmp:
+        script, out = os.path.join(tmp, "track.py"), os.path.join(tmp, "pose.json")
+        open(script, "w").write(_TRACK)
+        r = subprocess.run([py, script, video, model, out], capture_output=True, text=True, timeout=1800)
+        if r.returncode != 0:
+            raise RuntimeError(f"tracking failed: {r.stderr.strip()[-800:]}")
+        return json.load(open(out))
+
+
+def mocap(rig, video, name="Mocap", smooth=2, python=None, model=None):
+    """Motion capture from a video of one person (full body in frame, facing the camera is best): MediaPipe pose
+    tracking, retargeted onto the rig and keyed at the scene's fps. `video` may also be a landmarks .json saved from
+    an earlier run (rig[\"draco_mocap\"] names it). `smooth` averages that many frames either side."""
+    import json
+    import os
+
+    import numpy as np
+
+    rig = bpy.data.objects[rig] if isinstance(rig, str) else rig
+    if video.lower().endswith(".json"):
+        data = json.load(open(video))
+    else:
+        data = _track(video, python, model)
+        saved = os.path.splitext(video)[0] + ".pose.json"
+        json.dump(data, open(saved, "w"))
+    frames = data["frames"]
+    if not any(frames):
+        return f"no person found in {video}"
+    last = next(f for f in frames if f)
+    filled = []
+    for f in frames:  # frames without a detection hold the previous pose
+        last = f or last
+        filled.append(last)
+    lm = np.array(filled, dtype=float)[:, :, [0, 2, 1]] * (1, 1, -1)  # image x right, y down, z away -> Blender
+    if smooth:
+        k = 2 * smooth + 1
+        pad = np.concatenate([lm[:1].repeat(smooth, 0), lm, lm[-1:].repeat(smooth, 0)])
+        lm = np.stack([pad[i:i + len(lm)] for i in range(k)]).mean(0)
+
+    bones = rig.data.bones
+    rest_dir = {b: (bones[P + b].tail_local - bones[P + b].head_local).normalized() for b, _, _ in _MOCAP if P + b in bones}
+    rest_hips = _frame(bones[P + "LeftUpLeg"].head_local - bones[P + "RightUpLeg"].head_local, Vector((0, 0, 1)))
+    ankle_z = min(bones[P + s + "Foot"].head_local.z for s in ("Left", "Right"))
+    act = _start_action(rig, name)
+    sc = bpy.context.scene
+    fps = sc.render.fps / sc.render.fps_base
+    n = max(1, round(len(lm) / data["fps"] * fps))
+    for f in range(n):
+        p = lm[min(round(f * data["fps"] / fps), len(lm) - 1)]
+        pt = {i: Vector(p[i]) for i in range(len(p))}
+        pt.update(mh=(pt[23] + pt[24]) / 2, ms=(pt[11] + pt[12]) / 2, me=(pt[7] + pt[8]) / 2,
+                  lh=(pt[17] + pt[19]) / 2, rh=(pt[18] + pt[20]) / 2)
+        hips = (_frame(pt[23] - pt[24], pt["ms"] - pt["mh"]) @ rest_hips.transposed()).to_quaternion()
+        deltas = {P + "Hips": hips}
+        for b, a, c in _MOCAP:
+            if b not in rest_dir:
+                continue
+            parent = bones[P + b].parent
+            inherit = deltas.get(parent.name) if parent else None
+            if inherit is None:  # parent not driven (e.g. arm under the shoulder): use its nearest driven ancestor
+                anc = parent
+                while anc is not None and anc.name not in deltas:
+                    anc = anc.parent
+                inherit = deltas[anc.name] if anc else Quaternion()
+            # shortest swing from the inherited direction: no twist about the bone (shortcut: forearm/shin twist is lost)
+            deltas[P + b] = (inherit @ rest_dir[b]).rotation_difference(pt[c] - pt[a]) @ inherit
+        pose = _fk(rig, deltas)
+        # shortcut: no root travel or jumps; the lower foot stays on the ground and the clip plays in place
+        low = min(pose[P + s + "Foot"][0].translation.z for s in ("Left", "Right"))
+        _key_pose(rig, _fk(rig, deltas, Vector((0, 0, ankle_z - low))), f + 1)
+    sc.frame_start, sc.frame_end = 1, n
+    rig["draco_mocap"] = video if video.lower().endswith(".json") else saved
+    return f"{act.name}: {n} frames at {fps:g} fps from {len(frames)} video frames ({sum(1 for f in frames if f)} tracked)"
+
+
+def _frame(across, up):
+    """Rotation matrix whose X is `across` and Z is `up` (orthonormalised)."""
+    z = up.normalized()
+    x = (across - z * across.dot(z)).normalized()
+    return Matrix((x, z.cross(x), z)).transposed()
