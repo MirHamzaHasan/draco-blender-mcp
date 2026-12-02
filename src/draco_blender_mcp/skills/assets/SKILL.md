@@ -19,27 +19,18 @@ to id, name, licence and size or tri count.
 Import: `draco.assets.polyhaven(id, "models", "1k")`, `draco.assets.sketchfab(uid, target_size=1.0)`,
 `draco.assets.polypizza(id, target_size=1.0)` (the last two scale the model to `target_size` metres).
 
-## Generating a model from an image
+## Building from a picture
 
-When no library has it (faces, animals, creatures, a specific product), generate it locally and free:
+Nothing to install: look at the picture, plan the parts, build them with `execute`, then close the gap with the
+reference loop (modeling skill): `draco.ref.load(path, view)`, `draco.snap.compare()`, `draco.ref.score()`,
+`draco.ref.fit()` until the outline match passes about 90%.
 
-```python
-draco.gen.use("hunyuan3d")                       # default: Hunyuan3D-2/2.1 api_server.py on 127.0.0.1:8080
-job = draco.gen.image_to_3d("/path/dragon.png")  # background job; Blender stays usable
-# later calls: job.status(); the model lands in the 'Generated' collection by itself (draco.gen.land() in scripts)
-```
+## Downloaded, scanned or imported meshes
 
-Other generators are config, saved between sessions:
-`draco.gen.use("trellis", kind="command", command=["python", "/path/run.py", "{image}", "{out}"], ext="glb")`.
-Placeholders: `{image}`, `{out}` (file to write), `{outdir}` (folder; the newest mesh in it is taken),
-and `{front}`, `{side}`... for `image_to_3d(views={"front": a, "side": b})`. HTTP generators get
-`{"image": base64, "views": {...}, **payload}` and must answer with the model file.
-`draco.gen.generators()` lists them, `*` marks the active one.
-
-Generated meshes are dense and messy. One call makes a game asset of one:
+They are usually dense and messy. One call makes a game asset of one:
 
 ```python
-print(draco.gen.to_asset("GEN_dragon", target_tris=5000, height=1.2, export="//export/dragon.fbx"))
+print(draco.mesh.to_asset("dragon", target_tris=5000, height=1.2, export="//export/dragon.fbx"))
 ```
 
 It repairs and scales it, puts it on the ground, decimates a copy, unwraps it, bakes colour and normal from the
