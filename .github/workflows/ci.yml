@@ -9,6 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv venv -p 3.13
-      - run: uv pip install -e . pytest bpy requests
+      - run: sudo apt-get update && sudo apt-get install -y libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libgl1 libegl1
+      - run: uv venv -p 3.11
+      - run: uv pip install -e . pytest bpy==5.0.1 requests
       - run: uv run --no-sync pytest -q
