@@ -226,6 +226,35 @@ def glow(path, strength=1.0, radius=0.05, threshold=0.75, out=None, preview=True
     return f"glow -> {path} ({int((out_a > 0.02).sum() - (a > 0.02).sum())} px of halo)"
 
 
+def pixelate(path, colors=16, outline="#1a1020", out=None, preview=True):
+    """Pixel art from any small transparent render (e.g. sprite_sheet(size=32)): hard alpha, a k-means palette of
+    `colors` shared by the whole image, and a 1 px outline (None for none)."""
+    px = _load(path)
+    solid = px[..., 3] > 0.5
+    rgb = px[..., :3][solid]
+    res = np.zeros_like(px)
+    if len(rgb):
+        fit = rgb[np.linspace(0, len(rgb) - 1, min(len(rgb), 20000)).astype(int)]
+        fit = fit[np.argsort(fit @ [0.3, 0.59, 0.11])]
+        c = fit[np.linspace(0, len(fit) - 1, min(colors, len(fit))).astype(int)]  # start spread over brightness
+        for _ in range(15):
+            lab = ((fit[:, None] - c[None]) ** 2).sum(-1).argmin(1)
+            c = np.array([fit[lab == i].mean(0) if (lab == i).any() else c[i] for i in range(len(c))])
+        lab = np.concatenate([((ch[:, None] - c[None]) ** 2).sum(-1).argmin(1) for ch in np.array_split(rgb, len(rgb) // 65536 + 1)])
+        res[solid, :3], res[solid, 3] = c[lab], 1
+    if outline is not None:
+        s = np.pad(solid, 1)
+        edge = ~solid & (s[:-2, 1:-1] | s[2:, 1:-1] | s[1:-1, :-2] | s[1:-1, 2:])
+        res[edge] = (*_rgb(outline), 1)
+    path = _save(res, _out(out, "pixel") if out else path)
+    if preview:
+        h, w = res.shape[:2]
+        k = max(1, 384 // max(w, h))
+        _preview(res.repeat(k, 0).repeat(k, 1))  # blown up with hard pixels
+    n = len(np.unique(res[res[..., 3] > 0][:, :3], axis=0))
+    return f"pixel art {res.shape[1]}x{res.shape[0]}, {n} colours -> {path}"
+
+
 VARIANT_ANGLES = ((35, 20), (-35, 20), (20, 10), (50, 30), (0, 12))
 VARIANT_BGS = ("#2b6cb0", "#ffd166", "#ef476f", "#06d6a0", "#1e293b", "#ffffff", "#8338ec", "#ff8c42")
 

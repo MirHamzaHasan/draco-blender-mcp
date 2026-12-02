@@ -17,6 +17,7 @@ hidden for the render, and all of it is put back after. EEVEE by default; `engin
 | Icon A/B test set | `draco.render.icon_variants(obj, "/out/icons", n=10)`: angle, background, light side; plus a sheet |
 | Store screenshots | `draco.render.store_shots(objs, "/out/store", device="phone", angles=((35, 20), (-35, 12)))` |
 | Sprite sheet of a clip | `draco.render.sprite_sheet(rig, "SK_Hero_Walk", frames=8, size=128, path=...)` |
+| Pixel-art sprites | `sprite_sheet(rig, size=32, path=p)` then `draco.render.pixelate(p, colors=16)`: hard alpha, one shared palette, 1 px outline (`outline=None` to skip); import in the engine with point filtering, no compression |
 | Turntable video (MP4) | `draco.render.turntable(obj, "/out/spin.mp4", seconds=4)` |
 
 Devices: `phone` 1080x1920, `iphone` 1290x2796, `tablet` 2048x2732, `landscape` 1920x1080, or `(w, h)`.

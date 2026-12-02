@@ -438,3 +438,22 @@ print(float(np.abs(a[box] - b[box]).max()) < 0.02)
     r, g, b = eval(lines[2])
     assert b > r + 0.2, out  # halo keeps the orb's cyan
     assert lines[3] == "True", out  # the matte box is untouched
+
+
+def test_pixelate_walk_sheet(tmp_path):
+    out = run(f"""
+import numpy as np
+draco.scene.clear()
+c = draco.make.character(seed=2); draco.rig.humanoid(c); rig = bpy.data.objects['SK_Character_2']; draco.rig.walk(rig)
+draco.render.sprite_sheet(rig, frames=4, size=32, path=r"{tmp_path / 's.png'}")
+print(draco.render.pixelate(r"{tmp_path / 's.png'}", colors=8, out=r"{tmp_path / 'p.png'}", preview=False))
+p = draco.render._load(r"{tmp_path / 'p.png'}")
+a = p[..., 3]
+print(sorted(np.unique(a.round(3)).tolist()), len(np.unique(p[a > 0][:, :3].round(3), axis=0)) <= 9)
+dark = np.all(np.abs(p[..., :3] - [0.102, 0.063, 0.125]) < 0.01, -1) & (a > 0)
+print(dark.sum() > 40, len({{p[:, i * 32:(i + 1) * 32, 3].tobytes() for i in range(4)}}))
+""", timeout=180)
+    lines = out.splitlines()
+    assert lines[0].startswith("pixel art 128x32"), out
+    assert lines[1] == "[0.0, 1.0] True", out  # hard alpha, 8 colours plus the outline
+    assert lines[2] == "True 4", out  # outlined, every frame a different pose

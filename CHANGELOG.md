@@ -4,6 +4,8 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.render.pixelate(path, colors=16)`: pixel art from a small render, with hard alpha, a k-means palette shared by the
+  whole sheet and a 1 px outline. An 8-frame walk at 32 px came out crisp with 13 colours. (#59)
 - `draco.render.glow(path)`: bloom on a transparent PNG whose halo keeps its own alpha (Blender's Glare node leaves it
   at 0, so the glow vanishes on a new background). An emissive orb next to a matte crate, composited by ffmpeg over
   dark and light backgrounds: cyan halo on both, crate untouched. (#62)
