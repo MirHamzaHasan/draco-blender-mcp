@@ -481,6 +481,100 @@ def to_palette(objects):
     return f"{n} mesh{'es' if n != 1 else ''} -> {m.name} ({len(_palette_colors(m))} colours in T_Palette)"
 
 
+def trim_sheet(objects, name="Trim", size=1024, tile=2.0, folder=None):
+    """One trim sheet for a set such as a building kit: each material on the objects becomes a horizontal strip of
+    T_<name>.png (its colour, darker trim at the strip edges), and every face is box-mapped into its strip: U repeats
+    every `tile` m along the surface, the face's height (depth for floors) fills the strip. All objects end up on one
+    material M_<name>: one texture, one draw call. Returns {material name: (v_min, v_max)}."""
+    import numpy as np
+
+    objs = _unique_meshes(objects)
+    srcs = []
+    for o in objs:
+        for sl in o.material_slots:
+            if sl.material not in srcs:
+                srcs.append(sl.material)
+    srcs = srcs or [None]
+    h = size // len(srcs)
+    # trim: rows darken toward each strip edge, a light bevel line just inside
+    t = (np.arange(h) + 0.5) / h
+    shade = 1 - 0.45 * np.clip(1 - np.minimum(t, 1 - t) / 0.08, 0, 1) + 0.12 * (np.abs(np.minimum(t, 1 - t) - 0.1) < 0.012)
+    px = np.ones((size, size, 4), dtype=np.float32)
+    strips = {}
+    for k, m in enumerate(srcs):
+        c = np.array([_srgb(v) for v in _base_color(m)], dtype=np.float32)
+        px[k * h:(k + 1) * h, :, :3] = np.clip(shade[:, None, None] * c, 0, 1)
+        strips[m.name if m else "none"] = (k * h / size, (k + 1) * h / size)
+    img = bpy.data.images.get(f"T_{name}") or bpy.data.images.new(f"T_{name}", size, size, alpha=False)
+    if tuple(img.size) != (size, size):
+        img.scale(size, size)
+    img.filepath_raw = os.path.join(_out_folder(folder, "textures"), f"T_{name}.png")
+    img.file_format = "PNG"
+    img.pixels.foreach_set(px.ravel())
+    _runtime.check_write(img.filepath_raw)
+    img.save()
+    out = pbr(f"M_{name}", roughness=0.8)
+    if not any(n.type == "TEX_IMAGE" for n in out.node_tree.nodes):
+        image_texture(out, img.filepath_raw)
+    pad = 2 / size  # keep bilinear filtering off the neighbouring strip
+    for o in objs:
+        me = o.data
+        names = [sl.material.name if sl.material else "none" for sl in o.material_slots] or ["none"]
+        uv = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name="UVMap")
+        mw = o.matrix_world
+        for p in me.polygons:
+            n = (mw.to_3x3() @ p.normal)
+            ax = max(range(3), key=lambda i: abs(n[i]))
+            cos = [mw @ me.vertices[me.loops[li].vertex_index].co for li in p.loop_indices]
+            ua, va = ((0, 1) if ax == 2 else (1 - ax, 2))  # floors: x, y; walls: the horizontal axis, z
+            lo, hi = min(c[va] for c in cos), max(c[va] for c in cos)
+            v0, v1 = strips[names[min(p.material_index, len(names) - 1)]]
+            for li, c in zip(p.loop_indices, cos):
+                f = (c[va] - lo) / max(hi - lo, 1e-6)
+                uv.data[li].uv = (c[ua] / tile, v0 + pad + f * (v1 - v0 - 2 * pad))
+            p.material_index = 0
+        assign(o, out)
+    return strips
+
+
+def decal(target, image, point, size=0.5, offset=0.002, name=None):
+    """Stick an image (PNG with alpha: a sign, graffiti, a crack) on `target` at the surface point nearest `point`
+    (world): a quad `size` m wide (height from the image's aspect), `offset` m off the surface, facing out,
+    parented to the target. Returns the decal object."""
+    from mathutils import Vector
+
+    target = bpy.data.objects[target] if isinstance(target, str) else target
+    inv = target.matrix_world.inverted()
+    ok, loc, nrm, _ = target.closest_point_on_mesh(inv @ Vector(point))
+    if not ok:
+        raise ValueError(f"{target.name} has no surface to put a decal on")
+    loc = target.matrix_world @ loc
+    nrm = (inv.transposed().to_3x3() @ nrm).normalized()
+    img = bpy.data.images.load(image, check_existing=True)
+    stem = os.path.splitext(os.path.basename(image))[0]
+    w, hgt = size / 2, size / 2 * img.size[1] / max(img.size[0], 1)
+    me = bpy.data.meshes.new(name or f"SM_Decal_{stem}")
+    me.from_pydata([(-w, -hgt, 0), (w, -hgt, 0), (w, hgt, 0), (-w, hgt, 0)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    for li, c in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[li].uv = c
+    m = bpy.data.materials.get(f"M_Decal_{stem}")
+    if m is None:
+        m = pbr(f"M_Decal_{stem}", roughness=0.7)
+        tex = image_texture(m, image)
+        m.node_tree.links.new(tex.outputs["Alpha"], _bsdf(m).inputs["Alpha"])
+    me.materials.append(m)
+    o = bpy.data.objects.new(me.name, me)
+    for col in target.users_collection:
+        col.objects.link(o)
+    rot = nrm.to_track_quat("Z", "Y").to_matrix().to_4x4()  # quad faces out, image top toward world up on walls
+    rot.translation = loc + nrm * offset
+    o.matrix_world = rot
+    o.parent = target
+    o.matrix_parent_inverse = target.matrix_world.inverted()
+    return o
+
+
 def bake_detail(high, low, size=1024, maps=("normal", "ao"), folder=None, name=None, extrusion=None, ray=None,
                 margin=16):
     """High-to-low bake: normal (tangent), AO and color from a detailed mesh onto its low-poly; cage and ray distance set from size."""

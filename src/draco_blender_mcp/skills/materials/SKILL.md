@@ -72,6 +72,16 @@ Procedural nodes and several materials per object don't survive FBX. Bake them:
 - `draco.mat.to_palette(objs)` converts existing objects, keeping each face's material colour.
 - Every `draco.make.*` prop already uses it.
 
+## Trim sheets and decals (one texture for a kit)
+
+- `draco.mat.trim_sheet(objs, tile=2.0)` paints `T_Trim.png`: one horizontal strip per material on the objects
+  (its colour, darker trim at the strip edges) and box-maps every face into its strip. U repeats every `tile` m along
+  the surface, the face's height fills the strip. Every object ends up on `M_Trim`: one texture and one draw call
+  for a whole `draco.make.kit()` or `building()`. Returns `{material: (v_min, v_max)}`. Paint over the PNG for real
+  detail and keep the strips where they are.
+- `draco.mat.decal(wall, "sign.png", point, size=0.5)` sticks a PNG with alpha on the surface nearest `point`, 2 mm
+  out, facing out, upright on walls, parented to the wall. One material per image.
+
 ## Toon and outlines
 
 `draco.mat.toon([hero, crate], steps=3, outline=0.02)` gives cel shading in EEVEE (`steps` flat light bands; Cycles

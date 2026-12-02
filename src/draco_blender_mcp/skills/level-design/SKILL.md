@@ -33,6 +33,8 @@ Keep a 1.8 m capsule named `PlayerScale` in the scene.
   grid points wherever walls meet. Place copies with `o = k["Wall"].copy()` (mesh stays linked) and link them
   to the scene, then `draco.scene.snap(objs, grid=2)` rounds positions to the grid and yaw to 90°.
 - Your own pieces: same rule, origin at a corner or bottom-centre so they snap.
+- One texture for the whole kit: `draco.mat.trim_sheet(k.values())`, and `draco.mat.decal(wall, "sign.png", point)`
+  for signs and dirt (materials skill).
 - Whole floor plan in one call: `draco.make.building({"living": (0, 0, 3, 2), "kitchen": (3, 0, 2, 2)}, grid=2)`, rooms
   as (x, y, width, depth) in grid cells. Each wall two rooms share gets a door in its middle. Outside walls
   alternate plain and window, with the front door mid-south. Returns a collection with `draco_doors` and

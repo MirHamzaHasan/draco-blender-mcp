@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Trim sheets and decals: `draco.mat.trim_sheet(objs)` puts a whole kit on one material and one strip texture
+  (`T_Trim.png`), with every face box-mapped into its material's strip. `draco.mat.decal(obj, png, point)` sticks an
+  alpha PNG on the nearest surface. Tested on `make.kit()`: all 5 pieces on `M_Trim`, no UV outside its strip, and
+  the decal sits 2 mm off the wall facing out. A rendered `make.building` shows the trim bands and a cut-out decal. (#54)
 - Hard-surface helpers: `draco.mesh.panels()` (V-groove panel lines), `draco.mesh.cut(obj, cutter)` (live boolean)
   and `draco.mesh.hard_surface()` (angle bevel with hardened normals plus weighted normals). A panelled cube with
   a cut hole has every corner normal on its big faces equal to the face normal (plain smooth shading is off by

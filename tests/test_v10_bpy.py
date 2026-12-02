@@ -1005,3 +1005,32 @@ print("fbx", worst(bpy.data.objects["SM_Panel"]))
     assert lines[1] == "plain True"
     assert lines[3] == "clean 1.0 ['BOOLEAN', 'BEVEL', 'WEIGHTED_NORMAL']"
     assert lines[4] == "fbx 1.0", out
+
+
+def test_kit_on_one_trim_sheet_with_decal(tmp_path):
+    out = run(f"""
+import numpy as np
+from mathutils import Vector
+draco.scene.clear()
+kit = draco.make.kit()
+strips = draco.mat.trim_sheet(kit.values(), folder={str(tmp_path)!r})
+print(sorted(strips), {{tuple(m.name for m in o.data.materials) for o in kit.values()}})
+bad = 0
+for o in kit.values():
+    uv = o.data.uv_layers[0]
+    lo, hi = strips["M_Kit_Floor" if o.name.endswith("Floor") else "M_Kit_Wall"]
+    bad += sum(not (lo <= uv.data[i].uv.y <= hi) for i in range(len(o.data.loops)))
+print("outside", bad)
+img = bpy.data.images.new("sign", 64, 32, alpha=True); img.pixels.foreach_set(np.ones(64 * 32 * 4, np.float32))
+img.filepath_raw = {str(tmp_path / 'sign.png')!r}; img.file_format = "PNG"; img.save()
+w = kit["Wall"]
+d = draco.mat.decal(w, img.filepath_raw, w.matrix_world @ Vector((1.0, -1.0, 1.5)), size=0.5)
+bpy.context.view_layer.update()
+print(d.parent.name, tuple(round(c, 3) for c in d.matrix_world.translation - w.matrix_world.translation),
+      tuple(round(c, 3) for c in d.matrix_world.to_3x3().col[2]), round(d.dimensions.x, 3), round(d.dimensions.y, 3))
+""")
+    lines = out.splitlines()
+    assert lines[0] == "['M_Kit_Floor', 'M_Kit_Wall'] {('M_Trim',)}"
+    assert lines[1] == "outside 0"
+    assert lines[2] == "SM_Kit_Wall (1.0, -0.102, 1.5) (0.0, -1.0, 0.0) 0.5 0.25", out
+    assert (tmp_path / "T_Trim.png").exists()
