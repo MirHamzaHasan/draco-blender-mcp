@@ -329,3 +329,34 @@ draco.scene.clear(); bpy.ops.wm.stl_import(filepath=r"{tmp_path / 'p.stl'}"); pr
     assert model.get("unit") == "millimeter" and len(model.findall(".//m:object", ns)) == 2
     xs = [float(v.get("x")) for v in model.findall(".//m:vertex", ns)]
     assert max(xs) == 90.0 and min(xs) == -15.0  # world placement baked, in mm
+
+
+def test_camera_sequence_cuts_eases_and_renders(tmp_path):
+    out = run(f"""
+draco.scene.clear()
+h = draco.make.house(seed=1); c = draco.make.character(seed=2); c.location = (3, -2, 0)
+print(draco.camera.sequence([
+    {{"move": "dolly", "target": h, "seconds": 1}},
+    {{"move": "orbit", "target": c, "line": "We have to leave before it gets dark, the bridge will not hold."}},
+    {{"move": "static", "target": c, "shake": 0.4, "seconds": 1}}], fps=12).splitlines()[-1])
+s = bpy.context.scene
+cams = []
+for m in sorted(s.timeline_markers, key=lambda m: m.frame):
+    nxt = [k.frame for k in s.timeline_markers if k.frame > m.frame]; end = min(nxt) - 1 if nxt else s.frame_end
+    pos, aim = [], []
+    for f in range(m.frame, end + 1):
+        s.frame_set(f); pos.append(m.camera.matrix_world.translation.copy()); aim.append(bpy.data.objects[m.camera.name + '_Aim'].matrix_world.translation.copy())
+    v = [(pos[i + 1] - pos[i]).length for i in range(len(pos) - 1)]
+    top = max(v) or 1
+    cams.append((m.frame, s.camera.name, round(v[0] / top, 2), round(v[-1] / top, 2), round(max((a - aim[0]).length for a in aim), 3) > 0))
+print(cams)
+s.render.fps = 12
+print(draco.render.video(r"{tmp_path / 'cut.mp4'}", size=64, engine='workbench'))
+""", timeout=120)
+    lines = out.splitlines()
+    assert lines[0] == "3 shots, 8.0s; render with draco.render.video(path)", out  # 1 s + 13 words (6 s) + 1 s
+    cams = eval(lines[1])
+    assert [c[:2] for c in cams] == [(1, "CAM_Shot1"), (13, "CAM_Shot2"), (85, "CAM_Shot3")], out  # markers cut
+    assert all(c[2] < 0.3 and c[3] < 0.3 for c in cams[:2]), out  # moves ease in and out
+    assert cams[2][4] and not cams[0][4], out  # only the shaky shot's aim moves
+    assert "video 96 frames 114x64" in lines[2] and (tmp_path / "cut.mp4").stat().st_size > 0, out

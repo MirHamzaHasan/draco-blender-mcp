@@ -23,9 +23,10 @@ sys.path.insert(0, helpers)
 import draco
 def progress(fraction, note=""):
     """Report progress 0..1 to draco.jobs.status()."""
-    print(f"DRACO_PROGRESS {float(fraction):.4f} {note}", flush=True)
+    print(f"DRACO_PROGRESS {float(fraction):.4f} {note}", file=sys.__stdout__, flush=True)
 import re, time
 # Blender 5.x prints no sample lines in background mode; render handlers still see them.
+# Progress goes to the real stdout (the job log): helpers render inside quiet(), which swaps sys.stdout.
 _seen = [None]
 def _stats(text, *_):
     m = re.search(r"(?:Sample|Rendering) (\d+) ?/ ?(\d+)", text or "")
@@ -33,9 +34,9 @@ def _stats(text, *_):
     if m and m.groups() != _seen[0]:
         _seen[0] = m.groups()
         left = sum(float(x) * 60 ** i for i, x in enumerate(reversed(left.group(1).split(":")))) if left else -1
-        print(f"DRACO_SAMPLES {m.group(1)}/{m.group(2)} {time.time():.2f} {left:.1f}", flush=True)
+        print(f"DRACO_SAMPLES {m.group(1)}/{m.group(2)} {time.time():.2f} {left:.1f}", file=sys.__stdout__, flush=True)
 def _frame(scene, *_):
-    print(f"DRACO_FRAME {scene.frame_current} {scene.frame_start} {scene.frame_end} {scene.frame_step}", flush=True)
+    print(f"DRACO_FRAME {scene.frame_current} {scene.frame_start} {scene.frame_end} {scene.frame_step}", file=sys.__stdout__, flush=True)
 bpy.app.handlers.render_stats.append(_stats)
 bpy.app.handlers.render_pre.append(_frame)
 ns = {"bpy": bpy, "draco": draco, "progress": progress, "__name__": "__draco_job__"}

@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.camera.sequence(shots)` and `draco.render.video(path)`: cutscene cameras with eased dolly, push, orbit,
+  rise and static moves plus shake, one camera per shot, markers to cut, shot length from `seconds` or a line of
+  dialogue. A 3-shot, 11 s cut rendered to MP4 in Blender 5.2.1 as a background job. Job progress now also
+  shows when a helper renders inside `quiet()` (`running 16%, frame 43/264`). (#36)
 - 3D printing: `draco.check.printable(obj)` reports watertightness, volume, walls under `min_wall` and overhangs;
   `draco.mesh.hollow(obj, wall=2)`; `draco.export.threemf()` and `stl()` in millimetres. A 30 mm block with a
   0.5 mm fin and a shelf reports the fin (thinnest 0.50 mm) and the shelf's underside; a hollowed 20 mm cube

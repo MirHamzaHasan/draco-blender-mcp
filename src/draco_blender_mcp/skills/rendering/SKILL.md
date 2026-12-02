@@ -1,6 +1,6 @@
 ---
 name: rendering
-description: Store graphics and media from 3D - app icons, store screenshots, sprite sheets, turntable videos, and long renders as background jobs.
+description: Store graphics and media from 3D - app icons, store screenshots, sprite sheets, turntable videos, cutscene cameras, and long renders as background jobs.
 ---
 
 # Rendering
@@ -24,6 +24,23 @@ Stores reject icons with transparency: pass `bg`. Angles are `(yaw, pitch)` in d
 
 Each call attaches a small preview. Sprite sheets frame every frame of the clip the same way, so the
 character doesn't jump between cells.
+
+## Cutscenes
+
+```python
+print(draco.camera.sequence([
+    {"move": "dolly", "target": house, "seconds": 3},
+    {"move": "orbit", "target": hero, "line": "We leave before dark."},   # length from the line
+    {"move": "static", "target": hero, "shake": 0.3, "seconds": 2, "angle": 20},
+], fps=24))
+job = draco.render.video("/out/cut.mp4", size=720, background=True)
+```
+
+Moves: `static`, `dolly` (in), `push` (out), `orbit`, `rise`. Each shot gets its own camera aimed at the
+target (an object or a list), framed from its bounds, keys eased in and out. Timeline markers cut between
+cameras. `line` sets the shot length from the words (~2.5 a second plus a beat); `seconds` overrides it.
+`angle` is the yaw in degrees (default -30, front-left), plus `pitch`, `lens`, `shake` (0-1). Running it
+again replaces the shots.
 
 ## Long renders
 

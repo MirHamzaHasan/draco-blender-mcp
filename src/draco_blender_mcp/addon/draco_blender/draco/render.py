@@ -314,7 +314,7 @@ def turntable(objects=None, path=None, seconds=4, fps=30, size=720, pitch=20, en
     scene = bpy.context.scene
     r = scene.render
     frames = max(2, int(seconds * fps))
-    saved = (scene.frame_start, scene.frame_end, r.fps, r.image_settings.file_format)
+    saved = (scene.frame_start, scene.frame_end, r.fps)
     pts = _corners(keep)
     c = sum(pts, Vector()) / len(pts)
     # the camera rigs around a spinning pivot so the model never moves; framed for every angle
@@ -336,28 +336,60 @@ def turntable(objects=None, path=None, seconds=4, fps=30, size=720, pitch=20, en
             fc.driver.expression = f"(frame - {scene.frame_start}) * {2 * math.pi / frames}"
             scene.frame_end = scene.frame_start + frames - 1
             r.fps = fps
-            with suppress(AttributeError, TypeError):
-                r.image_settings.media_type = "VIDEO"  # 5.0+
-            r.image_settings.file_format = "FFMPEG"
-            r.ffmpeg.format = "MPEG4"
-            r.ffmpeg.codec = "H264"
-            r.ffmpeg.constant_rate_factor = "HIGH"
-            r.filepath = path
-            with quiet():
-                bpy.ops.render.render(animation=True)
+            _mp4(path)
             for o in lights:
                 o.parent = None
     finally:
         bpy.data.objects.remove(pivot)
-        scene.frame_start, scene.frame_end, r.fps = saved[:3]
+        scene.frame_start, scene.frame_end, r.fps = saved
+    return f"turntable {frames} frames {size}px {fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
+
+
+def _mp4(path):
+    """Render the scene's frame range to an H.264 MP4 at path, then put the output settings back."""
+    r = bpy.context.scene.render
+    saved = (r.image_settings.file_format, r.filepath)
+    try:
+        with suppress(AttributeError, TypeError):
+            r.image_settings.media_type = "VIDEO"  # 5.0+
+        r.image_settings.file_format = "FFMPEG"
+        r.ffmpeg.format = "MPEG4"
+        r.ffmpeg.codec = "H264"
+        r.ffmpeg.constant_rate_factor = "HIGH"
+        r.filepath = path
+        with quiet():
+            bpy.ops.render.render(animation=True)
+    finally:
         with suppress(AttributeError, TypeError):
             r.image_settings.media_type = "IMAGE"
         with suppress(TypeError):
-            r.image_settings.file_format = saved[3]
+            r.image_settings.file_format = saved[0]
+        r.filepath = saved[1]
     # Blender may append the frame range to the name
     if not os.path.exists(path):
         stem = os.path.splitext(path)[0]
         found = [f for f in os.listdir(os.path.dirname(path)) if os.path.join(os.path.dirname(path), f).startswith(stem)]
         if found:
             os.replace(os.path.join(os.path.dirname(path), found[0]), path)
-    return f"turntable {frames} frames {size}px {fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
+
+
+def video(path=None, size=720, engine="eevee", background=False):
+    """MP4 of the scene's frame range through its cameras (markers switch shots, see draco.camera); background=True: a job."""
+    path = _out(path, "video", "mp4")
+    if background:
+        from . import jobs
+
+        return jobs.start(f"result = draco.render.video({path!r}, {size}, {engine!r})", name=f"video_{len(jobs.JOBS) + 1}")
+    scene = bpy.context.scene
+    r = scene.render
+    saved = (r.resolution_x, r.resolution_y, r.resolution_percentage, r.engine)
+    if not scene.camera:
+        return "video failed: no camera; make shots with draco.camera.sequence"
+    try:
+        r.resolution_x, r.resolution_y, r.resolution_percentage = round(size * 16 / 9) // 2 * 2, size, 100
+        _engine(r, engine)
+        _mp4(path)
+    finally:
+        r.resolution_x, r.resolution_y, r.resolution_percentage, r.engine = saved
+    n = scene.frame_end - scene.frame_start + 1
+    return f"video {n} frames {round(size * 16 / 9) // 2 * 2}x{size} {r.fps}fps -> {path} ({os.path.getsize(path) // 1024} KB)"
