@@ -136,7 +136,8 @@ def test_render_turntable_mp4_inline_and_as_job(tmp_path):
     out = run(f"""
 end = bpy.context.scene.frame_end
 print(draco.render.turntable(path={a!r}, seconds=1, fps=8, size=64))
-state['tt'] = draco.render.turntable(path={b!r}, seconds=1, fps=8, size=64, background=True)
+# workbench: a fresh EEVEE recompiles its shaders, which outlasts the timeout on CI's software GL
+state['tt'] = draco.render.turntable(path={b!r}, seconds=1, fps=8, size=64, engine="workbench", background=True)
 print(state['tt'].result(wait=150))
 print(bpy.context.scene.frame_end == end, 'DracoTurntable' in bpy.data.objects)
 """, timeout=200)
