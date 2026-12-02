@@ -123,3 +123,18 @@ print(draco.rollback('before roof')); print(fp()); print(draco.scene.checkpoints
     assert lines[0].startswith("rolled back to 'before roof'"), out
     assert lines[1] == before, out
     assert lines[2] == "before roof", out
+
+
+def test_web_export_writes_viewer_and_compressed_glb(tmp_path):
+    out = run(f"""
+draco.scene.clear()
+h = draco.make.house(seed=3)
+print(draco.export.web(r"{tmp_path / 'site'}", [h], name="house"))
+print(draco.export.web(r"{tmp_path / 'raw'}", [h], name="house", draco_compression=False))
+""")
+    assert "http.server" in out, out
+    html = (tmp_path / "site" / "index.html").read_text()
+    assert "house.glb" in html and "DRACOLoader" in html, html[:200]
+    packed, raw = (tmp_path / d / "house.glb" for d in ("site", "raw"))
+    assert b"KHR_draco_mesh_compression" in packed.read_bytes()[:4096]
+    assert packed.stat().st_size < raw.stat().st_size

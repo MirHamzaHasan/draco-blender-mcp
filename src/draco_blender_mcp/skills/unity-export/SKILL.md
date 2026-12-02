@@ -45,7 +45,10 @@ medium mesh compression. Bake procedural materials first (materials skill).
 - Settings used: FBX, -Z forward, Y up, scale "FBX All", apply transform, no leaf bones,
   modifiers applied. These import upright at scale 1 with no rotation fix-ups.
 - Animated: `unity_fbx(path, [rig, mesh], animations=True)`.
-- Web or other engines: `draco.export.glb(path, draco_compression=True)`.
+- Web: `draco.export.web(folder, name="hero")` writes a Draco-compressed `hero.glb` plus `index.html`, a
+  three.js viewer (orbit, plays the first animation). Serve it with `python3 -m http.server -d folder`.
+- Godot 4: `draco.export.glb(path)` without Draco; Godot's importer can't read Draco-compressed glTF.
+- Other engines: `draco.export.glb(path, draco_compression=True)`.
 
 ## In Unity
 

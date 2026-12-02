@@ -15,6 +15,9 @@ Each release lists what changed and how it was tested.
   temp folder. A rollback after deleting, moving, editing vertices and adding objects gives back the same
   fingerprint (names, transforms, vertices, materials); in Blender 5.2.1 the MCP server keeps working after the
   file load. (#32)
+- `draco.export.web(folder)`: a Draco-compressed GLB plus `index.html`, a three.js viewer that orbits and plays
+  the first animation. A rigged hero loaded and walked in Chrome; the GLB is 29.5 KB against 47 KB raw. The
+  unity-export skill now says Godot 4 needs `glb()` without Draco. (#30)
 - `execute(code, blender="bake")`: drive several Blenders by port or by name (`BLENDER_INSTANCES`), one cached
   socket each. The tool now runs the socket wait in a worker thread, so calls to different Blenders overlap:
   in two Blender 5.2.1 instances, a 4 s job in one and two quick calls in the other finished in 4.08 s, with the quick ones

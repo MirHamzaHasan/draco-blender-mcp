@@ -74,6 +74,52 @@ def glb(path, objects=None, apply_modifiers=True, draco_compression=False):
     return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
 
 
+_VIEWER = """<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__NAME__</title>
+<style>html,body{margin:0;height:100%;background:#1e1f24;color:#ccc;font:13px system-ui}#info{position:fixed;left:12px;bottom:10px}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
+<body><div id="info">__NAME__.glb - drag to orbit, scroll to zoom</div>
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {DRACOLoader} from "three/addons/loaders/DRACOLoader.js";
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1e1f24);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.position.set(3, 5, 4); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 1000);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+const draco = new DRACOLoader(); draco.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
+const loader = new GLTFLoader(); loader.setDRACOLoader(draco);
+let mixer = null; const clock = new THREE.Clock();
+loader.load("__NAME__.glb", (gltf) => {
+  scene.add(gltf.scene);
+  const box = new THREE.Box3().setFromObject(gltf.scene), size = box.getSize(new THREE.Vector3()).length(), c = box.getCenter(new THREE.Vector3());
+  controls.target.copy(c); camera.position.copy(c).add(new THREE.Vector3(0.6, 0.45, 1).multiplyScalar(size * 0.9));
+  if (gltf.animations.length) { mixer = new THREE.AnimationMixer(gltf.scene); mixer.clipAction(gltf.animations[0]).play(); }
+  document.getElementById("info").textContent = `__NAME__.glb - ${gltf.animations.length} animations - drag to orbit, scroll to zoom`;
+  document.title = "loaded";
+}, undefined, (e) => { document.getElementById("info").textContent = "failed: " + e; document.title = "failed"; });
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+renderer.setAnimationLoop(() => { if (mixer) mixer.update(clock.getDelta()); controls.update(); renderer.render(scene, camera); });
+</script></body></html>
+"""
+
+
+def web(folder, objects=None, name="model", draco_compression=True):
+    """Web export: a Draco-compressed GLB plus index.html, a three.js viewer (orbit, plays the first animation)."""
+    os.makedirs(folder, exist_ok=True)
+    out = glb(os.path.join(folder, name + ".glb"), objects, draco_compression=draco_compression)
+    with open(os.path.join(folder, "index.html"), "w") as f:
+        f.write(_VIEWER.replace("__NAME__", name))
+    # browsers won't fetch a .glb from file://, so the page needs any local web server
+    return f"{out}; viewer: python3 -m http.server -d {folder} then http://localhost:8000"
+
+
 def each_unity_fbx(folder, objects=None):
     """Export every object to its own FBX in folder (one prefab per file). Returns paths."""
     out = []
