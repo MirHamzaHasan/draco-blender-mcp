@@ -344,3 +344,43 @@ def crowd(rig, count=500, area=(40, 40), variants=8, seed=0, min_distance=0.8, s
         o.instance_collection = sources[i % variants]
         o.name = f"{name}_{i:03d}"
     return out
+
+
+def from_unity(path):
+    """Read a Unity layout back (a project, or the layout.json that Tools > Draco > Save Layout writes): objects with
+    the same name move to where they are in Unity; new ones become linked copies of their prefab's object here (or
+    empties when there's none). Returns a summary."""
+    import json
+    import os
+
+    from mathutils import Matrix, Quaternion, Vector
+
+    from .export import _TO_UNITY
+
+    if os.path.isdir(path):
+        path = os.path.join(path, "Assets", "Draco", "layout.json") if os.path.isdir(os.path.join(path, "Assets")) \
+            else os.path.join(path, "Draco", "layout.json")
+    with open(path, encoding="utf-8") as f:
+        items = json.load(f)["objects"]
+    back = _TO_UNITY.inverted()
+    moved, added, empties = 0, 0, 0
+    for it in items:
+        o = bpy.data.objects.get(it["name"])
+        if o is None:
+            src = bpy.data.objects.get(it.get("prefab") or "")
+            if src is None:
+                src = next((x for x in bpy.data.objects if x.get("draco_prefab") == it.get("prefab")), None)
+            if src is not None:
+                o = _copy(src)
+                added += 1
+            else:
+                o = bpy.data.objects.new(it["name"], None)
+                bpy.context.scene.collection.objects.link(o)
+                empties += 1
+            o.name = it["name"]
+        else:
+            moved += 1
+        p, r, s = it["position"], it["rotation"], it["scale"]
+        rot = (back @ Quaternion((r["w"], r["x"], r["y"], r["z"])).to_matrix() @ _TO_UNITY).to_quaternion()
+        o.matrix_world = Matrix.LocRotScale(back @ Vector((p["x"], p["y"], p["z"])), rot, Vector((s["x"], s["z"], s["y"])))
+    return f"{moved} moved, {added} added as linked copies, {empties} added as empties (no prefab here) from {path}"

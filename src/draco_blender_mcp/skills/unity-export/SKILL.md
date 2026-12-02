@@ -42,6 +42,12 @@ VFX: `draco.render.flipbook("<UnityProject>/Assets/Draco/FX/T_FX_Explosion_4x4.p
 `M_FX_<Name>.mat` (Sprites/Default, any render pipeline) and an `FX_<Name>.prefab` particle system playing the
 sheet. Names with "explosion" burst once every 2 s; others emit steadily. Tune the prefab in Unity.
 
+Level layouts both ways: after `to_unity(project)`, `draco.export.unity_layout(project)` writes
+`Assets/Draco/layout.json`. In Unity, Tools > Draco > Apply Layout places each object, with linked copies as
+instances of their prefab, or moves the ones already in the scene. Edit there, then Tools > Draco > Save Layout and
+`draco.scene.from_unity(project)` in Blender: objects with the same name move, new Unity instances become linked
+copies, and anything unknown becomes an empty. Matching is by object name, so don't rename between trips.
+
 ## Export
 
 - One prop: `draco.export.unity_fbx("<UnityProject>/Assets/Models/SM_Crate.fbx", [obj])`.

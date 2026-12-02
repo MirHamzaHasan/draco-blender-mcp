@@ -945,3 +945,36 @@ print(json.load(open({str(tmp_path / 'Assets' / 'Draco' / 'Models' / 'Flag_Rig.f
     assert lines[0] == "1 25 True True True", out  # last frame = first: seamless; it moves in between
     assert lines[1] == "Flag_Rig.fbx (Generic, clip Flag_Rig_Wave)", out  # not forced to a Humanoid SK_
     assert lines[2] == "{'loop': True, 'events': []}", out
+
+
+def test_unity_layout_round_trip(tmp_path):
+    (tmp_path / "Assets").mkdir()
+    out = run(f"""
+import json, math
+draco.scene.clear()
+crate = draco.make.crate(seed=1); crate.location = (2, 1, 0); crate.rotation_euler = (0.3, -0.2, 0.9); crate.scale = (1.5, 1, 0.8)
+b = crate.copy(); bpy.context.scene.collection.objects.link(b); b.name = "CrateB"; b.location = (5, -2, 0.5)
+draco.export.to_unity({str(tmp_path)!r})
+print(draco.export.unity_layout({str(tmp_path)!r}).split(" ->")[0])
+bpy.context.view_layer.update()
+before = {{o.name: o.matrix_world.copy() for o in (crate, b)}}
+path = {str(tmp_path / 'Assets' / 'Draco' / 'layout.json')!r}
+data = json.load(open(path))
+print([(i["name"], i["prefab"]) for i in data["objects"]])
+for i in data["objects"]:
+    if i["name"] == "CrateB":
+        i["position"]["x"] += 3  # moved in Unity: +x there is -x here
+        data["objects"].append(dict(i, name="CrateD"))  # a new instance placed in Unity
+data["objects"].append({{"name": "Spawn", "prefab": "Spawn", "position": {{"x": 0, "y": 1, "z": 0}}, "rotation": {{"x": 0, "y": 0, "z": 0, "w": 1}}, "scale": {{"x": 1, "y": 1, "z": 1}}}})
+json.dump(data, open(path, "w"))
+print(draco.scene.from_unity({str(tmp_path)!r}).split(" from")[0])
+bpy.context.view_layer.update()
+d = bpy.data.objects["CrateD"]
+print(all(abs(a - c) < 1e-5 for r1, r2 in zip(crate.matrix_world, before["SM_Crate_1"]) for a, c in zip(r1, r2)),
+      tuple(round(v, 4) for v in b.location - before["CrateB"].translation), d.data == crate.data, tuple(bpy.data.objects["Spawn"].location))
+""")
+    lines = [l for l in out.splitlines() if not l.startswith("FBX version")]
+    assert lines[0] == "2 objects", out
+    assert lines[1] == "[('SM_Crate_1', 'SM_Crate_1'), ('CrateB', 'SM_Crate_1')]", out  # the copy places the crate prefab
+    assert lines[2] == "2 moved, 1 added as linked copies, 1 added as empties (no prefab here)", out
+    assert lines[3] == "True (-3.0, 0.0, 0.0) True (0.0, 0.0, 1.0)", out  # untouched = identical; Unity +x = Blender -x

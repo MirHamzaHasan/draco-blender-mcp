@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- Scene layout round trip with Unity: `draco.export.unity_layout(project)` and `draco.scene.from_unity(project)`,
+  plus Tools > Draco > Apply Layout / Save Layout in the Unity import script (v5). In Unity 6000.3, 5 rotated,
+  scaled and linked props landed where they were in Blender (world vertex bounds within 1 mm). A crate moved and
+  turned in Unity, and a rock lifted there, came back into Blender with matching bounds. (#67)
 - `draco.make.flag()`: a flag on a pole, skinned to a bone chain, with a seamless looping wave. `draco.export.to_unity`
   now exports rigs without Mixamo bones as Generic, with the clip inside and Loop Time on, instead of forcing a
   Humanoid `SK_`. In Unity 6000.3 the flag imported as Generic with `loopTime=True`, and its tip pose at the end of

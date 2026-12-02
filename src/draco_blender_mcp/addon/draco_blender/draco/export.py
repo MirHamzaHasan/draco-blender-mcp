@@ -4,6 +4,7 @@ import json
 import os
 
 import bpy
+from mathutils import Matrix
 
 from ._runtime import quiet
 
@@ -283,7 +284,7 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
     import re
 
     objs = _resolve(objects) if objects is not None else [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    seen_meshes = set()
+    seen_meshes = {}
     groups = {}
     copies = 0
     for o in objs:
@@ -291,9 +292,11 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
             continue  # children (colliders) travel with their parent
         if o.data in seen_meshes:
             copies += 1  # a linked copy: placement only, the prefab is already exported
+            o["draco_prefab"] = seen_meshes[o.data]  # unity_layout places it as an instance of that prefab
             continue
-        seen_meshes.add(o.data)
         key = re.sub(r"(?:_(?:LOD\d+|Collider))+$", "", o.name)
+        seen_meshes[o.data] = key
+        o["draco_prefab"] = key
         groups.setdefault(key, []).append(o)
     out = []
     for key, members in sorted(groups.items()):
@@ -314,7 +317,7 @@ def unity_prefab_set(folder, objects=None, path_mode="COPY"):
 
 
 _POSTPROCESSOR = """// Draco Blender MCP: import settings for everything exported into Assets/Draco.
-// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v4
+// Written by draco.export.unity_setup(); safe to edit or delete. draco-postprocessor v5
 using UnityEditor;
 using UnityEngine;
 
@@ -470,6 +473,61 @@ public class DracoAssetPostprocessor : AssetPostprocessor
         }
     }
 }
+
+// Scene layout round trip with Blender: draco.export.unity_layout() writes Assets/Draco/layout.json,
+// Tools > Draco > Apply Layout places it; Save Layout writes the scene back for draco.scene.from_unity().
+public static class DracoLayout
+{
+    [System.Serializable] public class Item { public string name; public string prefab; public Vector3 position; public Quaternion rotation; public Vector3 scale; }
+    [System.Serializable] public class Layout { public Item[] objects; }
+    const string LayoutPath = "Assets/Draco/layout.json";
+
+    [MenuItem("Tools/Draco/Apply Layout")]
+    public static void Apply()
+    {
+        var data = JsonUtility.FromJson<Layout>(System.IO.File.ReadAllText(LayoutPath));
+        int placed = 0, moved = 0, missing = 0;
+        foreach (var it in data.objects)
+        {
+            var go = GameObject.Find("/" + it.name);  // root objects only
+            if (go == null)
+            {
+                string path = null;
+                foreach (var g in AssetDatabase.FindAssets(it.prefab + " t:GameObject", new[] { "Assets/Draco" }))
+                {
+                    var p = AssetDatabase.GUIDToAssetPath(g);
+                    if (System.IO.Path.GetFileNameWithoutExtension(p) == it.prefab) { path = p; break; }
+                }
+                if (path == null) { Debug.LogWarning("Draco layout: no prefab " + it.prefab + " for " + it.name); missing++; continue; }
+                go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                go.name = it.name;
+                Undo.RegisterCreatedObjectUndo(go, "Draco layout");
+                placed++;
+            }
+            else { Undo.RecordObject(go.transform, "Draco layout"); moved++; }
+            go.transform.SetPositionAndRotation(it.position, it.rotation);
+            go.transform.localScale = it.scale;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+        Debug.Log("Draco layout: " + placed + " placed, " + moved + " moved, " + missing + " without a prefab");
+    }
+
+    [MenuItem("Tools/Draco/Save Layout")]
+    public static void Save()
+    {
+        var items = new System.Collections.Generic.List<Item>();
+        foreach (var go in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+        {
+            if (go.GetComponent<Camera>() != null || go.GetComponent<Light>() != null) continue;
+            var src = PrefabUtility.GetCorrespondingObjectFromSource(go);
+            var t = go.transform;
+            items.Add(new Item { name = go.name, prefab = src != null ? src.name : go.name, position = t.position, rotation = t.rotation, scale = t.localScale });
+        }
+        System.IO.File.WriteAllText(LayoutPath, JsonUtility.ToJson(new Layout { objects = items.ToArray() }, true));
+        AssetDatabase.ImportAsset(LayoutPath);
+        Debug.Log("Draco layout: saved " + items.Count + " objects to " + LayoutPath);
+    }
+}
 """
 
 
@@ -491,11 +549,39 @@ def unity_setup(project):
         with open(path, encoding="utf-8") as f:
             old = f.read()
         # ours and older: update it; edited by hand (header gone) or current: leave it
-        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v4" in old:
+        if old == _POSTPROCESSOR or "Written by draco.export.unity_setup()" not in old or "draco-postprocessor v5" in old:
             return f"{path} already there"
     with open(path, "w", encoding="utf-8") as f:
         f.write(_POSTPROCESSOR)
     return f"wrote {path}"
+
+
+# Blender (x, y, z) -> Unity (-x, z, -y): FBX -Z forward / Y up, then Unity mirrors X
+_TO_UNITY = Matrix(((-1, 0, 0), (0, 0, 1), (0, -1, 0)))
+
+
+def unity_layout(project, objects=None):
+    """Write the placement of top-level objects to <project>/Assets/Draco/layout.json, in Unity's axes. Run
+    to_unity(project) first for the prefabs; then Tools > Draco > Apply Layout in Unity places linked copies as prefab
+    instances and moves objects that are already there. Save Layout there + draco.scene.from_unity() bring edits back."""
+    assets = _assets(project)
+    unity_setup(assets)
+    objs = _resolve(objects) if objects is not None else [
+        o for o in bpy.context.scene.objects if o.parent is None and o.type in {"MESH", "EMPTY", "ARMATURE"}
+        and "draco_ref" not in o]
+    bpy.context.view_layer.update()
+    C, items = _TO_UNITY, []
+    for o in objs:
+        t, q, sc = o.matrix_world.decompose()
+        p, r = C @ t, (C @ q.to_matrix() @ C.inverted()).to_quaternion()
+        prefab = o.get("draco_prefab") or (f"SK_{o.name}" if o.type == "ARMATURE" and not o.name.startswith("SK_") else o.name)
+        items.append({"name": o.name, "prefab": prefab, "position": dict(zip("xyz", p)),
+                      "rotation": {"x": r.x, "y": r.y, "z": r.z, "w": r.w}, "scale": {"x": sc.x, "y": sc.z, "z": sc.y}})
+    path = os.path.join(assets, "Draco", "layout.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"objects": items}, f, indent=1)
+    return f"{len(items)} objects -> {path}; in Unity: Tools > Draco > Apply Layout"
 
 
 def _textures(objs):
