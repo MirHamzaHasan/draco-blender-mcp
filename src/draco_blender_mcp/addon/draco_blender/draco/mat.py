@@ -350,6 +350,60 @@ def atlas(objects, name="Atlas", size=2048, maps=("color",), folder=None, margin
     return _bake(list(objects), name, size, folder, maps, margin)
 
 
+def project(obj, image, camera=None, size=1024, folder=None, name=None):
+    """Project a photo or concept art through a camera onto `obj` and bake it into the object's own texture
+    (T_<name>_Color.png, one material). Line the camera up with the picture first (camera background image helps).
+    Faces the camera can't see keep their current material colour. Returns the bake summary."""
+    from bpy_extras.object_utils import world_to_camera_view
+
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    sc = bpy.context.scene
+    cam = bpy.data.objects[camera] if isinstance(camera, str) else (camera or sc.camera)
+    if cam is None or cam.type != "CAMERA":
+        raise ValueError("needs a camera: pass camera= or set the scene camera")
+    img = bpy.data.images.load(image, check_existing=True)
+    me = obj.data
+    if not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    if not me.materials:
+        me.materials.append(pbr("M_DracoBlank"))
+    me.uv_layers.active = me.uv_layers[0]
+    proj = me.uv_layers.new(name="DracoProjection")
+    m = pbr(f"M_{obj.name}_Projection", roughness=0.8)
+    tex = image_texture(m, image)
+    tex.extension = "CLIP"
+    uvn = m.node_tree.nodes.new("ShaderNodeUVMap")
+    uvn.uv_map = proj.name
+    m.node_tree.links.new(uvn.outputs["UV"], tex.inputs["Vector"])
+    me.materials.append(m)
+    slot = len(me.materials) - 1
+    res = sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = *img.size, 100  # frame = image
+    bpy.context.view_layer.update()
+    mw, inv = obj.matrix_world, obj.matrix_world.inverted()
+    eye = inv @ cam.matrix_world.translation
+    seen = 0
+    try:
+        for p in me.polygons:
+            for li in p.loop_indices:
+                c = world_to_camera_view(sc, cam, mw @ me.vertices[me.loops[li].vertex_index].co)
+                proj.data[li].uv = (c.x, c.y)
+            # shortcut: perspective cameras only, and a face counts as seen when the ray to its centre hits it
+            d = (p.center - eye).normalized()
+            hit, _, _, idx = obj.ray_cast(eye, d)
+            if hit and idx == p.index and d.dot(p.normal) < 0:
+                p.material_index = slot
+                seen += 1
+    finally:
+        sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = res
+    try:
+        out = _bake([obj], name or obj.name.removeprefix("SM_"), size, folder, ("color",), 8)
+    finally:
+        me.uv_layers.remove(me.uv_layers["DracoProjection"])
+        bpy.data.materials.remove(m)
+    return f"{seen}/{len(me.polygons)} faces in view; {out}"
+
+
 # --- palette: one tiny texture + one material for a whole low-poly game --------------------------
 
 PALETTE = {

@@ -4,6 +4,10 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.mat.project(obj, image, camera)`: projects a photo or concept art through a camera onto a mesh and bakes it
+  into the object's own texture; faces out of view keep their colour. On a subdivided cube, 48 of 96 faces were in
+  view, 90% of their baked texels matched the photo within 0.08, and the back faces stayed grey. A render of a
+  building projected onto a box blockout shows the door and roof lines in place from a new angle. (#50)
 - Trim sheets and decals: `draco.mat.trim_sheet(objs)` puts a whole kit on one material and one strip texture
   (`T_Trim.png`), with every face box-mapped into its material's strip. `draco.mat.decal(obj, png, point)` sticks an
   alpha PNG on the nearest surface. Tested on `make.kit()`: all 5 pieces on `M_Trim`, no UV outside its strip, and

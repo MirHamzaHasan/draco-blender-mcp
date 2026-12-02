@@ -72,6 +72,14 @@ Procedural nodes and several materials per object don't survive FBX. Bake them:
 - `draco.mat.to_palette(objs)` converts existing objects, keeping each face's material colour.
 - Every `draco.make.*` prop already uses it.
 
+## Projecting a photo or concept art
+
+`draco.mat.project(blockout, "front.jpg", camera=cam, size=1024)` paints the picture onto the mesh as the camera
+sees it and bakes it into the object's own texture (`T_<Name>_BaseColor.png`, one material, fresh UVs). Line the camera
+up with the picture first: same lens, the render resolution follows the image. Faces the camera can't see keep their
+colour; project again from another camera for the other sides (each run re-bakes what is on the mesh now).
+Perspective cameras only.
+
 ## Trim sheets and decals (one texture for a kit)
 
 - `draco.mat.trim_sheet(objs, tile=2.0)` paints `T_Trim.png`: one horizontal strip per material on the objects

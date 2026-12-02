@@ -1034,3 +1034,45 @@ print(d.parent.name, tuple(round(c, 3) for c in d.matrix_world.translation - w.m
     assert lines[1] == "outside 0"
     assert lines[2] == "SM_Kit_Wall (1.0, -0.102, 1.5) (0.0, -1.0, 0.0) 0.5 0.25", out
     assert (tmp_path / "T_Trim.png").exists()
+
+
+def test_project_photo_through_camera_and_bake(tmp_path):
+    out = run(f"""
+import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
+draco.scene.clear()
+# the "photo": red rises left to right, green bottom to top
+W, H = 160, 120
+y, x = np.mgrid[0:H, 0:W]
+px = np.stack([x / (W - 1), y / (H - 1), np.full_like(x, 0.2, dtype=float), np.ones_like(x, dtype=float)], -1)
+img = bpy.data.images.new("photo", W, H); img.pixels.foreach_set(px.astype(np.float32).ravel())
+img.filepath_raw = {str(tmp_path / 'photo.png')!r}; img.file_format = "PNG"; img.save()
+bpy.ops.mesh.primitive_cube_add(size=2); c = bpy.context.object; c.name = "SM_Block"
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.subdivide(number_cuts=3); bpy.ops.object.mode_set(mode="OBJECT")
+draco.mat.assign(c, draco.mat.pbr("M_Grey", (0.5, 0.5, 0.5, 1)))
+bpy.ops.object.camera_add(location=(4, -5, 3)); cam = bpy.context.object
+cam.rotation_euler = (c.location - cam.location).to_track_quat("-Z", "Y").to_euler()
+sc = bpy.context.scene; sc.camera = cam
+sc.render.resolution_x, sc.render.resolution_y = W, H
+bpy.context.view_layer.update()
+before = {{p.index: world_to_camera_view(sc, cam, c.matrix_world @ p.center) for p in c.data.polygons}}
+print(draco.mat.project(c, img.filepath_raw, folder={str(tmp_path)!r}, size=256).split(";")[0])
+baked = c.data.materials[0].node_tree.nodes["Image Texture"].image
+B = np.array(baked.pixels[:]).reshape(256, 256, 4)
+def at(a, u, v):
+    return a[min(int(v * a.shape[0]), a.shape[0] - 1), min(int(u * a.shape[1]), a.shape[1] - 1), :3]
+uv = c.data.uv_layers[0]
+seen_err, back = [], []
+for p in c.data.polygons:
+    u = sum(uv.data[i].uv.x for i in p.loop_indices) / p.loop_total; v = sum(uv.data[i].uv.y for i in p.loop_indices) / p.loop_total
+    got = at(B, u, v)
+    facing = p.normal.dot((cam.location - p.center).normalized()) > 0.05
+    if facing:
+        seen_err.append(np.abs(got[:2] - at(px, before[p.index].x, before[p.index].y)[:2]).max())
+    elif p.normal.dot((cam.location - p.center).normalized()) < -0.5:
+        back.append(np.abs(got - 0.735).max())  # 0.5 linear, stored as sRGB
+print(len(c.data.materials), round(float(np.percentile(seen_err, 90)), 2) < 0.08, round(float(max(back)), 2) < 0.05, len(seen_err))
+""")
+    lines = [ln for ln in out.splitlines() if not ln.startswith("FBX version")]
+    assert lines[0] == "48/96 faces in view", out
+    assert lines[1] == "1 True True 48", out
