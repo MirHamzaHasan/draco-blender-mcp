@@ -229,3 +229,19 @@ def test_visual_diff_highlights_only_changed_pixels():
     assert np.allclose(after[7, 35, :3], (1.0, 0.85, 0.0))  # box edge just outside the change
     assert np.allclose(canvas[:, :60], a[..., :] * [1, 1, 1, 0] + [0, 0, 0, 1])  # before untouched
     assert "call draco.snap.before() first" in run("print(draco.snap.diff())")
+
+
+def test_set_size_and_measure_to_a_tenth_of_a_millimetre():
+    out = run("""
+draco.scene.clear()
+bpy.ops.mesh.primitive_cube_add(size=1); p = bpy.context.object; p.name = 'Plate'
+p.rotation_euler.z = 0.3; p.scale = (3, 1, 2)
+draco.mesh.set_size(p, 123.4, 56.7, 8.9, unit='mm')
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.01); s = bpy.context.object; s.name = 'Ball'
+draco.mesh.set_size(s, x=25.4, unit='mm', uniform=True)
+print(draco.scene.measure(unit='mm', digits=2)); print(tuple(p.scale), round(p.rotation_euler.z, 3))
+""")
+    lines = out.splitlines()
+    assert lines[0].startswith("Plate: 123.40 x 56.70 x 8.90 mm, area 17199.34 mm2, volume 62271.35 mm3"), out
+    assert lines[1].startswith("Ball: 25.40 x 25.40 x 25.40 mm"), out
+    assert lines[2] == "(1.0, 1.0, 1.0) 0.3", out  # scale baked into the mesh, rotation left alone

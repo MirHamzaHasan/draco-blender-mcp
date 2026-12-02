@@ -21,6 +21,24 @@ def apply_transforms(obj, location=False, rotation=True, scale=True):
     return obj
 
 
+UNITS = {"mm": 0.001, "cm": 0.01, "m": 1.0, "in": 0.0254, "ft": 0.3048}
+
+
+def set_size(obj, x=None, y=None, z=None, unit="mm", uniform=False):
+    """Make a mesh exactly x/y/z long (in unit) along its own axes, scale baked in; uniform=True scales all axes by one given size."""
+    import mathutils
+
+    apply_transforms(obj, rotation=False)
+    # shortcut: sizes come from the modifier result; fixed-width modifiers (bevel, solidify) don't scale with the mesh
+    dims, want = obj.dimensions, (x, y, z)
+    f = [w * UNITS[unit] / d if w is not None and d > 0 else None for w, d in zip(want, dims)]
+    if uniform:
+        k = next(v for v in f if v is not None)
+        f = [k, k, k]
+    obj.data.transform(mathutils.Matrix.Diagonal([v if v is not None else 1.0 for v in f] + [1.0]))
+    obj.data.update()
+    return obj
+
 def cleanup(obj, merge_distance=0.0001, recalc_normals=True, delete_loose=True):
     """Merge duplicate verts, delete loose geometry, fix normals. Returns verts removed."""
     if obj.type != "MESH":

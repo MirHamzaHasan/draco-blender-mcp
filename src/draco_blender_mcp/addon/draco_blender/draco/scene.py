@@ -62,6 +62,31 @@ def stats():
     }
 
 
+def measure(objects=None, unit="mm", digits=1):
+    """Size along each object's own axes, volume and surface area per mesh, in unit (mm, cm, m, in, ft)."""
+    import bmesh
+
+    from .mesh import UNITS
+
+    k = UNITS[unit]
+    objs = [bpy.data.objects[o] if isinstance(o, str) else o for o in (objects or bpy.context.scene.objects)]
+    deps = bpy.context.evaluated_depsgraph_get()
+    lines = []
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        bm = bmesh.new()
+        bm.from_object(o, deps)
+        bm.transform(o.matrix_world)
+        area = sum(f.calc_area() for f in bm.faces) / k ** 2
+        closed = all(e.is_manifold for e in bm.edges)
+        vol = bm.calc_volume(signed=False) / k ** 3 if closed else None
+        bm.free()
+        size = " x ".join(f"{v / k:.{digits}f}" for v in o.dimensions)
+        lines.append(f"{o.name}: {size} {unit}, area {area:.{digits}f} {unit}2, "
+                     + (f"volume {vol:.{digits}f} {unit}3" if closed else "open mesh, no volume"))
+    return "\n".join(lines) or "no meshes"
+
 def clear(keep_camera=False, keep_lights=False):
     """Delete all objects in the scene (optionally keep cameras/lights) and purge orphan data."""
     for o in list(bpy.context.scene.objects):

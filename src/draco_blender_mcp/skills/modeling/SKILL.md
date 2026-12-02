@@ -33,6 +33,13 @@ unchanged); each extra view pins another axis, so front + side beats front alone
 result is a live `DracoFit` lattice modifier; bake it with `draco.mesh.bake_modifiers(obj)`. Meant for blockouts
 (up to ~1k tris); fit a decimated copy of dense meshes.
 
+## Exact sizes
+
+`draco.mesh.set_size(obj, 123.4, 56.7, 8.9, unit="mm")` makes a mesh exactly that big along its own axes
+and bakes the scale in (`uniform=True` with one size keeps proportions). `draco.scene.measure(unit="mm",
+digits=2)` reports size, surface area and volume per mesh; open meshes get no volume. Units: mm, cm, m,
+in, ft. Blender works in metres, so 1 mm is 0.001.
+
 ## bmesh recipes
 
 ```python

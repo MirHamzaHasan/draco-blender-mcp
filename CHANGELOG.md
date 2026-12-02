@@ -4,6 +4,9 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+- `draco.mesh.set_size(obj, 123.4, 56.7, 8.9, unit="mm")` and `draco.scene.measure(unit="mm")`: exact sizes and a
+  report of size, area and volume in mm, cm, m, in or ft. A rotated, scaled box set to 123.4 x 56.7 x 8.9 mm
+  measures exactly that, with volume and area matching the formula to 0.01. (#47)
 - `draco.snap.before()` then `draco.snap.diff()`: one image with the before shot and the same view after the
   edit, changed pixels red inside a box, plus the share of the view that changed. Checked in Blender 5.2.1 by
   moving a tree and stretching a house: both show red, the untouched wall does not. (#68)
