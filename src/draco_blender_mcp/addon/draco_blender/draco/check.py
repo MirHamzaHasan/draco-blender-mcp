@@ -59,7 +59,13 @@ def report(objects=None, max_tris=MOBILE_PROP_TRIS, max_materials=2):
             copies = f" (+{len(users) - 1} copies)" if len(users) > 1 else ""
             lines.append(f"{o.name}{copies}: " + ", ".join(issues))
     head = f"{len(objs)} meshes checked ({len(by_mesh)} unique), {bad} with issues"
-    return head + ("\n" + "\n".join(lines) if lines else " - ready to export")
+    out = head + ("\n" + "\n".join(lines) if lines else " - ready to export")
+    # Blender 5.0+ lets a file work in Rec.2020 or ACEScg; game engines expect Rec.709, so bakes and colours shift.
+    cs = getattr(bpy.data, "colorspace", None)
+    if cs is not None and getattr(cs, "working_space_interop_id", "lin_rec709_scene") != "lin_rec709_scene":
+        out += (f"\nfile: working colour space is {cs.working_space}; Unity and other engines expect Linear Rec.709, "
+                "so baked and exported colours will shift (Render Properties > Color Management > Working Space)")
+    return out
 
 
 def fix(objects=None, max_tris=MOBILE_PROP_TRIS):

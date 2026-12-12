@@ -321,11 +321,11 @@ def sprite_sheet(obj, action=None, frames=8, size=128, path=None, yaw=90, pitch=
     rig = bpy.data.objects[obj] if isinstance(obj, str) else obj
     scene = bpy.context.scene
     saved_frame = scene.frame_current
-    ad = rig.animation_data
-    saved_action = ad.action if ad else None
+    from .rig import _get_action, _set_action
+
+    saved = _get_action(rig)
     if action is not None:
-        rig.animation_data_create()
-        rig.animation_data.action = bpy.data.actions[action] if isinstance(action, str) else action
+        _set_action(rig, bpy.data.actions[action] if isinstance(action, str) else action)
     act = rig.animation_data.action if rig.animation_data else None
     f0, f1 = (int(act.frame_range[0]), int(act.frame_range[1])) if act else (scene.frame_start, scene.frame_end)
     # a looping clip repeats its first frame at the end; leave that one out
@@ -345,7 +345,7 @@ def sprite_sheet(obj, action=None, frames=8, size=128, path=None, yaw=90, pitch=
     finally:
         scene.frame_set(saved_frame)
         if rig.animation_data:
-            rig.animation_data.action = saved_action
+            _set_action(rig, *saved)
     cols, rows = _sheet(cells, columns, size, path)
     return f"sprite sheet {frames} frames {cols}x{rows} of {size}px -> {path}"
 

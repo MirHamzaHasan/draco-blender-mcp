@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 import bpy
 
-from .rig import _fcurves
+from .rig import _fcurves, _get_action, _set_action
 
 
 def _obj(obj):
@@ -20,12 +20,12 @@ def _curves(obj, action):
     if ad is None or (action is None and ad.action is None):
         raise ValueError(f"{obj.name} has no animation")
     act = bpy.data.actions[action] if isinstance(action, str) else (action or ad.action)
-    keep = ad.action
-    ad.action = act
+    keep = _get_action(obj)
+    _set_action(obj, act)
     try:
         yield act, _fcurves(obj)
     finally:
-        ad.action = keep
+        _set_action(obj, *keep)
 
 
 def _keys(fcs):

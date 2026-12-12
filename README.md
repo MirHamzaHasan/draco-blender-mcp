@@ -279,7 +279,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `set_size(obj, x, y, z, unit="mm")`, `hollow(obj, wall=2)`, `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()`, `repair()`, `remesh(target_faces)` (quads), `unwrap()` with matched `texel_density()`, `scan_cleanup()` for photogrammetry, `fracture(obj, pieces)` Voronoi chunks, hard surface: `panels()`, `cut(obj, cutter)`, `hard_surface()` |
 | `draco.mat` | `pbr()`, `bake_detail(high, low)` normal/AO/colour, `vertex_ao(objs)` AO and gradient in vertex colours (no textures), `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()`, `save_to_library()` / `from_library()` a material library for every project (Asset Browser ready), `toon(objs)` cel shading and inverted-hull outlines that show in Unity, `trim_sheet(objs)` one strip texture for a kit, `decal(obj, png, point)`, `project(obj, photo, camera)` camera projection baked to a texture, `bake`/`atlas` maps `ao`, `curvature` and `lighting` (pre-lit, unlit in Unity) |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can; `asset_report(path)` per-asset tris, draw calls and texture memory as HTML or CSV; `printable(obj)` watertight, thin walls, overhangs |
-| `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=)`, `web(folder)` (Draco GLB plus a three.js viewer page), `usd(path)` (USD, or USDZ for AR Quick Look), `unreal_fbx()` (cm, `UCX_` colliders), `threemf()` / `stl()` for printing in mm, `heightmap(obj, "h.raw")` 16-bit terrain heightmaps |
+| `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=, meshopt=, ktx2=)`, `web(folder)` (Draco GLB plus a three.js viewer page), `usd(path)` (USD, or USDZ for AR Quick Look), `unreal_fbx()` (cm, `UCX_` colliders), `threemf()` / `stl()` for printing in mm, `heightmap(obj, "h.raw")` 16-bit terrain heightmaps |
 | `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image; `compare()` reference and model side by side |
 | `draco.ref` | `load(path, view=)` reference photos or line sketches at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
 | `draco.render` | `icon()`, `product()` on white with a soft shadow, `icon_variants(n=10)` for store icon A/B tests, `store_shots()`, `sprite_sheet()` (plus `pixelate()` for pixel art), `turntable()` (MP4) with a ready studio light setup, `video()` the scene's cameras to MP4 (`aspect="9:16"` for vertical clips), `flipbook(kind="fire")` Mantaflow fire, smoke and explosion sprite sheets (a ready Unity particle prefab with `unity_setup`), `glow(png)` bloom that keeps transparency, `panorama()` 360 equirectangular |
@@ -430,7 +430,8 @@ The house itself lives in `bench/house.py`.
 | Geometry Nodes scatter and building | Blender 5.0.1 and 5.2.1 | Same results on both; instances realized and materials intact through FBX and glTF |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 9 skills, 62 helpers, 140 links |
 
-Not tested yet: Windows and Linux desktops, Blender 3.x and 4.x, a real Mixamo download (tested with our own FBX walk), and the Sketchfab and Poly Pizza downloads (they need API keys).
+Windows: the full suite runs on Windows 11 with Blender 5.3 (`bpy` 5.3.1), and the addon was installed and used live in Blender 5.3.0 from Claude Code.
+Not tested yet: Linux desktops, Blender 3.x and 4.x, a real Mixamo download (tested with our own FBX walk), and the Sketchfab and Poly Pizza downloads (they need API keys).
 Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Settings
@@ -456,6 +457,10 @@ uv run pytest   # runs the helpers in real Blender and a full socket round trip
 
 New helpers live in `src/draco_blender_mcp/addon/draco_blender/draco/`. `search` indexes the first line of each docstring, so keep it short and specific.
 Something niche? Ship it as a plugin instead ([plugins/README.md](plugins/README.md)).
+
+**Licences.** This repo is MIT. Don't copy code from MCP for Blender 2.4.0 or later (GPL-3.0 since 2.4.0; Draco forked
+2.3.4, the last MIT release) or from GPL addons. To use an addon, call its operators when it is installed and say what
+to install when it isn't (#89). Re-implement ideas in your own code.
 
 ## Credits
 

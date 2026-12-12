@@ -521,7 +521,10 @@ def hard_surface(obj, bevel=0.005, segments=2, angle=30.0):
     obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
     me = obj.data
     me.shade_smooth()
-    me.set_sharp_from_angle(angle=math.radians(angle))
+    if hasattr(me, "set_sharp_from_angle"):  # 4.1+
+        me.set_sharp_from_angle(angle=math.radians(angle))
+    else:  # 3.0-4.0: auto smooth did the same job
+        me.use_auto_smooth, me.auto_smooth_angle = True, math.radians(angle)
     b = obj.modifiers.get("HardSurface_Bevel") or obj.modifiers.new("HardSurface_Bevel", "BEVEL")
     b.width, b.segments, b.limit_method = bevel, segments, "ANGLE"
     b.angle_limit, b.harden_normals, b.miter_outer = math.radians(angle), True, "MITER_ARC"

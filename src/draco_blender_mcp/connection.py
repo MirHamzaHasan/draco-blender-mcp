@@ -6,9 +6,11 @@ Adapted from MCP for Blender 2.3.4 by Siddharth Ahuja (MIT).
 import json
 import logging
 import os
+import re
 import socket
 import threading
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict
 
 logger = logging.getLogger("DracoBlenderMCP")
@@ -226,6 +228,53 @@ def _forget(conn):
             del _others[k]
 
 
+_ADDON_INIT = Path(__file__).parent / "addon" / "draco_blender" / "__init__.py"
+_warnings = []  # one-off notes for the next reply (e.g. addon/server version mismatch)
+
+
+def expected_protocol():
+    """The addon protocol this server ships with, read from its bundled addon so the two can't drift apart."""
+    try:
+        m = re.search(r"^ADDON_PROTOCOL_VERSION\s*=\s*(\d+)", _ADDON_INIT.read_text(encoding="utf-8"), re.M)
+    except OSError:
+        return None
+    return int(m.group(1)) if m else None
+
+
+def _check_addon(conn):
+    """Once per new connection: note it when Blender runs a different addon protocol than this server ships.
+    Never fails the call that triggered it."""
+    want = expected_protocol()
+    if want is None:
+        return
+    try:
+        info = conn.send_command("get_addon_info") or {}
+    except Exception as e:
+        if "Unknown command type" not in str(e):
+            return
+        info = {}  # an addon from before the handshake, or not the Draco addon at all
+    got = info.get("protocol_version")
+    if got == want:
+        return
+    have = ".".join(str(x) for x in info.get("addon_version", [])) or "an old or non-Draco version"
+    if isinstance(got, int) and got > want:
+        fix = ("This server is older than the addon: restart your MCP client so uvx fetches the new server "
+               "(add --refresh to the uvx command once).")
+    else:
+        fix = ("Update the addon: `uvx --refresh --python 3.12 draco-blender-mcp install-addon` (or Install from "
+               "Disk with draco_blender.zip from the latest release), then restart Blender.")
+    _warnings.append(f"note: Blender at {conn.host}:{conn.port} runs Draco addon {have} (protocol {got}); this "
+                     f"server expects protocol {want}, so some helpers may be missing or behave differently. {fix}")
+
+
+def take_warnings():
+    """Pending notes for the model, cleared once read."""
+    with _lock:
+        out = list(_warnings)
+        _warnings.clear()
+    return out
+
+
 def get_connection(host=None, port=None, instance=False) -> BlenderConnection:
     """Shared connection per Blender, reconnecting if the previous socket died; instance=True caches by port."""
     global _connection
@@ -240,6 +289,7 @@ def get_connection(host=None, port=None, instance=False) -> BlenderConnection:
                 f"Could not connect to Blender at {h}:{p}. Open Blender, enable the "
                 "'Draco Blender MCP' addon and click Connect in the Draco MCP sidebar (N panel)."
             )
+        _check_addon(conn)
         if instance:
             _others[port] = conn
         else:

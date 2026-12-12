@@ -208,7 +208,9 @@ def run(code, namespace_extra=None, max_output=3000, timeout=60, undo=True, scri
                 out = (out + "\n" if out else "") + delta
     if len(out) > max_output:
         out = out[:max_output] + f"\n…[truncated {len(out) - max_output} chars; print less or filter in the script]"
-    reply = {"ok": error is None, "output": out}
+    # "result" mirrors "output" for clients written against upstream's reply shape, e.g. unity-mcp's Blender
+    # Bridge (BlenderSocketClient reads result["result"] after an execute_code).
+    reply = {"ok": error is None, "output": out, "result": out}
     if error:
         reply["error"] = error
     images = _draco._runtime.end()

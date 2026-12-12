@@ -87,7 +87,7 @@ helpers, recipe, out, listfile = sys.argv[sys.argv.index("--") + 1:]
 import bpy
 sys.path.insert(0, helpers)
 import draco
-LOAD = {".fbx": lambda p: bpy.ops.import_scene.fbx(filepath=p), ".obj": lambda p: bpy.ops.wm.obj_import(filepath=p),
+LOAD = {".fbx": lambda p: draco._runtime.import_fbx(p), ".obj": lambda p: bpy.ops.wm.obj_import(filepath=p),
         ".glb": lambda p: bpy.ops.import_scene.gltf(filepath=p), ".gltf": lambda p: bpy.ops.import_scene.gltf(filepath=p),
         ".stl": lambda p: bpy.ops.wm.stl_import(filepath=p), ".ply": lambda p: bpy.ops.wm.ply_import(filepath=p),
         ".blend": lambda p: bpy.ops.wm.open_mainfile(filepath=p)}
@@ -171,7 +171,7 @@ def batch(recipe, folder, out=None, blender=None):
                 for tag in ("DRACO_OK ", "DRACO_FAIL "):
                     if line.startswith(tag):
                         path, secs, msg = json.loads(line[len(tag):])
-                        rel = os.path.relpath(path, src)
+                        rel = os.path.relpath(path, src).replace(os.sep, "/")  # same report on every OS
                         if tag == "DRACO_OK ":
                             ok += 1
                             yield f"ok   {rel} ({secs}s) {msg}"

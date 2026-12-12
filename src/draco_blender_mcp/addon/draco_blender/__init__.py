@@ -2190,7 +2190,8 @@ class DracoMCPServer:
             world = bpy.data.worlds.new(f"PolyHaven {asset_id}")
             bpy.context.scene.world = world
 
-            world.use_nodes = True
+            if bpy.app.version < (5, 0, 0) or world.node_tree is None:  # use_nodes is deprecated in 5.0
+                world.use_nodes = True
             node_tree = world.node_tree
             node_tree.nodes.clear()
 
@@ -2258,7 +2259,8 @@ class DracoMCPServer:
         Normal Map and Displacement nodes orphaned in the tree.
         """
         mat = bpy.data.materials.new(name=asset_id)
-        mat.use_nodes = True
+        if bpy.app.version < (5, 0, 0) or mat.node_tree is None:  # use_nodes is deprecated in 5.0
+            mat.use_nodes = True
         nodes = mat.node_tree.nodes
         links = mat.node_tree.links
         nodes.clear()

@@ -160,7 +160,7 @@ def test_render_job_reports_frames_and_samples(tmp_path):
 draco.scene.clear(); draco.make.crate(seed=1)
 cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); bpy.context.scene.collection.objects.link(cam)
 cam.location = (3, -3, 2.5); bpy.context.scene.camera = cam
-j = draco.jobs.start('''
+j = draco.jobs.start(r'''
 s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.samples = 16; s.cycles.device = "CPU"
 s.render.resolution_x = s.render.resolution_y = 32; s.frame_start, s.frame_end = 1, 2
 s.render.filepath = {str(tmp_path / 'f_')!r}; bpy.ops.render.render(animation=True); result = "ok"

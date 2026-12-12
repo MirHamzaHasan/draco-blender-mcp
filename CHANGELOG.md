@@ -2,6 +2,36 @@
 
 Each release lists what changed and how it was tested.
 
+## Unreleased
+
+Blender 4.4-5.x fixes found by checking the code against the Blender release notes, Windows fixes from the first full
+test run on Windows 11, and a version check between the server and the addon.
+
+- Action slots (Blender 4.4+): `ad.action = act` alone leaves no slot assigned when the clip was made on another object
+  or imported, so nothing moves and nothing errors. `to_unity` (per-clip FBX), the `clip` tools and
+  `render.sprite_sheet(action=)` now assign the slot too, and put back the exact action and slot afterwards. The
+  fallback that read `Action.fcurves`, removed in 5.0, is gone. Live in Blender 5.3: a walk borrowed from another rig
+  exported as `SK_Hero@SK_Src_Walk.fbx` with 23 moving curves; the plain assignment left the slot empty.
+- FBX import goes through one helper: the Python importer while Blender ships it (deprecated in 5.0; the retarget
+  results were verified with it), then the C++ `wm.fbx_import` once it is removed. Used by `rig.apply_action`, `gen`
+  and `batch`.
+- `mesh.hard_surface` works on Blender 3.0-4.0 again (`set_sharp_from_angle` is 4.1+; older versions use auto smooth).
+  Poly Haven imports stop setting the deprecated `use_nodes` on 5.0+ (removed in 6.0).
+- `export.glb(meshopt=True)` (Blender 5.2+, EXT_meshopt_compression) and `ktx2=True` (5.3+, KHR_texture_basisu with
+  the PNG kept as fallback), checked by reading the GLB back.
+- `check.report` warns when a 5.0+ file works in Rec.2020 or ACEScg: engines expect Linear Rec.709, so colours shift.
+- The server checks the addon's protocol version once per connection and says how to update whichever side is old,
+  in the next `execute` reply. The number comes from the addon the server ships, so the two can't drift apart.
+- `search` is marked read-only and idempotent and `execute` destructive (MCP tool annotations), so clients can run
+  searches in parallel.
+- `execute_code` replies also carry `result` (same text as `output`), so clients written for upstream's reply shape,
+  such as unity-mcp's Blender Bridge, get the script's output instead of an empty string.
+- Safety mode no longer strips `poll()` and `get_rna_type()` from export operators for the rest of the session.
+- Windows: `to_unity` and `batch` report paths with `/`; the job, batch and lip-sync tests quote Windows paths and fake
+  Rhubarb with a `.cmd` file. 132 tests pass on Windows 11 (`bpy` 5.3.1); `ref.fit`'s 5 s budget took 4.6-5.0 s on a
+  laptop.
+- Contributing: don't copy code from MCP for Blender 2.4.0+ (GPL-3.0) or from GPL addons; call installed addons. (#89)
+
 ## 1.0.0 (2026-12-02)
 
 v1.0: the whole game-art pipeline. Hard-surface modeling, trim sheets and decals, camera projection, AO, curvature

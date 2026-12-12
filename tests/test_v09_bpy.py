@@ -1,5 +1,6 @@
 """v0.9 in real Blender: animation library, non-human rigs, face, secondary motion, IK, clip tools."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -134,9 +135,13 @@ def test_lipsync_loudness_and_rhubarb(tmp_path):
         w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
         on = lambda i: (i // (rate // 2)) % 2 == 0
         w.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(i * 0.12)) if on(i) else 0) for i in range(int(rate * 1.5))))
-    fake = tmp_path / "rhubarb"
-    fake.write_text("#!/bin/sh\nprintf '0.00\\tX\\n0.10\\tD\\n0.30\\tF\\n0.50\\tA\\n'\n")
-    fake.chmod(0o755)
+    if os.name == "nt":  # Windows can't run a #! script: fake Rhubarb with a batch file
+        fake = tmp_path / "rhubarb.cmd"
+        fake.write_text("@echo off\r\necho 0.00\tX\r\necho 0.10\tD\r\necho 0.30\tF\r\necho 0.50\tA\r\n")
+    else:
+        fake = tmp_path / "rhubarb"
+        fake.write_text("#!/bin/sh\nprintf '0.00\\tX\\n0.10\\tD\\n0.30\\tF\\n0.50\\tA\\n'\n")
+        fake.chmod(0o755)
     out = run(f"""
 draco.scene.clear()
 c = draco.make.character(seed=1, name='SM_B'); draco.rig.humanoid(c); draco.face.setup(c)

@@ -24,7 +24,7 @@ def run(code, **kw):
 def test_job_runs_in_background_with_progress_and_result():
     run("draco.scene.clear(); draco.make.crate(seed=1, name='Crate')")
     run("""
-state['job'] = draco.jobs.start('''
+state['job'] = draco.jobs.start(r'''
 import time
 for i in range(10):
     progress(i / 10); time.sleep(0.4)
@@ -74,7 +74,7 @@ cam.location = (3, -3, 2.5); cam.rotation_euler = (1.1, 0, 0.785); bpy.context.s
 """)
     out = run(f"""
 r = bpy.context.scene.render
-j = draco.jobs.start('''
+j = draco.jobs.start(r'''
 s = bpy.context.scene; s.render.engine = "BLENDER_WORKBENCH"; s.render.resolution_x = s.render.resolution_y = 64
 s.render.filepath = {png!r}; bpy.ops.render.render(write_still=True); result = s.render.filepath
 ''', name='render')

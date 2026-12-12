@@ -9,7 +9,7 @@ import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from ._runtime import quiet
+from ._runtime import import_fbx, quiet
 
 P = "mixamorig:"
 
@@ -275,14 +275,59 @@ def vehicle(obj, name=None):
 
 # --- animation helpers ----------------------------------------------------------------------------
 
+def _slot_for(ad, act):
+    """The slot `act` should play through on this AnimData (Blender 4.4+ slotted actions): the assigned one,
+    else one made for this kind of ID (e.g. another rig's clip), else the action's first slot. None before 4.4."""
+    if not hasattr(ad, "action_slot") or act is None:
+        return None
+    if ad.action == act and ad.action_slot is not None:
+        return ad.action_slot
+    if ad.action == act:
+        suitable = list(ad.action_suitable_slots)
+        if suitable:
+            return suitable[0]
+    return act.slots[0] if len(act.slots) else None
+
+
+def _set_action(idblock, act, slot=None):
+    """Assign an action AND a slot. Since Blender 4.4 `ad.action = act` alone can leave no slot assigned (a clip
+    made on another object, an imported clip), and then nothing animates and nothing errors.
+    Pass `slot` to restore a saved (action, slot) pair exactly."""
+    ad = idblock.animation_data or idblock.animation_data_create()
+    ad.action = act
+    if act is None or not hasattr(ad, "action_slot"):
+        return
+    if slot is not None and slot.handle in {s.handle for s in act.slots}:
+        ad.action_slot = slot
+    elif ad.action_slot is None:
+        best = _slot_for(ad, act)
+        if best is not None:
+            try:
+                ad.action_slot = best
+            except (TypeError, RuntimeError):  # a slot made for another ID type (e.g. shape keys)
+                pass
+
+
+def _get_action(idblock):
+    """(action, slot) currently assigned, for putting back later with _set_action(idblock, *saved)."""
+    ad = idblock.animation_data
+    if ad is None:
+        return None, None
+    return ad.action, getattr(ad, "action_slot", None)
+
+
 def _fcurves(idblock):
     ad = idblock.animation_data
     if ad is None or ad.action is None:
         return []
-    if hasattr(ad, "action_slot") and ad.action_slot is not None:
+    if hasattr(ad, "action_slot"):
         from bpy_extras import anim_utils
 
-        bag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)
+        # No slot assigned: read the slot it would play through. Action.fcurves is gone in 5.0, so no fallback.
+        slot = _slot_for(ad, ad.action)
+        if slot is None:
+            return []
+        bag = anim_utils.action_get_channelbag_for_slot(ad.action, slot)
         return list(bag.fcurves) if bag else []
     return list(ad.action.fcurves)
 
@@ -606,7 +651,7 @@ def apply_action(rig, source, name=None, frames=None):
     if isinstance(source, str) and source.lower().endswith(".fbx"):
         before = set(bpy.data.objects)
         with quiet():
-            bpy.ops.import_scene.fbx(filepath=source, automatic_bone_orientation=False)
+            import_fbx(source, automatic_bone_orientation=False)
         imported = [o for o in bpy.data.objects if o not in before]
         src = next((o for o in imported if o.type == "ARMATURE"), None)
         if src is None:

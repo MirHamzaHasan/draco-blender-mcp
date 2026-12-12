@@ -13,7 +13,7 @@ import os
 import time
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import ImageContent, TextContent
+from mcp.types import ImageContent, TextContent, ToolAnnotations
 
 from . import connection, search as search_index
 
@@ -55,7 +55,8 @@ def _log(tool, sent, received, images=0):
         pass
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(title="Search Draco helpers and the Blender API", readOnlyHint=True,
+                                      idempotentHint=True, openWorldHint=False))
 def search(query: str = "", skill: str = "", limit: int = 5) -> str:
     """Exact draco.* signatures and a related-skills hint for keywords; the live bpy API for a path
     ("bpy.ops.mesh.bevel") or type; or a whole section playbook with skill="unity-export"."""
@@ -92,6 +93,9 @@ def execute(code: str, max_output: int = 3000, timeout: int = 60, blender: str =
         return [TextContent(type="text", text=f"error: {e}")]
 
     text = reply.get("output", "") or ""
+    notes = connection.take_warnings()
+    if notes:  # e.g. the addon in Blender is older than this server
+        text = "\n".join(notes) + ("\n" + text if text else "")
     if reply.get("error"):
         text = (text + "\n" if text else "") + "error: " + reply["error"]
     elif not text:
@@ -110,7 +114,9 @@ def execute(code: str, max_output: int = 3000, timeout: int = 60, blender: str =
     return content
 
 
-@mcp.tool(name="execute", description=execute.__doc__)
+@mcp.tool(name="execute", description=execute.__doc__,
+          annotations=ToolAnnotations(title="Run a script in Blender", readOnlyHint=False, destructiveHint=True,
+                                      idempotentHint=False, openWorldHint=True))  # scripts may download assets
 async def _execute_tool(code: str, max_output: int = 3000, timeout: int = 60, blender: str = "") -> list:
     import anyio
 

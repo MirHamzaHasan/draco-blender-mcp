@@ -38,6 +38,26 @@ def quiet():
         yield
 
 
+def has_op(op):
+    """True if the operator is registered (bpy.ops.x.y always resolves; calling a missing one fails late)."""
+    try:
+        op.get_rna_type()
+        return True
+    except (KeyError, AttributeError, RuntimeError):
+        return False
+
+
+def import_fbx(path, **legacy_options):
+    """Import an FBX. Uses the Python importer while Blender ships it (deprecated in 5.0, still the one the
+    retarget and batch results were verified with); falls back to the C++ `wm.fbx_import` once it is removed.
+    `legacy_options` (e.g. automatic_bone_orientation) apply only to the Python importer."""
+    import bpy
+
+    if has_op(bpy.ops.import_scene.fbx):
+        return bpy.ops.import_scene.fbx(filepath=path, **legacy_options)
+    return bpy.ops.wm.fbx_import(filepath=path)
+
+
 # ---- safety mode: scripts may only write inside whitelisted folders ----------------------------------------------
 # shortcut: guard rails against accidents, not a sandbox against hostile code (ctypes and Blender's C writers called
 # outside draco helpers, like image.save(), are not intercepted); use OS-level sandboxing for untrusted users.
@@ -111,6 +131,10 @@ def _guard_ops():
                     if "save" in func and not kw.get("filepath"):
                         check_write(bpy.data.filepath or "untitled.blend", name)
             return op(*a, **kw)
+        # keep the operator's own API, or op.poll() / get_rna_type() break for every script after safe mode ran once
+        for attr in ("poll", "get_rna_type", "idname", "idname_py", "bl_options"):
+            if hasattr(op, attr):
+                setattr(call, attr, getattr(op, attr))
         return call
 
     ops._bpy_ops_submodule__getattr__ = getattr_

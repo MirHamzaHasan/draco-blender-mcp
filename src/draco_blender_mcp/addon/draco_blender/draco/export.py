@@ -98,8 +98,22 @@ def unreal_fbx(path, objects=None, collision="box", apply_modifiers=True):
     # shortcut: checked by re-import in Blender only; no Unreal here to confirm a warning-free import
     return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
 
-def glb(path, objects=None, apply_modifiers=True, draco_compression=False):
-    """Export GLB (glTF binary) with materials; optional Draco mesh compression for web/WebGL."""
+def glb(path, objects=None, apply_modifiers=True, draco_compression=False, meshopt=False, ktx2=False):
+    """Export GLB (glTF binary) with materials; optional Draco or meshopt mesh compression, KTX2 textures."""
+    # meshopt (Blender 5.2+): EXT_meshopt_compression, decoded fast by three.js and glTFast; pick it or Draco.
+    # ktx2 (Blender 5.3+): adds a KTX2/Basis copy of each texture (GPU-compressed in memory), PNG kept as fallback.
+    if draco_compression and meshopt:
+        raise ValueError("pick one mesh compression: draco_compression or meshopt")
+    props = bpy.ops.export_scene.gltf.get_rna_type().properties
+    opts = {}
+    if meshopt:
+        if "export_meshopt_compression_enable" not in props:
+            raise ValueError(f"meshopt needs Blender 5.2+ (this is {bpy.app.version_string}); use draco_compression")
+        opts["export_meshopt_compression_enable"] = True
+    if ktx2:
+        if "export_compressed_images_type" not in props:
+            raise ValueError(f"ktx2 needs Blender 5.3+ (this is {bpy.app.version_string})")
+        opts.update(export_image_add_compressed_images=True, export_compressed_images_type="KTX2")
     objs = _resolve(objects)
     names = _select(objs)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -110,8 +124,10 @@ def glb(path, objects=None, apply_modifiers=True, draco_compression=False):
             use_selection=True,
             export_apply=apply_modifiers,
             export_draco_mesh_compression_enable=draco_compression,
+            **opts,
         )
-    return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB)"
+    extra = ", ".join(k for k, on in (("draco", draco_compression), ("meshopt", meshopt), ("ktx2", ktx2)) if on)
+    return f"{path} ({len(names)} objects, {os.path.getsize(path) // 1024} KB{', ' + extra if extra else ''})"
 
 
 
@@ -636,6 +652,7 @@ def to_unity(project, objects=None, folder="Models", name=None):
     import shutil
 
     from . import clip as _clip
+    from .rig import _get_action, _set_action
 
     assets = _assets(project)
     unity_setup(assets)
@@ -665,12 +682,12 @@ def to_unity(project, objects=None, folder="Models", name=None):
         unity_fbx(os.path.join(dest, f"{sk}.fbx"), [r], animations=False, path_mode="STRIP")
         files.append(f"{sk}.fbx")
         ad = r.animation_data
-        keep = ad.action if ad else None
+        keep = _get_action(r)
         names = []
         sc = bpy.context.scene
         span = sc.frame_start, sc.frame_end
         for act in clips:
-            ad.action = act
+            _set_action(r, act)  # 4.4+: also the slot, or the clip exports without motion
             clip = act.name[len(r.name) + 1:] if act.name.startswith(r.name + "_") else act.name
             # the FBX bakes the scene range: give each clip its own length
             sc.frame_start, sc.frame_end = (int(round(x)) for x in act.frame_range)
@@ -681,7 +698,7 @@ def to_unity(project, objects=None, folder="Models", name=None):
             names.append(clip)
         sc.frame_start, sc.frame_end = span
         if ad:
-            ad.action = keep
+            _set_action(r, *keep)
         lines.append(f"{sk}.fbx (Humanoid)" + (f" + clips {', '.join(names)}" if names else ""))
     if props and name:  # one prefab made of several parts, e.g. a house
         animated = any(o.animation_data and o.animation_data.action for o in props)
@@ -705,5 +722,5 @@ def to_unity(project, objects=None, folder="Models", name=None):
     if copied:
         lines.append(f"Textures: {', '.join(sorted(copied))}")
     kb = sum(os.path.getsize(os.path.join(dest, f)) for f in files) // 1024
-    rel = os.path.relpath(dest, os.path.dirname(assets))
+    rel = os.path.relpath(dest, os.path.dirname(assets)).replace(os.sep, "/")  # Unity's asset path style
     return f"{rel}: {len(files)} FBX, {kb} KB\n" + "\n".join(lines)

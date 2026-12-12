@@ -8,7 +8,7 @@ import tempfile
 import bpy
 
 from . import jobs
-from ._runtime import quiet
+from ._runtime import import_fbx, quiet
 
 # Presets. Any other tool: draco.gen.use("name", kind="command", command=[...]) with {image}, {out}, {outdir}, {front}...
 PRESETS = {
@@ -140,7 +140,7 @@ def _import(path):
         elif ext == ".stl":
             bpy.ops.wm.stl_import(filepath=path)
         elif ext == ".fbx":
-            bpy.ops.import_scene.fbx(filepath=path)
+            import_fbx(path)
         else:
             raise ValueError(f"can't import {ext} files")
     return [o for o in bpy.data.objects if o not in before]

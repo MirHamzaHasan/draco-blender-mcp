@@ -13,3 +13,6 @@ and Blender. Restart both, or run `draco.load_plugins()` in Blender. Folder name
 built-in module name such as `mesh`.
 
 `stairs/` is a working sample.
+
+Licences: a plugin can use any licence you like, but don't paste GPL code (most Blender addons, and MCP for Blender
+2.4.0 or later) into this MIT repo. Calling an installed addon's operators from a plugin is fine.
