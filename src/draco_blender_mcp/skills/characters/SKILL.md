@@ -23,7 +23,8 @@ print(draco.export.to_unity("<UnityProject>"))   # SK_Character_3.fbx + @Walk + 
 - `draco.rig.humanoid(obj)` builds the skeleton, parents the mesh with automatic weights, and gives any
   vertex the automatic weights missed to its nearest bone, so nothing is left behind.
 - Not a person (an animal, a monster, a plant)? `draco.rig.auto(obj)` rigs it with an AI rigger; see the
-  animation skill.
+  animation skill. An AI-made or scanned person with hair, capes or loose clothes: `draco.rig.auto(obj,
+  humanoid=True)` gives a Unity Humanoid that Draco's clips drive.
 - Check the bends with `draco.snap.sheet()` on a few frames of `walk`. Bad deformation is almost always
   the mesh: very thin parts or intersecting pieces. Joining loose parts with a bit of geometry at the
   joints helps.

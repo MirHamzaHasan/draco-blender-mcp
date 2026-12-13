@@ -45,7 +45,11 @@ carries no procedural nodes.
 - One map at a time: `draco.mat.image_texture(m, path, "Roughness", non_color=True)`;
   `input_name="Normal"` adds the Normal Map node.
 - Poly Haven sets: `draco.assets.polyhaven(id, "textures")` then
-  `draco.assets.polyhaven_texture("Floor", id)`.
+  `draco.assets.polyhaven_texture("Floor", id)`. ambientCG sets: `draco.assets.ambientcg("Bricks097", obj=wall)`.
+- From one photo of a surface (a wall, ground, bark, fabric): `draco.mat.from_photo("wall.jpg", obj=wall)` makes
+  it tile with no seam, evens out the lighting, and builds normal, roughness, AO and height maps from the picture
+  (no AI, no download). `strength=` scales the bumps. Photograph straight on, in soft light, without shadows.
+- Folders with both OpenGL and DirectX normals: `from_folder` takes the OpenGL one (Blender's).
 - Tiling: Mapping node Scale = surface size (m) ÷ texture size (m). Large-coverage textures for
   walls and floors; small ones repeat visibly.
 - Roughness, metallic and normal images must be Non-Color.

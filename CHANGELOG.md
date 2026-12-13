@@ -4,6 +4,32 @@ Each release lists what changed and how it was tested.
 
 ## Unreleased
 
+Free asset sources, an addon advisor, photo materials and Unity Humanoids from the AI auto-rig. Tested in Blender
+5.3.1 (bpy) with fake downloads and a throwaway Blender profile; ambientCG and extensions.blender.org checked live.
+
+- `draco.assets.ambientcg_search` / `ambientcg(id, "1K", obj=)`: ambientCG's CC0 materials, no key. Only the maps
+  at the zip's top level are written (no .blend or .usdc, nothing outside the folder), into
+  `~/.draco-blender-mcp/assets/ambientcg`, so saved files keep their textures and a second call downloads nothing.
+- `draco.assets.add_folder` / `local_search` / `local`: packs the user downloads by hand (Kenney, Quaternius, KayKit,
+  a Megascans export) become searchable by file and folder name, one hit per model with .glb preferred, and import
+  scaled into 'Assets'. `sources()` lists every free source, its licence and how Draco gets it.
+- `draco.mat.from_folder` takes the OpenGL normal when a folder also has a DirectX one (ambientCG and Poly Haven
+  ship both, and DirectX sorted first, so bumps came out inverted).
+- `draco.mat.from_photo(photo)`: one photo of a surface to a tiling material without AI: the edges cross-fade into a
+  half-rolled copy one axis at a time (the seam ends up no stronger than any two neighbouring pixels), uneven light
+  is divided out, and normal, roughness, AO and height come from the picture's small-scale detail.
+- `draco.addons`: `suggest(task)` names free addons for a job from a list of about 30 checked on extensions.blender.org
+  for Blender 5.3, with their status and what Draco already does instead. `install(id)` only describes the addon and
+  asks; `install(id, yes=True)` downloads it from extensions.blender.org, checks the SHA-256 the site publishes,
+  installs it into Blender's own extensions repository and turns it on. Refused in safety mode. Bundled addons are
+  only enabled; addons hosted elsewhere get a link.
+- `draco.rig.auto(obj, humanoid=True)`: after SkinTokens, AssetFurnace's `name_bones` (an optional step: the rig
+  still lands if it finds no person) writes Unity Humanoid names; Draco turns them into Mixamo names (vertex groups
+  follow), adds HeadTop_End, records T/A-pose and lands `SK_<name>`, which exports as Humanoid and takes `walk`,
+  `run` and the other clips. Job steps can now be `optional`.
+- README: a "Free assets and addons" section with the source table, three new rows in the capability table, a
+  "What's next" section and [ROADMAP.md](ROADMAP.md). 180 helpers in 21 modules.
+
 Blender 4.4-5.x fixes found by checking the code against the Blender release notes, Windows fixes from the first full
 test run on Windows 11, and a version check between the server and the addon.
 

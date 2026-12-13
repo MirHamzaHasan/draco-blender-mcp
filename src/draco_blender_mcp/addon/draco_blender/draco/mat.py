@@ -89,15 +89,114 @@ def from_folder(folder, name=None, obj=None):
     m = pbr(name or os.path.basename(os.path.normpath(folder)))
     used = {}
     for socket, keys in _MAPS.items():
-        for f in sorted(files):
-            stem = os.path.splitext(f)[0].lower()
-            if any(stem.endswith(k) or f"_{k}_" in stem or f"_{k}" in stem for k in keys) and f not in used.values():
-                image_texture(m, os.path.join(folder, f), input_name=socket, non_color=socket != "Base Color")
-                used[socket] = f
-                break
+        # keys in order of preference, so an OpenGL normal (Blender's) wins over a DirectX one in the same folder
+        pick = next((f for k in keys for f in sorted(files) if f not in used.values()
+                     and (lambda stem: stem.endswith(k) or f"_{k}_" in stem or f"_{k}" in stem)(os.path.splitext(f)[0].lower())), None)
+        if pick:
+            image_texture(m, os.path.join(folder, pick), input_name=socket, non_color=socket != "Base Color")
+            used[socket] = pick
     if obj is not None:
         assign(obj, m)
     return f"{m.name}: " + ", ".join(f"{k}={v}" for k, v in used.items()) if used else f"{m.name}: no textures matched"
+
+
+def _blur(a, r):
+    """Box blur with wrap-around, three passes (about a Gaussian), radius r pixels; a is (h, w) float."""
+    import numpy as np
+
+    for _ in range(3):
+        for axis in (0, 1):
+            n = a.shape[axis]
+            k = max(1, min(int(r), n // 2 - 1))
+            p = np.concatenate([a.take(range(n - k, n), axis), a, a.take(range(0, k), axis)], axis)
+            zero = np.zeros_like(a.take([0], axis))
+            c = np.concatenate([zero, np.cumsum(p, axis)], axis)  # c[i] = sum of p[:i]
+            a = (c.take(range(2 * k + 1, 2 * k + 1 + n), axis) - c.take(range(0, n), axis)) / (2 * k + 1)
+    return a
+
+
+def _seam_free(px):
+    """Make a picture tile: near each edge, cross-fade into a copy rolled by half, whose pixels there are neighbours
+    across the wrap. Done per axis, so the rolled copy's own seam (the middle) is never used."""
+    import numpy as np
+
+    for axis in (0, 1):
+        n = px.shape[axis]
+        d = np.minimum(np.arange(n), n - 1 - np.arange(n)) / (0.12 * n)  # 0 at the edge, 1 at 12% in
+        m = np.clip(d, 0, 1)
+        m = m * m * (3 - 2 * m)
+        shape = [1, 1, 1]
+        shape[axis] = n
+        m = m.reshape(shape)
+        px = px * m + np.roll(px, n // 2, axis) * (1 - m)
+    return px
+
+
+def from_photo(image, name=None, obj=None, size=1024, seamless=True, strength=1.0, folder=None):
+    """Photo of a wall, floor, bark or fabric to a tiling PBR material: color (lighting evened, cavities darkened),
+    normal, roughness, AO and height made from the picture itself, no AI or download. PNGs go to folder
+    (default: <photo>_pbr next to it); obj= assigns it. strength scales the bumps."""
+    import numpy as np
+
+    src = bpy.data.images.load(image, check_existing=False)
+    try:
+        w0, h0 = src.size
+        if not w0 or not h0:
+            raise ValueError(f"can't read {image}")
+        w = min(size, w0) if w0 >= h0 else max(1, round(min(size, h0) * w0 / h0))
+        h = min(size, h0) if h0 > w0 else max(1, round(w * h0 / w0))
+        if (w, h) != (w0, h0):
+            src.scale(w, h)
+        px = np.empty(w * h * 4, dtype=np.float32)
+        src.pixels.foreach_get(px)
+    finally:
+        bpy.data.images.remove(src)
+    rgb = px.reshape(h, w, 4)[:, :, :3].astype(np.float64)
+    if seamless:
+        rgb = _seam_free(rgb)
+    lum = rgb @ np.array([0.2126, 0.7152, 0.0722])
+    # even out the light: divide by the large-scale brightness, so one side of the photo isn't darker
+    big = _blur(lum, max(w, h) / 8) + 1e-4
+    rgb = np.clip(rgb * (lum.mean() / big)[..., None], 0, 1)
+    lum = rgb @ np.array([0.2126, 0.7152, 0.0722])
+    detail = lum - _blur(lum, max(w, h) / 32)  # small shapes only: bright = up, dark = a crack
+    height = np.clip(0.5 + detail / (4 * (detail.std() + 1e-6)), 0, 1)
+    height = 0.6 * height + 0.4 * (0.5 + 0.5 * np.tanh((_blur(height, 2) - 0.5) * 3))
+    k = 6.0 * strength * max(w, h) / 1024
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * k
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * k  # row 0 is the bottom in Blender: +rows = up (OpenGL)
+    n = np.dstack([-dx, -dy, np.ones_like(dx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    ao = np.clip(1 - 2.5 * np.maximum(_blur(height, max(w, h) / 128) - height, 0), 0, 1)
+    rough = np.clip(0.95 - 0.35 * height, 0.35, 1.0)
+    color = np.clip(rgb * (0.55 + 0.45 * ao)[..., None], 0, 1)
+    stem = name or os.path.splitext(os.path.basename(image))[0]
+    folder = folder or os.path.join(os.path.dirname(os.path.abspath(image)), f"{stem}_pbr")
+    os.makedirs(folder, exist_ok=True)
+
+    def save(arr, suffix, gray=False):
+        a = np.dstack([arr] * 3) if gray else arr
+        out = np.dstack([a, np.ones((h, w))]).astype(np.float32)
+        img = bpy.data.images.new(f"{stem}_{suffix}", w, h, alpha=False)
+        img.pixels.foreach_set(out.ravel())
+        path = os.path.join(folder, f"{stem}_{suffix}.png")
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+        return path
+
+    m = pbr(f"M_{stem}")
+    image_texture(m, save(color, "color"))
+    image_texture(m, save(n * 0.5 + 0.5, "normal_gl"), input_name="Normal", non_color=True)
+    image_texture(m, save(rough, "roughness", gray=True), input_name="Roughness", non_color=True)
+    save(ao, "ao", gray=True)
+    save(height, "height", gray=True)
+    if obj is not None:
+        assign(obj, m)
+    return (f"{m.name}: color, normal, roughness from {os.path.basename(image)} ({w}x{h}"
+            f"{', tiles' if seamless else ''}); {stem}_ao.png (Unity's Occlusion slot) and {stem}_height.png "
+            f"are in {folder}")
 
 
 _PRESETS = {

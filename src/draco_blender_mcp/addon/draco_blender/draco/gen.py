@@ -64,7 +64,11 @@ try:
                 else:
                     argv.append(a.format(**cfg["fields"]))
             print("running", " ".join(argv), flush=True)
-            subprocess.run(argv, check=True, cwd=step.get("cwd") or None)
+            done = subprocess.run(argv, cwd=step.get("cwd") or None)
+            if done.returncode and step.get("optional"):  # e.g. bone names: the rig is still good without them
+                print("optional step failed, going on", flush=True)
+            elif done.returncode:
+                raise subprocess.CalledProcessError(done.returncode, argv)
         if not os.path.exists(out):  # tools that write into an output folder
             found = [p for p in glob.glob(os.path.join(cfg["fields"]["outdir"], "**", "*"), recursive=True)
                      if p.lower().endswith(tuple(cfg["mesh_ext"]))]
@@ -215,7 +219,7 @@ def land(job=None):
             continue
         new = _import(path)
         if "rig" in info:
-            lines.append(_land_rig(label, info["rig"], new))
+            lines.append(_land_rig(label, info["rig"], new, humanoid=info.get("humanoid", False)))
             continue
         meshes = [o for o in new if o.type == "MESH"]
         for i, o in enumerate(meshes):
@@ -229,8 +233,8 @@ def land(job=None):
     return "\n".join(lines) or "nothing finished yet"
 
 
-def _land_rig(label, source, new):
-    from . import scene
+def _land_rig(label, source, new, humanoid=False):
+    from . import rig as _rig, scene
 
     arms = [o for o in new if o.type == "ARMATURE"]
     meshes = [o for o in new if o.type == "MESH"]
@@ -258,6 +262,9 @@ def _land_rig(label, source, new):
         bpy.data.collections.remove(hidden)
     for i, o in enumerate(meshes):
         o.name = label + (f"_{i + 1}" if len(meshes) > 1 else "")
+    person, note = _rig._as_humanoid(rig, meshes) if humanoid else (False, "")
+    if person:
+        rig.name = rig.data.name = f"SK_{label}"
     for o in new:  # skeleton and skinned meshes together
         scene.move_to(o, "Rigged")
     src = bpy.data.objects.get(source)
@@ -266,10 +273,11 @@ def _land_rig(label, source, new):
         src.hide_render = True
     weighted = sum(1 for o in meshes for v in o.data.vertices if v.groups)
     total = sum(len(o.data.vertices) for o in meshes) or 1
-    return (f"{label}: {rig.name} with {len(rig.data.bones)} bones, {len(meshes)} skinned mesh(es), "
-            f"{weighted * 100 // total}% of vertices weighted, in 'Rigged'"
-            + (f"; {source} hidden" if src is not None else "") +
-            " (Unity: Generic; animate with keyframes or draco.rig.spring)")
+    head = (f"{label}: {rig.name} with {len(rig.data.bones)} bones, {len(meshes)} skinned mesh(es), "
+            f"{weighted * 100 // total}% of vertices weighted, in 'Rigged'" + (f"; {source} hidden" if src is not None else ""))
+    if person:
+        return head + f"; {note} (Unity: Humanoid; draco.rig.walk/run/jump/idle and apply_action work on it)"
+    return head + (f"; {note}" if note else "") + " (Unity: Generic; animate with keyframes or draco.rig.spring)"
 
 
 def _poll():

@@ -17,8 +17,8 @@ Draco Blender MCP lets Claude, Cursor or any MCP client build things in Blender.
 Instead of dozens of tools, it gives your AI two: **search** to find the right helper, and **execute** to run one Python script inside Blender.
 The heavy lifting happens in Blender, and only a short summary comes back to the chat.
 
-Behind those two tools sit **168 helpers in 20 modules**, made for mobile and indie game assets: props, characters,
-animation, materials, levels, renders and exports. Each module is taught by a **skill**, a short playbook your AI loads
+Behind those two tools sit **180 helpers in 21 modules**, made for mobile and indie game assets: props, characters,
+animation, materials, levels, renders, free assets and exports. Each module is taught by a **skill**, a short playbook your AI loads
 only when the task needs it. Unity is the first target, and the import script it installs sets everything up on import.
 
 In the [house case study](#case-study-one-house-two-ways), a textured house with a working door took 2 calls instead of 10 and 95% fewer tokens.
@@ -30,9 +30,11 @@ In the [house case study](#case-study-one-house-two-ways), a textured house with
   <a href="#get-started"><b>Get started</b></a> ·
   <a href="#from-nothing-to-unity-in-one-call"><b>One-call demo</b></a> ·
   <a href="#unity-set-up-on-import"><b>Unity</b></a> ·
+  <a href="#free-assets-and-addons"><b>Free assets</b></a> ·
   <a href="#skills-load-the-modules"><b>Skills</b></a> ·
   <a href="#helpers"><b>All helpers</b></a> ·
-  <a href="#benchmark"><b>Benchmark</b></a>
+  <a href="#benchmark"><b>Benchmark</b></a> ·
+  <a href="ROADMAP.md"><b>Roadmap</b></a>
 </p>
 
 ## What it can do
@@ -45,10 +47,13 @@ Ask in plain words; the helper names are here so you know what's underneath.
 | | Ask for | What's underneath |
 |---|---|---|
 | 🧱 **Model** | "a low-poly crate", "20 rock variants", "a sci-fi panel with cut-outs", "a road along this path", "our logo in 3D" | `make.house/tree/rock/crate/fence/vehicle/character` from a seed, `make.pack`, hard surface with `mesh.panels`, `cut`, `hard_surface`, `make.sweep`, `make.logo`, `mesh.fracture`, `remesh`, `decimate`, `lod`, `collider` |
-| 🎨 **Materials and bakes** | "brick walls and a tile roof", "put the whole kit on one texture", "bake the lighting in", "project this concept art onto the blockout" | `mat.pbr`, `preset` (brick, roof, wood, plaster, stone, grass, metal, glass), `toon` with outlines, `bake` and `atlas` with AO, curvature and pre-lit lighting, `trim_sheet`, `decal`, `project`, `palette`, `vertex_ao`, a material library |
+| 🎨 **Materials and bakes** | "brick walls and a tile roof", "turn this photo into a tiling material", "put the whole kit on one texture", "bake the lighting in", "project this concept art onto the blockout" | `mat.pbr`, `from_photo` (no AI), `preset` (brick, roof, wood, plaster, stone, grass, metal, glass), `toon` with outlines, `bake` and `atlas` with AO, curvature and pre-lit lighting, `trim_sheet`, `decal`, `project`, `palette`, `vertex_ao`, a material library |
 | 🧍 **Characters and animation** | "rig this and make it walk", "use this Mixamo run", "turn this phone video into a clip", "make him blink and talk" | `rig.humanoid` (Mixamo bone names), `walk`, `idle`, `run`, `jump`, `attack`, `hit`, `death`, `apply_action`, `mocap`, `spring` bones, `rig.vehicle`, `face.setup`, `lipsync`, `shape` keys, `clip` tools, `make.hair_cards`, `make.flag` |
 | 🏘️ **Levels and scenes** | "block out an arena", "scatter 2,000 trees", "a 4-floor building", "a house from this floor plan", "this part of town from OpenStreetMap" | `make.kit` and `scene.snap`, `nodes.scatter` and `nodes.building` (Geometry Nodes, live), `make.building(rooms, furnish=True)`, `make.terrain`, `make.osm`, `scene.crowd(rig, 500)`, `physics.drop`, `scene.relations` |
 | 🎬 **Render and media** | "an app icon on yellow", "phone store screenshots", "an 8-frame sprite sheet", "a 9:16 turntable", "an explosion flipbook" | `render.icon`, `icon_variants`, `product`, `store_shots`, `sprite_sheet`, `pixelate`, `turntable`, `video`, `panorama`, `flipbook` (Mantaflow fire, smoke, explosion), `glow`, `camera.sequence`, `camera.storyboard` |
+| 🤖 **From a picture** | "turn this drawing into a game prop", "rig this dragon", "rig this AI-made hero so it can walk" | `gen.image_to_3d` (Pixal3D, runs on your GPU), `gen.to_asset` (5k tris, baked textures, LODs, collider), `rig.auto` (SkinTokens) and `rig.auto(humanoid=True)`; optional, [set up only if you agree](#optional-ai-engines-picture-to-3d-auto-rig) |
+| 📦 **Free assets** | "a mossy rock material", "a tree from my Kenney pack", "where do I get free props?" | `assets.ambientcg` and `polyhaven` (CC0, no key), `sketchfab`, `polypizza`, `add_folder` / `local_search` / `local` for packs you downloaded, `assets.sources()`: [see below](#free-assets-and-addons) |
+| 🧩 **Blender addons** | "which addons help me UV this?", "install LoopTools" | `addons.suggest(task)` with what Draco already does instead; `install(id)` asks you first, then installs from extensions.blender.org with a hash check; `enable`, `find`, `installed` |
 | 🟣 **Unity** | "export everything into my Unity project" | `export.to_unity(project)` and an import script that handles it all: [see below](#unity-set-up-on-import) |
 | 🌍 **Everywhere else** | "a GLB for the web", "a USDZ for AR", "Unreal with colliders", "print it in mm" | `export.web` (three.js viewer page), `glb` (Draco compression), `usd`, `unreal_fbx`, `stl`, `threemf`, `heightmap`, `check.printable`, `mesh.set_size(unit="mm")` |
 | ✅ **Workflow** | "is this mobile-ready?", "fix and export this whole folder", "render it in the background" | `check.report` and `fix`, `check.asset_report`, `snap.viewport`, `sheet`, `diff`, `checkpoint`/`rollback`, `jobs.start`, saved `scripts`, `scripts.to_addon`, `batch` from the terminal, safety mode, plugins, several Blenders at once |
@@ -236,7 +241,8 @@ Two free local AI tools plug into Draco, both installed through
 - **Pixal3D** makes a textured 3D model from a picture: `draco.gen.use("assetfurnace")`, then
   `draco.gen.image_to_3d("dragon.png")`, then `draco.gen.to_asset(...)` for the phone-ready version. About 10 GB.
 - **SkinTokens** rigs anything that isn't a person (animals, monsters, tails, plants): `draco.rig.auto(obj)`.
-  About 5 GB.
+  For AI-made people, `draco.rig.auto(obj, humanoid=True)` adds Mixamo bone names, so the rig is a Unity
+  Humanoid and Draco's walk, run and idle clips work on it. About 5 GB.
 
 Draco works without them and never downloads them by itself. When a script needs one that isn't there, the
 error tells your AI to ask you first. To set them up yourself:
@@ -249,6 +255,49 @@ It shows what's installed, what's missing and how much it downloads, then asks b
 (`--only pixal3d` or `--only autorig` for one, `--yes` when you've already agreed). They need an NVIDIA, AMD or
 Apple Silicon GPU with 8 GB or more. The code is MIT; the model weights have their own licences, so check them
 before you sell what they make.
+
+## Free assets and addons
+
+Draco knows where the free stuff is, and fetches it inside the same script that uses it:
+
+```python
+hits = draco.assets.ambientcg_search("mossy rock")       # CC0, no key
+draco.assets.ambientcg(hits[0]["id"], "2K", obj=cliff)    # downloaded once, maps wired up
+draco.assets.add_folder("D:/Packs/Kenney_Nature")         # once for each pack you download
+draco.assets.local("tree large", target_size=4)           # found by name, imported, scaled
+draco.mat.from_photo("bark.jpg", obj=trunk)               # one photo to a tiling PBR material
+```
+
+| Source | Licence | How Draco gets it |
+|---|---|---|
+| Poly Haven | CC0 | `polyhaven_search` / `polyhaven`, no key |
+| ambientCG | CC0 | `ambientcg_search` / `ambientcg`, no key: 2,000+ scanned materials |
+| Poly Pizza | CC0 or CC-BY, per model | `polypizza_search` / `polypizza`, free key |
+| Sketchfab | Per model | `sketchfab_search` / `sketchfab`, free key |
+| Kenney, Quaternius, KayKit | CC0 | Download a pack once, `add_folder`, then `local_search` / `local` |
+| Megascans on Fab | Free Fab licence | Export from Fab, `add_folder`; heavy, so run `gen.to_asset` after |
+| Smithsonian Open Access | CC0 | Download, `add_folder` |
+
+`draco.assets.sources()` gives your AI the same list. Downloads go to `~/.draco-blender-mcp/assets/`, so a second
+call downloads nothing and saved files keep their textures. Texture sets get the OpenGL normal map Blender expects:
+ambientCG and Poly Haven also ship a DirectX one, which made bumps come out inverted. `from_photo` needs no AI: it
+cross-fades the edges so the photo tiles, evens out the light, and makes normal, roughness, AO and height maps
+from the picture's detail.
+
+**Addons, only with your yes.** Say what you're working on and `draco.addons.suggest("uv unwrap")` names the free
+addons that help, whether each is already on, and what Draco does instead without one. The list holds about 30
+addons from [#89](https://github.com/MirHamzaHasan/draco-blender-mcp/issues/89), each checked on
+extensions.blender.org for Blender 5.3.
+
+```python
+draco.addons.suggest("texture painting")    # Ucupaint and others: status and how to get each
+draco.addons.install("ucupaint")            # only describes it (version, licence, size) and asks
+draco.addons.install("ucupaint", yes=True)  # after you agree: download, SHA-256 check, install, turn on
+```
+
+Addons that come with Blender, such as Node Wrangler and Rigify, are just switched on. Addons that live elsewhere
+(Gaffer, BlenderGIS, BlenderKit) get a link to install by hand. Installs come only from extensions.blender.org and
+are refused in safety mode. Draco calls an addon when it's there and never copies its code.
 
 ## How it works
 
@@ -264,19 +313,19 @@ before you sell what they make.
 Skills are the base of how this works. The server carries a playbook for each kind of job; only the names sit in context,
 and your AI loads a full playbook, a few hundred tokens, when the task needs it. The playbook says which `draco` modules
 to use and how, so the AI reaches for `mat.atlas` instead of writing a bake by hand.
-Every one of the 20 modules is taught by at least one skill, and a test fails if any public helper is missing from them.
+Every one of the 21 modules is taught by at least one skill, and a test fails if any public helper is missing from them.
 
 | Skill | Covers | Modules it teaches |
 |---|---|---|
-| `code-mode` | One script per task, the Δ line, saved scripts, snapshots, bpy that works on every version | `scene`, `scripts`, `jobs`, `snap`, `ref` |
+| `code-mode` | One script per task, the Δ line, saved scripts, snapshots, bpy that works on every version, free addons that ask first | `scene`, `scripts`, `jobs`, `snap`, `ref`, `addons` |
 | `modeling` | Blockout, hard surface (panel lines, boolean cuts, bevels and weighted normals), modifiers, UVs, cleaning and remeshing downloaded meshes | `mesh`, `make`, `ref`, `check`, `export` |
-| `materials` | PBR values, procedural presets, toon shading, baking and atlases (AO, curvature, pre-lit lighting), trim sheets, decals, camera projection, the palette, Poly Haven sets | `mat`, `assets`, `snap`, `check` |
+| `materials` | PBR values, procedural presets, toon shading, baking and atlases (AO, curvature, pre-lit lighting), trim sheets, decals, camera projection, the palette, photo to material, Poly Haven and ambientCG sets | `mat`, `assets`, `snap`, `check` |
 | `unity-export` | Naming, LODs, colliders, lightmap UVs, one FBX per prefab, straight into a Unity project | `export`, `mesh`, `mat`, `physics`, `render`, `check` |
 | `level-design` | Player metrics, blockout, instant props, modular kits, Geometry Nodes scatter and buildings, floor plans, terrain, crowds, lighting, cameras | `make`, `nodes`, `scene`, `physics`, `rig`, `render` |
-| `assets` | Poly Haven, Sketchfab and Poly Pizza, licences, fixing scale after import | `assets`, `gen`, `mesh`, `check` |
+| `assets` | Poly Haven, ambientCG, Sketchfab and Poly Pizza, packs you downloaded, every free source and its licence, fixing scale after import | `assets`, `gen`, `mesh`, `check`, `rig` |
 | `mobile-optimization` | Triangle and texture budgets, draw calls, LODs, the check-fix loop | `check`, `mesh`, `mat`, `scene` |
 | `animation` | Keyframes on any Blender version, game clips and loops, mechanical rigs, export | `rig`, `clip`, `make`, `export` |
-| `characters` | A quick humanoid, Mixamo-named skeleton and skinning, the clip library, mocap, faces and lip sync, hair cards, Unity Humanoid | `rig`, `face`, `shape`, `make`, `snap` |
+| `characters` | A quick humanoid, Mixamo-named skeleton and skinning, the clip library, mocap, faces and lip sync, hair cards, Unity Humanoid (AI-rigged people too) | `rig`, `face`, `shape`, `make`, `snap` |
 | `rendering` | Icons, store shots, sprite sheets, turntables and videos, cutscene cameras, VFX flipbooks, background render jobs | `render`, `camera`, `jobs`, `export` |
 
 A small knowledge graph is built from the source every time the server starts: which skills use
@@ -299,7 +348,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()`, `crowd(rig, 500)` animated crowds from shared instances, `from_unity(project)` reads a Unity scene layout back (pair with `draco.export.unity_layout`), `snap(objs, grid=2)`, `relations()` (rests on, overlaps, inside, floating), `measure(unit="mm")` (size, area, volume), `checkpoint(name)`/`rollback(name)` save points (also `draco.checkpoint`) |
 | `draco.nodes` | Geometry Nodes as live modifiers: `scatter(ground, collection, density)` thousands of instances, `building(width, depth, floors)` with recessed windows, `set_input(mod, name, value)`; Blender 5.0+ |
 | `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `set_size(obj, x, y, z, unit="mm")`, `hollow(obj, wall=2)`, `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()`, `repair(inner_shells=)`, `remesh(target_faces)` (quads), `unwrap()` with matched `texel_density()`, `scan_cleanup()` for photogrammetry, `fracture(obj, pieces)` Voronoi chunks, hard surface: `panels()`, `cut(obj, cutter)`, `hard_surface()` |
-| `draco.mat` | `pbr()`, `bake_detail(high, low)` normal/AO/colour, `vertex_ao(objs)` AO and gradient in vertex colours (no textures), `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()`, `save_to_library()` / `from_library()` a material library for every project (Asset Browser ready), `toon(objs)` cel shading and inverted-hull outlines that show in Unity, `trim_sheet(objs)` one strip texture for a kit, `decal(obj, png, point)`, `project(obj, photo, camera)` camera projection baked to a texture, `bake`/`atlas` maps `ao`, `curvature` and `lighting` (pre-lit, unlit in Unity) |
+| `draco.mat` | `pbr()`, `from_photo(photo)` one photo to a seamless tiling PBR material (normal, roughness, AO, height; no AI), `bake_detail(high, low)` normal/AO/colour, `vertex_ao(objs)` AO and gradient in vertex colours (no textures), `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()`, `save_to_library()` / `from_library()` a material library for every project (Asset Browser ready), `toon(objs)` cel shading and inverted-hull outlines that show in Unity, `trim_sheet(objs)` one strip texture for a kit, `decal(obj, png, point)`, `project(obj, photo, camera)` camera projection baked to a texture, `bake`/`atlas` maps `ao`, `curvature` and `lighting` (pre-lit, unlit in Unity) |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can; `asset_report(path)` per-asset tris, draw calls and texture memory as HTML or CSV; `printable(obj)` watertight, thin walls, overhangs |
 | `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=, meshopt=, ktx2=)`, `web(folder)` (Draco GLB plus a three.js viewer page), `usd(path)` (USD, or USDZ for AR Quick Look), `unreal_fbx()` (cm, `UCX_` colliders), `threemf()` / `stl()` for printing in mm, `heightmap(obj, "h.raw")` 16-bit terrain heightmaps |
 | `draco.snap` | `viewport(384, angle=(yaw, pitch))` attaches a framed JPEG without gizmos; `sheet()` four views in one image; `compare()` reference and model side by side |
@@ -312,9 +361,10 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.clip` | `simplify()`, `loop_check(fix=)`, `trim()`, `event()` for Unity animation events |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed; `sweep(path, "road")` roads, pipes, cables and rails along a path with UVs that follow the length; `logo(svg | text= | image=)` extruded logos and text, PNGs traced; `terrain()` eroded noise landscapes; `chart(csv)` animated 3D bar charts; `molecule(pdb)` and `surface("sin(x)*cos(y)")` for science and maths; `osm(file)` city blocks from OpenStreetMap; `kit(grid=2)` modular walls, floors, posts; `building(rooms, furnish=True)` a floor plan to walls, doors, windows and furniture; `flag()` a waving flag baked to bones that loops in Unity; `hair_cards(obj)` hair, fur and grass as alpha cards |
-| `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `auto()` AI rig for creatures and anything else (SkinTokens), `walk()`, `idle()`, `apply_action()` for Mixamo retargeting, `mocap()` from video |
+| `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `auto()` AI rig for creatures and anything else (SkinTokens; `humanoid=True` makes AI-made people Unity Humanoids), `walk()`, `idle()`, `apply_action()` for Mixamo retargeting, `mocap()` from video |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()`; `to_addon(name)` makes it an installable add-on with a panel |
-| `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
+| `draco.assets` | Poly Haven and ambientCG (CC0, no key), Sketchfab and Poly Pizza (free keys): search and import; `add_folder()` / `local_search()` / `local()` for packs you downloaded (Kenney, Quaternius, KayKit, Megascans); `sources()` every free source with its licence |
+| `draco.addons` | `suggest(task)` free Blender addons that would help, whether each is on and what Draco already does instead; `install(id, yes=True)` from extensions.blender.org only after the user agrees (hash-checked, off in safety mode); `enable()`, `find()`, `installed()` |
 
 ```python
 # one execute: a prop goes mobile-ready and lands in Unity
@@ -338,8 +388,8 @@ print(draco.export.unity_fbx("/path/to/UnityProject/Assets/Models/Crate.fbx"))
 | Everything the model reads | ~83,800 | ~5,950 |
 
 The call sequences are scripted, so a real session can take more or fewer calls on either side. Tokens are counted as characters ÷ 4.
-Measured on 0.4. The always-loaded instructions list every helper, so they grow with each release: on 1.0 the two tools
-plus the instructions come to ~1,110 tokens (~400 for the tools, ~710 for the instructions), still under a fifth of upstream's.
+Measured on 0.4. The always-loaded instructions list every helper, so they grow with each release: now the two tools
+plus the instructions come to ~1,150 tokens (~400 for the tools, ~750 for the instructions), still under a fifth of upstream's.
 
 Want your own numbers? The server logs the size of every call, and `uvx draco-blender-mcp stats` sums them up. Nothing leaves your machine; set `DRACO_MCP_NO_STATS=1` to turn the log off.
 
@@ -435,7 +485,7 @@ The house itself lives in `bench/house.py`.
 
 | Check | Where | Result |
 |---|---|---|
-| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 124 tests pass |
+| Helpers, error lines, output cap, timeout, `sys.exit` guard | Blender 5.3 (`bpy` wheel), `pytest` | 151 tests pass |
 | Full round trip: MCP tool → socket → addon → Blender → back, and reconnecting after a Blender restart | Blender 5.3, `tests/test_e2e_socket.py` | Pass |
 | Crate prompt from Claude desktop | Blender 5.2.1 on macOS (Apple Silicon) | One `execute`: 60 tris, check clean, FBX exported, snapshot on the first try |
 | v0.2 live: crate grid, collider, lightmap UV, check, 6 Unity prefabs, snapshot | Blender 5.2.1 on macOS, Claude desktop | One `execute`; JPEG snapshot without gizmos; Δ line correct. Found 3 small bugs, fixed in 0.2.1 and confirmed live |
@@ -452,10 +502,22 @@ The house itself lives in `bench/house.py`.
 | 1.0 Unity import script: pre-lit, cutout cards, ASTC | Unity 6000.3 batch mode, Android, iOS and macOS targets | `*_Prelit` imports Unlit with the baked shadow, `*_Cards` Standard Cutout, ASTC 6x6/4x4 on Android and iOS, DXT on macOS |
 | Geometry Nodes scatter and building | Blender 5.0.1 and 5.2.1 | Same results on both; instances realized and materials intact through FBX and glTF |
 | Skills and graph: every helper reachable from a skill, playbooks load, related hints | `tests/test_search.py` | Pass; 9 skills, 62 helpers, 140 links |
+| Free assets, addon advisor, photo materials, humanoid auto-rig | Blender 5.3.1 (`bpy`) on Windows 11, `tests/test_v13_bpy.py`; ambientCG and extensions.blender.org live | ambientCG's Wood099 downloaded and wired with the OpenGL normal; UniV 4.0.0 installed into a throwaway Blender profile only after `yes=True`, SHA-256 checked; a photo tiles with its seam no stronger than any two neighbouring pixels; the humanoid auto-rig walks (tested with stand-in rigger scripts) |
 
 Windows: the full suite runs on Windows 11 with Blender 5.3 (`bpy` 5.3.1), and the addon was installed and used live in Blender 5.3.0 from Claude Code.
-Not tested yet: Linux desktops, Blender 3.x and 4.x, a real Mixamo download (tested with our own FBX walk), and the Sketchfab and Poly Pizza downloads (they need API keys).
+Not tested yet: Linux desktops, Blender 3.x and 4.x, a real Mixamo download (tested with our own FBX walk), the Sketchfab and Poly Pizza downloads (they need API keys), and `rig.auto(humanoid=True)` on a real SkinTokens run.
 Release history is in [CHANGELOG.md](CHANGELOG.md).
+
+## What's next
+
+The full list, in order, is in [ROADMAP.md](ROADMAP.md). First up, all aimed at small studios shipping mobile
+games in Unity:
+
+1. **Picture folder to asset pack.** Every picture in a folder goes through Pixal3D overnight and lands in Unity
+   game-ready, with a report of what failed.
+2. **Live link to Unity.** Save in Blender and the changed assets re-export into the Unity project by themselves.
+3. **Unity import check.** Unity reports what it actually imported, and Draco fixes what doesn't match.
+4. **Ready-made moves for AI rigs.** Quaternius' free animation library (130+ clips) on `rig.auto` characters.
 
 ## Settings
 
@@ -464,12 +526,14 @@ Release history is in [CHANGELOG.md](CHANGELOG.md).
 | Host and port | `localhost:9876` | Port in the Draco MCP tab; `--host`/`--port` or `BLENDER_HOST`/`BLENDER_PORT` for the server |
 | Remote connections | Off | Add-on preferences. Only on a trusted network: scripts run without a password |
 | Asset library keys | None | Draco MCP tab or add-on preferences |
+| Asset pack folders | None | `draco.assets.add_folder(path)` (saved in `~/.draco-blender-mcp/asset_folders.json`) or `DRACO_ASSET_DIRS` |
 | Safety mode | Off | Add-on preferences > Safety. Scripts may write only inside the write folders (`;`-separated) plus temp and `~/.draco-blender-mcp`; other writes, deletes, external programs and background jobs are refused with the reason. Guard rails against accidents, not a sandbox for untrusted code |
 
 ## Privacy
 
-No telemetry, no account, no paid tier. Nothing leaves your machine except the asset-library downloads your scripts ask for,
-and the AI engines if you agree to `setup-ai` (which turns AssetFurnace's anonymous install counts off).
+No telemetry, no account, no paid tier. Nothing leaves your machine except the asset downloads your scripts ask for,
+the extensions.blender.org lookups when your AI searches for or installs an addon, and the AI engines if you agree
+to `setup-ai` (which turns AssetFurnace's anonymous install counts off).
 
 ## Contributing
 
@@ -481,6 +545,7 @@ uv run pytest   # runs the helpers in real Blender and a full socket round trip
 
 New helpers live in `src/draco_blender_mcp/addon/draco_blender/draco/`. `search` indexes the first line of each docstring, so keep it short and specific.
 Something niche? Ship it as a plugin instead ([plugins/README.md](plugins/README.md)).
+What's planned next, in order: [ROADMAP.md](ROADMAP.md).
 
 **Licences.** This repo is MIT. Don't copy code from MCP for Blender 2.4.0 or later (GPL-3.0 since 2.4.0; Draco forked
 2.3.4, the last MIT release) or from GPL addons. To use an addon, call its operators when it is installed and say what

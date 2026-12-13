@@ -78,7 +78,13 @@ draco.rig.auto(obj)` sends the mesh to SkinTokens, an AI rigger (MIT; installed 
 set `SKINTOKENS_HOME`). It runs in the background, about a minute or two; the result lands by itself as
 `RIG_<name>` with the mesh skinned to it in 'Rigged', and the original is hidden. Unity imports it as Generic.
 Bone names are SkinTokens' own, so animate with keyframes, or `draco.rig.spring(rig, bones)` for tails and ears.
-For people use `rig.humanoid`: Mixamo names, Unity Humanoid and Draco's walk/run clips. If SkinTokens isn't set
+
+AI-made people (a Pixal3D character, a scan): `draco.rig.auto(obj, humanoid=True)`. After SkinTokens, AssetFurnace's
+mapper finds the body by the skeleton's shape and Draco gives it Mixamo names, a HeadTop_End bone and the arm pose,
+so it lands as `SK_<name>`: Unity Humanoid, and `walk`, `run`, `jump`, `idle`, `attack` and `apply_action` work on
+it. Hair, capes and gear keep their own bones. If no full body is found it lands as Generic and says what was
+missing. The model must face -Y, like every Draco character. For simple stylised people `rig.humanoid` is still
+quicker and needs no AI. If SkinTokens isn't set
 up, ask the user before running `draco-blender-mcp setup-ai --only autorig --yes` (about 5 GB); never unasked.
 
 Cars: `draco.rig.vehicle(car)` finds the wheels (round parts touching the ground, car facing -Y) and makes

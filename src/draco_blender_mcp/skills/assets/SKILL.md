@@ -1,6 +1,6 @@
 ---
 name: assets
-description: Finding and importing free assets - Poly Haven (CC0), Sketchfab and Poly Pizza - then fixing scale, orientation and ground contact after import.
+description: Finding and importing free assets - Poly Haven and ambientCG (CC0), Sketchfab, Poly Pizza, and packs downloaded by hand (Kenney, Quaternius, KayKit, Megascans) - then fixing scale, orientation and ground contact after import.
 ---
 
 # Assets
@@ -12,9 +12,22 @@ description: Finding and importing free assets - Poly Haven (CC0), Sketchfab and
 | HDRIs, PBR textures, realistic props (CC0) | `draco.assets.polyhaven_search(query, "models"/"textures"/"hdris")` | No |
 | Specific real-world objects | `draco.assets.sketchfab_search(query)` | Free key |
 | Stylised low-poly props, great for mobile | `draco.assets.polypizza_search(query)` | Free key |
+| Scanned PBR materials (ground, bark, metal, fabric), CC0 | `draco.assets.ambientcg_search(query)` | No |
+| Whole packs: Kenney, Quaternius, KayKit, Megascans | `draco.assets.local_search(query)` after `add_folder` | No |
 
-Libraries must be ticked in the Draco MCP sidebar; keys go there too. Search results are trimmed
-to id, name, licence and size or tri count.
+Poly Haven, Sketchfab and Poly Pizza must be ticked in the Draco MCP sidebar; keys go there too. Search results
+are trimmed to id, name, licence and size or tri count. `draco.assets.sources()` lists every free source with its
+licence and how Draco gets it.
+
+ambientCG: `draco.assets.ambientcg("Rock064", "1K", obj=cliff)` downloads the maps once into
+`~/.draco-blender-mcp/assets/ambientcg` (a saved .blend keeps finding them) and wires colour, OpenGL normal and
+roughness. 1K is plenty for phones; 2K for hero props.
+
+Packs without an API (Kenney, Quaternius, KayKit, a Megascans export): the user downloads and unzips a pack once,
+then `draco.assets.add_folder(path)` remembers the folder. `local_search("tree large")` finds models by file and
+folder name (one hit per model, the .glb preferred over .fbx/.obj), and `draco.assets.local(path, target_size=2)` imports one
+into 'Assets'. `local_search("")` lists the packs and `draco.assets.folders()` the folders. Quaternius' Universal Animation Library clips go onto Draco
+rigs with `draco.rig.apply_action`.
 
 Import: `draco.assets.polyhaven(id, "models", "1k")`, `draco.assets.sketchfab(uid, target_size=1.0)`,
 `draco.assets.polypizza(id, target_size=1.0)` (the last two scale the model to `target_size` metres).
@@ -57,7 +70,7 @@ optionally exports the Unity FBX. The dense original stays hidden for re-baking.
 
 ## Licences
 
-Poly Haven is CC0. Sketchfab and Poly Pizza vary: CC-BY needs credit in your game, some are
+Poly Haven, ambientCG, Kenney, Quaternius and KayKit are CC0. Megascans uses Fab's own licence. Sketchfab and Poly Pizza vary: CC-BY needs credit in your game, some are
 non-commercial. Check the licence field before shipping a model in a paid game.
 
 ## After every import

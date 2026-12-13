@@ -286,10 +286,10 @@ def _skintokens():
     return home, py
 
 
-def auto(obj, name=None, clean=True):
-    """AI auto-rig for anything that isn't a person (animals, creatures, tails, tentacles, plants, props) with
-    SkinTokens (MIT): a background job, the rigged copy lands as RIG_<name> in 'Rigged' and the original is hidden.
-    Unity imports it as Generic. People: rig.humanoid (Unity Humanoid, Draco's walk/run clips)."""
+def auto(obj, name=None, clean=True, humanoid=False):
+    """AI auto-rig with SkinTokens (MIT), as a background job: creatures, tails, plants land as RIG_<name> (Unity
+    Generic); humanoid=True also names a person's bones (AssetFurnace's mapper) so it lands as SK_<name> with Mixamo
+    names: Unity Humanoid, and draco.rig.walk/run/idle work on it. The original is hidden."""
     import os
     import tempfile
 
@@ -316,8 +316,74 @@ def auto(obj, name=None, clean=True):
     tidy = os.path.join(gen._AF, "scripts", "clean_skin_weights.py")  # AssetFurnace's: stray weights to far bones
     if clean and os.path.isfile(tidy):
         steps.append({"command": [py, tidy, "--in", "{out}", "--out", "{out}"], "cwd": gen._AF})
+    if humanoid:  # AssetFurnace's mapper finds the body by the tree's shape and writes Unity Humanoid names
+        names = os.path.join(gen._AF, "scripts", "name_bones.py")
+        if not (os.path.isfile(names) and os.path.isfile(gen._AF_PY)):
+            raise FileNotFoundError("The humanoid bone mapper " + gen.SETUP.format(
+                what=f"AssetFurnace's {names}", gb=5, part="autorig"))
+        steps.append({"command": [gen._AF_PY, names, "{out}", "{out}", "--preset", "unity"], "cwd": gen._AF,
+                      "optional": True})
     return gen._start(f"rig_{label}", label, {"kind": "command", "steps": steps, "ext": "glb"}, {"source": source},
-                      folder=folder, land_as={"rig": obj.name})
+                      folder=folder, land_as={"rig": obj.name, "humanoid": bool(humanoid)})
+
+
+# Unity Humanoid names (what AssetFurnace's name_bones writes) -> Mixamo names, Draco's humanoid convention
+_UNITY_TO_MIXAMO = {"Hips": "Hips", "Spine": "Spine", "Chest": "Spine1", "UpperChest": "Spine2", "Neck": "Neck",
+                    "Head": "Head"}
+for _sd in ("Left", "Right"):
+    _UNITY_TO_MIXAMO.update({f"{_sd}Shoulder": f"{_sd}Shoulder", f"{_sd}UpperArm": f"{_sd}Arm",
+                             f"{_sd}LowerArm": f"{_sd}ForeArm", f"{_sd}Hand": f"{_sd}Hand",
+                             f"{_sd}UpperLeg": f"{_sd}UpLeg", f"{_sd}LowerLeg": f"{_sd}Leg",
+                             f"{_sd}Foot": f"{_sd}Foot", f"{_sd}Toes": f"{_sd}ToeBase"})
+    for _u, _m in (("Thumb", "Thumb"), ("Index", "Index"), ("Middle", "Middle"), ("Ring", "Ring"), ("Little", "Pinky")):
+        for _i, _ph in enumerate(("Proximal", "Intermediate", "Distal")):
+            _UNITY_TO_MIXAMO[f"{_sd}{_u}{_ph}"] = f"{_sd}Hand{_m}{_i + 1}"
+_NEEDED = ("Hips", "Spine", "Head", *(f"{s}{b}" for s in ("Left", "Right")
+                                      for b in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot")))
+
+
+def _as_humanoid(rig, meshes):
+    """Turn an auto-rig with Unity Humanoid names into a Draco humanoid: Mixamo names, a HeadTop_End bone, and the arm
+    pose the clips need. Returns (True, note), or (False, why) when the body bones aren't all there (it stays Generic)."""
+    bones = rig.data.bones
+    missing = [b for b in _NEEDED if b not in bones]
+    if missing:
+        return False, f"no full humanoid body found (missing {', '.join(missing[:4])}{' ...' if len(missing) > 4 else ''})"
+    renamed = 0
+    for unity, mixamo in _UNITY_TO_MIXAMO.items():
+        b = bones.get(unity)
+        if b is not None:
+            b.name = P + mixamo  # Blender renames the meshes' vertex groups with it
+            renamed += 1
+    inv = rig.matrix_world.inverted()
+    pts = [inv @ (o.matrix_world @ v.co) for o in meshes for v in o.data.vertices]
+    top = max((p.z for p in pts), default=0.0)
+    bpy.context.view_layer.objects.active = rig
+    with quiet():
+        bpy.ops.object.mode_set(mode="EDIT")
+        eb = rig.data.edit_bones
+        head = eb[P + "Head"]
+        if P + "HeadTop_End" not in eb:
+            end = eb.new(P + "HeadTop_End")
+            end.head = head.tail.copy()
+            end.tail = head.tail.copy()
+            end.tail.z = max(top, head.tail.z + 0.02)
+            if (end.tail - end.head).length < 1e-3:
+                end.tail.z += 0.05
+            end.parent = head
+            end.use_deform = False
+        bpy.ops.object.mode_set(mode="OBJECT")
+    a, t = bones[P + "LeftArm"].head_local, bones[P + "LeftHand"].head_local
+    drop = math.degrees(math.atan2(a.z - t.z, abs(t.x - a.x) + 1e-6))
+    rig["draco_tpose"] = drop < 60
+    rig["draco_arm_drop"] = drop if drop < 60 else 0.0
+    toes = [bones.get(P + f"{s}ToeBase") for s in ("Left", "Right")]
+    feet = [(bones[P + f"{s}Foot"].head_local, tb.head_local) for s, tb in zip(("Left", "Right"), toes) if tb]
+    facing = ""
+    if feet and sum((t - f).y for f, t in feet) > 0:
+        facing = "; it faces +Y but the clips walk towards -Y: turn the model 180 degrees before rig.auto"
+    pose = f"{'T' if drop < 30 else 'A'}-pose" if drop < 60 else "arms down"
+    return True, f"Mixamo names on {renamed} bones, {pose}{facing}"
 
 
 def _slot_for(ad, act):

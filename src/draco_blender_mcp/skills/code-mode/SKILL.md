@@ -74,6 +74,15 @@ preferences. Write inside one of the allowed folders the error lists (temp and `
 are), or ask the user to add a folder. Don't try to get round it. Background jobs and external programs don't run
 in safety mode.
 
+## Free addons
+
+Draco never needs an addon, but some make a job better (UV packing, texture layers, weight painting, retopology).
+When one would help, `draco.addons.suggest("the task")` names them, whether each is on, and what Draco already
+does instead. Tell the user and ask; don't install on your own. Bundled ones (Node Wrangler, Rigify) just need
+`draco.addons.enable(id)`. For the rest, only after the user says yes: `draco.addons.install(id, yes=True)` installs
+from extensions.blender.org (hash-checked) and turns it on. `draco.addons.find("words")` searches that site;
+`draco.addons.installed()` lists what's on and `draco.addons.has(id)` checks one. Addons hosted elsewhere get a link for the user to install by hand.
+
 ## Several Blenders
 
 Open another Blender, set a different port in its Draco MCP sidebar and click Connect, then
