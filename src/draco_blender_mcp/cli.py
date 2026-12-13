@@ -185,3 +185,87 @@ def batch(recipe, folder, out=None, blender=None):
         yield f"done: {ok} ok, {failed} failed in {time.time() - t0:.1f}s"
         if failed:
             raise SystemExit(1)
+
+
+# Optional AI engines: Pixal3D (picture to 3D) and SkinTokens (auto-rig), both installed by AssetFurnace
+# (github.com/Bingeljell/image-to-3dlab, Apache-2.0). Nothing is downloaded without a yes from the user.
+AF_REPO_RAW = "https://raw.githubusercontent.com/Bingeljell/image-to-3dlab/main"
+AI_PARTS = {  # name: (what it is, disk space measured on a Windows install)
+    "app": ("AssetFurnace itself (Python and the scripts Draco runs)", 0.5),
+    "pixal3d": ("Pixal3D: picture to textured 3D model, for draco.gen.use('assetfurnace')", 9.4),
+    "autorig": ("SkinTokens: AI auto-rig for creatures and props, for draco.rig.auto()", 4.5),
+}
+
+
+def _af_home():
+    return Path(os.environ.get("ASSETFURNACE_HOME") or Path.home() / "image-to-3dlab")
+
+
+def _venv_python(root):
+    return root / ".venv" / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
+
+
+def ai_status(home=None):
+    """Which optional AI engines are set up: {'app': bool, 'pixal3d': bool, 'autorig': bool}."""
+    home = Path(home or _af_home())
+    build = home / "vendor" / "pixal3d-cpp" / "build"
+    models = home / "vendor" / "pixal3d-cpp" / "models"
+    skin = Path(os.environ.get("SKINTOKENS_HOME") or home / "vendor" / "SkinTokens")
+    return {
+        "app": _venv_python(home).is_file() and (home / "scripts" / "pixal3d_generate.py").is_file(),
+        "pixal3d": any(build.glob("trellis-cli*")) and models.is_dir() and any(models.iterdir()),
+        "autorig": _venv_python(skin).is_file() and (skin / "demo.py").is_file(),
+    }
+
+
+def setup_ai(only=None, yes=False, home=None, ask=input, run=None, say=print, interactive=None):
+    """Set up Pixal3D and/or the auto-rig after asking. Returns True when everything asked for is ready."""
+    import subprocess
+    import sys
+
+    run = run or subprocess.run
+    home = Path(home or _af_home())
+    want = ["pixal3d", "autorig"] if only in (None, "all") else [only]
+    status = ai_status(home)
+    say(f"AssetFurnace folder: {home}")
+    for part in ["app", *want]:
+        say(f"  {'ready      ' if status[part] else 'not set up '} {AI_PARTS[part][0]}")
+    todo = [p for p in want if not status[p]]
+    if not todo:
+        say("Everything is set up.")
+        return True
+    steps = (["app"] if not status["app"] else []) + todo
+    size = sum(AI_PARTS[p][1] for p in steps)
+    say(f"Setting up {', '.join(steps)} downloads code and model weights, about {size:.1f} GB on disk, and needs an "
+        "NVIDIA, AMD or Apple Silicon GPU to run (8 GB of graphics memory or more).")
+    say("Pixal3D's and SkinTokens' code is MIT; the model weights come under their own licences, so check them "
+        "before you sell what they make. AssetFurnace's anonymous install counts stay off (DO_NOT_TRACK=1).")
+    if not yes:
+        interactive = sys.stdin.isatty() if interactive is None else interactive
+        if not interactive:
+            say("Nothing downloaded: nobody here to answer. Ask the user, then run this again with --yes.")
+            return False
+        try:
+            answer = ask("Set these up now? [y/N] ")
+        except EOFError:  # Windows reports NUL as a terminal; no answer is a no
+            answer = ""
+        if answer.strip().lower() not in ("y", "yes"):
+            say("Nothing downloaded.")
+            return False
+    env = {**os.environ, "I3D_YES": "1", "DO_NOT_TRACK": "1", "I3D_NO_USAGE": "1", "I3D_DIR": str(home)}
+    if not status["app"]:
+        say("Installing AssetFurnace...")
+        if platform.system() == "Windows":
+            cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", f"irm {AF_REPO_RAW}/install.ps1 | iex"]
+        else:
+            cmd = ["bash", "-c", f"curl -fsSL {AF_REPO_RAW}/install.sh | bash"]
+        run(cmd, env=env, check=True)
+    py = str(_venv_python(home))
+    for part in todo:
+        script = {"pixal3d": "bootstrap_pixal3d.py", "autorig": "bootstrap_autorig.py"}[part]
+        say(f"Setting up {part}...")
+        run([py, str(home / "scripts" / script), "--yes"], cwd=str(home), env=env, check=True)
+    status = ai_status(home)
+    missing = [p for p in want if not status[p]]
+    say("Done: " + ("everything is set up." if not missing else f"still missing {', '.join(missing)}; see the output above."))
+    return not missing

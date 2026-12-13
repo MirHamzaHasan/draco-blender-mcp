@@ -228,6 +228,28 @@ Every `.fbx .obj .glb .gltf .stl .ply .blend` under the folder opens on an empty
 mobile budget, unwraps if needed and writes a Unity FBX. One line per file; the exit code is 1 if any failed, so it
 works in CI. 100 FBX files take about 6 s.
 
+## Optional AI engines: picture to 3D, auto-rig
+
+Two free local AI tools plug into Draco, both installed through
+[AssetFurnace](https://github.com/Bingeljell/image-to-3dlab):
+
+- **Pixal3D** makes a textured 3D model from a picture: `draco.gen.use("assetfurnace")`, then
+  `draco.gen.image_to_3d("dragon.png")`, then `draco.gen.to_asset(...)` for the phone-ready version. About 10 GB.
+- **SkinTokens** rigs anything that isn't a person (animals, monsters, tails, plants): `draco.rig.auto(obj)`.
+  About 5 GB.
+
+Draco works without them and never downloads them by itself. When a script needs one that isn't there, the
+error tells your AI to ask you first. To set them up yourself:
+
+```bash
+uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp draco-blender-mcp setup-ai
+```
+
+It shows what's installed, what's missing and how much it downloads, then asks before anything starts
+(`--only pixal3d` or `--only autorig` for one, `--yes` when you've already agreed). They need an NVIDIA, AMD or
+Apple Silicon GPU with 8 GB or more. The code is MIT; the model weights have their own licences, so check them
+before you sell what they make.
+
 ## How it works
 
 <p align="center"><img src="assets/flow.svg" alt="Your AI calls search, then sends one script with execute; Blender runs it and returns a one-line summary" width="100%"></p>
@@ -276,7 +298,7 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.physics` | `drop(objs)` rigid-body falls baked to keyframes, `rigidbody(objs, mass)` live physics in Unity (Rigidbody + convex collider on import) |
 | `draco.scene` | `summary()`, `stats()`, `objects()`, `tris()`, `clear()`, `collection()`, `move_to()`, `grid()`, `scatter()`, `crowd(rig, 500)` animated crowds from shared instances, `from_unity(project)` reads a Unity scene layout back (pair with `draco.export.unity_layout`), `snap(objs, grid=2)`, `relations()` (rests on, overlaps, inside, floating), `measure(unit="mm")` (size, area, volume), `checkpoint(name)`/`rollback(name)` save points (also `draco.checkpoint`) |
 | `draco.nodes` | Geometry Nodes as live modifiers: `scatter(ground, collection, density)` thousands of instances, `building(width, depth, floors)` with recessed windows, `set_input(mod, name, value)`; Blender 5.0+ |
-| `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `set_size(obj, x, y, z, unit="mm")`, `hollow(obj, wall=2)`, `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()`, `repair()`, `remesh(target_faces)` (quads), `unwrap()` with matched `texel_density()`, `scan_cleanup()` for photogrammetry, `fracture(obj, pieces)` Voronoi chunks, hard surface: `panels()`, `cut(obj, cutter)`, `hard_surface()` |
+| `draco.mesh` | `cleanup()`, `decimate(target_tris=)`, `lod()` with Unity `_LOD0` naming, `collider()` (box or convex, `UCX_` for Unreal), `set_size(obj, x, y, z, unit="mm")`, `hollow(obj, wall=2)`, `lightmap_uv()`, `apply_transforms()`, `triangulate()`, `origin_to_bottom()`, `repair(inner_shells=)`, `remesh(target_faces)` (quads), `unwrap()` with matched `texel_density()`, `scan_cleanup()` for photogrammetry, `fracture(obj, pieces)` Voronoi chunks, hard surface: `panels()`, `cut(obj, cutter)`, `hard_surface()` |
 | `draco.mat` | `pbr()`, `bake_detail(high, low)` normal/AO/colour, `vertex_ao(objs)` AO and gradient in vertex colours (no textures), `preset()` (procedural brick, roof tiles, wood, plaster, stone, grass, metal, glass), `bake()`, `atlas()`, `palette()`, `paint()`, `to_palette()`, `assign()`, `image_texture()`, `from_folder()`, `count()`, `save_to_library()` / `from_library()` a material library for every project (Asset Browser ready), `toon(objs)` cel shading and inverted-hull outlines that show in Unity, `trim_sheet(objs)` one strip texture for a kit, `decal(obj, png, point)`, `project(obj, photo, camera)` camera projection baked to a texture, `bake`/`atlas` maps `ao`, `curvature` and `lighting` (pre-lit, unlit in Unity) |
 | `draco.check` | `report()` flags tri budget, missing UVs, n-gons, unapplied transforms and extra materials; `fix()` repairs what it safely can; `asset_report(path)` per-asset tris, draw calls and texture memory as HTML or CSV; `printable(obj)` watertight, thin walls, overhangs |
 | `draco.export` | `to_unity(project)` straight into a Unity project, `unity_setup()`, `unity_fbx()`, `unity_prefab_set()` (one FBX per mesh at the origin, LODs and collider together, linked copies skipped), `each_unity_fbx()`, `glb(draco_compression=, meshopt=, ktx2=)`, `web(folder)` (Draco GLB plus a three.js viewer page), `usd(path)` (USD, or USDZ for AR Quick Look), `unreal_fbx()` (cm, `UCX_` colliders), `threemf()` / `stl()` for printing in mm, `heightmap(obj, "h.raw")` 16-bit terrain heightmaps |
@@ -284,13 +306,13 @@ Every script gets a `draco` module made for mobile game assets, with Unity as th
 | `draco.ref` | `load(path, view=)` reference photos or line sketches at real size, `score()` outline match as a number, `fit()` lattice fit of proportions to the references |
 | `draco.render` | `icon()`, `product()` on white with a soft shadow, `icon_variants(n=10)` for store icon A/B tests, `store_shots()`, `sprite_sheet()` (plus `pixelate()` for pixel art), `turntable()` (MP4) with a ready studio light setup, `video()` the scene's cameras to MP4 (`aspect="9:16"` for vertical clips), `flipbook(kind="fire")` Mantaflow fire, smoke and explosion sprite sheets (a ready Unity particle prefab with `unity_setup`), `glow(png)` bloom that keeps transparency, `panorama()` 360 equirectangular |
 | `draco.camera` | `sequence(shots)` cutscene cameras: dolly, push, orbit, rise, static, shake, cut on markers, timed by seconds or a line of dialogue; `storyboard(shots)` previz: named blockouts plus a camera per shot |
-| `draco.gen` | `image_to_3d(image, views=)` with any free local generator (Hunyuan3D preset) as a background job; `to_asset()` makes a game asset of the result in one call |
+| `draco.gen` | `image_to_3d(image, views=)` with any free local generator (Hunyuan3D and AssetFurnace presets) as a background job; `to_asset()` makes a game asset of the result in one call |
 | `draco.jobs` | `start(code)` long work in a background Blender: `status()` with progress (render samples and frames), `result()`, `cancel()` |
 | `draco.face` | `setup()` eyes and mouth with blendshapes, `blink()`, `look_at()`, `expression()`, `lipsync(wav)` |
 | `draco.clip` | `simplify()`, `loop_check(fix=)`, `trim()`, `event()` for Unity animation events |
 | `draco.shape` | `slider()`, `damage()`, `key()`, `drive()`: shape keys that export as Unity blendshapes |
 | `draco.make` | `house()`, `tree()`, `rock()`, `crate()`, `fence()`, `vehicle()`, `character()`, `pack()`: low-poly palette props from a seed; `sweep(path, "road")` roads, pipes, cables and rails along a path with UVs that follow the length; `logo(svg | text= | image=)` extruded logos and text, PNGs traced; `terrain()` eroded noise landscapes; `chart(csv)` animated 3D bar charts; `molecule(pdb)` and `surface("sin(x)*cos(y)")` for science and maths; `osm(file)` city blocks from OpenStreetMap; `kit(grid=2)` modular walls, floors, posts; `building(rooms, furnish=True)` a floor plan to walls, doors, windows and furniture; `flag()` a waving flag baked to bones that loops in Unity; `hair_cards(obj)` hair, fur and grass as alpha cards |
-| `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `walk()`, `idle()`, `apply_action()` for Mixamo retargeting, `mocap()` from video |
+| `draco.rig` | `humanoid()` Mixamo-named skeleton and skinning, `auto()` AI rig for creatures and anything else (SkinTokens), `walk()`, `idle()`, `apply_action()` for Mixamo retargeting, `mocap()` from video |
 | `draco.scripts` | `save(name, code)` once, then `run(name, **kwargs)` on later turns without resending the code; `list()`, `delete()`; `to_addon(name)` makes it an installable add-on with a panel |
 | `draco.assets` | Poly Haven (no key), Sketchfab and Poly Pizza (free keys): search and import |
 
@@ -446,7 +468,8 @@ Release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Privacy
 
-No telemetry, no account, no paid tier. Nothing leaves your machine except the asset-library downloads your scripts ask for.
+No telemetry, no account, no paid tier. Nothing leaves your machine except the asset-library downloads your scripts ask for,
+and the AI engines if you agree to `setup-ai` (which turns AssetFurnace's anonymous install counts off).
 
 ## Contributing
 

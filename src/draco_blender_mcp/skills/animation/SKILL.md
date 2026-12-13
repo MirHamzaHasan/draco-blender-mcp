@@ -73,6 +73,14 @@ Doors, wheels, turrets and robots: parent rigid parts to bones or empties
 (`part.parent = rig; part.parent_type = "BONE"; part.parent_bone = "arm"`). Nothing deforms, nothing
 breaks. Pivots go where the real hinge is: set the origin there before parenting.
 
+Creatures and anything that isn't a person (dragons, crabs, tails, tentacles, plants): `job =
+draco.rig.auto(obj)` sends the mesh to SkinTokens, an AI rigger (MIT; installed with AssetFurnace's Auto-rig, or
+set `SKINTOKENS_HOME`). It runs in the background, about a minute or two; the result lands by itself as
+`RIG_<name>` with the mesh skinned to it in 'Rigged', and the original is hidden. Unity imports it as Generic.
+Bone names are SkinTokens' own, so animate with keyframes, or `draco.rig.spring(rig, bones)` for tails and ears.
+For people use `rig.humanoid`: Mixamo names, Unity Humanoid and Draco's walk/run clips. If SkinTokens isn't set
+up, ask the user before running `draco-blender-mcp setup-ai --only autorig --yes` (about 5 GB); never unasked.
+
 Cars: `draco.rig.vehicle(car)` finds the wheels (round parts touching the ground, car facing -Y) and makes
 `RIG_<name>` with bones Root, Body and Wheel_FL/FR/RL/RR. `rig["speed"]` (m/s) spins the wheels and `rig["steer"]`
 (degrees) turns the front ones, through drivers. Key those properties to animate; when you set them from a

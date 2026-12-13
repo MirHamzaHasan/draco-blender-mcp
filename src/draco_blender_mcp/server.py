@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import os
+import sys
 import time
 
 from mcp.server.fastmcp import FastMCP
@@ -127,13 +128,15 @@ def main():
     from . import cli
 
     parser = argparse.ArgumentParser(prog="draco-blender-mcp", add_help=True)
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon", "stats", "graph", "batch"])
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "build-addon", "install-addon", "stats", "graph", "batch", "setup-ai"])
     parser.add_argument("recipe", nargs="?", help="batch: fix-and-export, report, or a .py file (sees path, name, out, objects)")
     parser.add_argument("folder", nargs="?", help="batch: folder of models (.fbx .obj .glb .gltf .stl .ply .blend)")
     parser.add_argument("--blender", default=None, help="batch: Blender binary (default: $BLENDER, PATH, /Applications)")
     parser.add_argument("--host", default=None)
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--out", default=None, help="build-addon: output zip path; batch: output folder")
+    parser.add_argument("--only", choices=["pixal3d", "autorig"], default=None, help="setup-ai: just one engine")
+    parser.add_argument("--yes", action="store_true", help="setup-ai: the user already said yes, don't ask again")
     args, unknown = parser.parse_known_args()
     if unknown:
         logger.warning(f"Ignoring unrecognized arguments: {unknown}")
@@ -154,6 +157,8 @@ def main():
     if args.command == "stats":
         print(cli.stats(STATS))
         return
+    if args.command == "setup-ai":
+        sys.exit(0 if cli.setup_ai(only=args.only, yes=args.yes) else 1)
     if args.command == "install-addon":
         for line in cli.install_addon():
             print(line)

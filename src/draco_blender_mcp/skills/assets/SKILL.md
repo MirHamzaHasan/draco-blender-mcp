@@ -29,10 +29,18 @@ job = draco.gen.image_to_3d("/path/dragon.png")  # background job; Blender stays
 # later calls: job.status(); the model lands in the 'Generated' collection by itself (draco.gen.land() in scripts)
 ```
 
+`draco.gen.use("assetfurnace")` runs AssetFurnace's Pixal3D (installed in `~/image-to-3dlab`, or set
+`ASSETFURNACE_HOME`): about 5 minutes and 6.5 GB of graphics memory for a textured model of ~1M faces, so close
+other GPU-heavy apps first. `image_to_3d("front.png", views={"back": b, "right": r, "left": l})` uses its
+multi-view build. Its models are hollow: an inner wall sits inside the outer skin, which `to_asset` removes.
+If Pixal3D isn't set up, the error says so: ask the user before setting it up (about 10 GB of downloads), and
+only on a yes run `draco-blender-mcp setup-ai --only pixal3d --yes` in a terminal. Never download it unasked.
+
 Other generators are config, saved between sessions:
 `draco.gen.use("trellis", kind="command", command=["python", "/path/run.py", "{image}", "{out}"], ext="glb")`.
 Placeholders: `{image}`, `{out}` (file to write), `{outdir}` (folder; the newest mesh in it is taken),
-and `{front}`, `{side}`... for `image_to_3d(views={"front": a, "side": b})`. HTTP generators get
+and `{front}`, `{side}`... for `image_to_3d(views={"front": a, "side": b})`. A list inside `command` is
+optional, e.g. `["--back", "{back}"]` is left out when no back view was given. HTTP generators get
 `{"image": base64, "views": {...}, **payload}` and must answer with the model file.
 `draco.gen.generators()` lists them, `*` marks the active one.
 
@@ -42,7 +50,8 @@ Generated meshes are dense and messy. One call makes a game asset of one:
 print(draco.gen.to_asset("GEN_dragon", target_tris=5000, height=1.2, export="//export/dragon.fbx"))
 ```
 
-It repairs and scales it, puts it on the ground, decimates a copy, unwraps it, bakes colour and normal from the
+It repairs and scales it, deletes inner shells (pieces sealed inside the outer skin, which waste half the
+budget and spoil the bake), puts it on the ground, decimates a copy, unwraps it, bakes colour and normal from the
 original, builds `_LOD0..2` and a box collider (`collider="convex"` or `None`), runs `draco.check.report` and
 optionally exports the Unity FBX. The dense original stays hidden for re-baking.
 

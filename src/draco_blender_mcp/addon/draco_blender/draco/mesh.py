@@ -134,11 +134,118 @@ def lod(obj, ratios=(1.0, 0.5, 0.25), collection=None):
             target.data = obj.data.copy()
             target.name = f"{base}_LOD{i}"
             (col or obj.users_collection[0]).objects.link(target)
+            # The decimator won't collapse edges shared by 3+ faces (image-to-3D output has hundreds), so it keeps
+            # them dense and flattens the rest: split them first, weld back what didn't move.
+            split = _split_non_manifold(target)
             decimate(target, ratio=r)
+            note = ""
+            if split:
+                _weld(target)
+                note = f" (split {split} edges shared by 3+ faces first)"
         if col and target.name not in col.objects:
             _scene.move_to(target, col.name)
-        out.append(f"{target.name}: {_scene.tris(target)} tris")
+        out.append(f"{target.name}: {_scene.tris(target)} tris{note if i else ''}")
     return out
+
+
+def _split_non_manifold(obj):
+    """Split edges shared by 3+ faces, which the decimator won't collapse; returns how many."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    edges = [e for e in bm.edges if len(e.link_faces) > 2]
+    if edges:
+        bmesh.ops.split_edges(bm, edges=edges)
+        bm.to_mesh(obj.data)
+    bm.free()
+    return len(edges)
+
+
+def _weld(obj, rel=1e-5):
+    """Merge vertices closer than rel x the object's size (closes what _split_non_manifold opened, where it can)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    size = obj.dimensions.length / max(max(abs(s) for s in obj.scale), 1e-9)  # in mesh units
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=max(size, 1e-9) * rel)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def _islands(bm):
+    """Face lists of each connected piece, biggest first."""
+    bm.faces.ensure_lookup_table()
+    seen, out = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        seen.add(f.index)
+        stack, faces = [f], []
+        while stack:
+            g = stack.pop()
+            faces.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        stack.append(h)
+        out.append(faces)
+    return sorted(out, key=len, reverse=True)
+
+
+def _inner_shells(bm, samples=150, share=0.9):
+    """Pieces that sit inside a bigger piece (image-to-3D tools and scans often add an inner wall): (faces, pieces).
+    A piece counts as inside when rays from `share` of its sampled vertices cross the bigger piece an odd number of
+    times, so normals don't matter and an open outer piece only makes this more careful."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    pieces = _islands(bm)
+    if len(pieces) < 2:
+        return [], 0
+    boxes = []
+    for faces in pieces:
+        cos = [v.co for f in faces for v in f.verts]
+        boxes.append((Vector([min(c[k] for c in cos) for k in range(3)]), Vector([max(c[k] for c in cos) for k in range(3)])))
+    size = max((boxes[0][1] - boxes[0][0]).length, 1e-9)
+    trees, ray = {}, Vector((0.31, 0.17, 0.93)).normalized()
+
+    def tree(i):
+        if i not in trees:
+            index, polys = {}, []
+            for f in pieces[i]:
+                polys.append([index.setdefault(v.index, len(index)) for v in f.verts])
+            cos = [None] * len(index)
+            for v in {v for f in pieces[i] for v in f.verts}:
+                cos[index[v.index]] = v.co.copy()
+            trees[i] = BVHTree.FromPolygons(cos, polys)
+        return trees[i]
+
+    def inside(j, i):
+        verts = list({v for f in pieces[j] for v in f.verts})
+        picked = verts[::max(1, len(verts) // samples)]
+        hits = 0
+        for v in picked:
+            origin, crossings = v.co.copy(), 0
+            for _ in range(64):
+                loc = tree(i).ray_cast(origin, ray)[0]
+                if loc is None:
+                    break
+                crossings += 1
+                origin = loc + ray * size * 1e-6
+            hits += crossings % 2
+        return hits >= share * len(picked)
+
+    drop = []
+    for j in range(1, len(pieces)):
+        lo, hi = boxes[j]
+        for i in range(j):
+            if i in drop:
+                continue
+            a, b = boxes[i]
+            if all(a[k] <= lo[k] and hi[k] <= b[k] for k in range(3)) and inside(j, i):
+                drop.append(j)
+                break
+    return [f for j in drop for f in pieces[j]], len(drop)
 
 
 def triangulate(obj, ngons_only=False):
@@ -225,8 +332,9 @@ def lightmap_uv(obj, margin=0.02):
     return f"{obj.name}: UV maps {[u.name for u in me.uv_layers]}"
 
 
-def repair(obj, merge_distance=0.0001, fill_holes=True, apply_scale=True):
-    """Fix doubles, loose bits, degenerate faces, holes, flipped normals and unapplied scale; reports what changed and if it is watertight."""
+def repair(obj, merge_distance=0.0001, fill_holes=True, apply_scale=True, inner_shells=False):
+    """Fix doubles, loose bits, degenerate faces, holes, flipped normals and unapplied scale; reports what changed and if it is watertight.
+    inner_shells=True also deletes pieces sealed inside a bigger piece (the hidden inner wall image-to-3D tools add)."""
     done = []
     if apply_scale and (tuple(obj.scale) != (1, 1, 1) or tuple(obj.rotation_euler) != (0, 0, 0)):
         negative = obj.scale.x * obj.scale.y * obj.scale.z < 0
@@ -248,6 +356,11 @@ def repair(obj, merge_distance=0.0001, fill_holes=True, apply_scale=True):
     bmesh.ops.dissolve_degenerate(bm, dist=merge_distance, edges=bm.edges[:])
     if n - len(bm.faces):
         done.append(f"dissolved {n - len(bm.faces)} degenerate faces")
+    if inner_shells:
+        faces, pieces = _inner_shells(bm)
+        if faces:
+            bmesh.ops.delete(bm, geom=faces, context="FACES")
+            done.append(f"removed {pieces} inner shell{'s' * (pieces > 1)} ({len(faces)} faces)")
     if fill_holes:
         edges = [e for e in bm.edges if e.is_boundary]
         if edges:
@@ -391,7 +504,7 @@ def scan_cleanup(obj, target_tris=5000, height=None, size=1024, folder=None, nam
         k = 1.0
     src.scale = (k, k, k)
     report = [f"scaled x{k:.4g}"] if abs(k - 1) > 1e-6 else []
-    report.append(repair(src, fill_holes=False))
+    report.append(repair(src, fill_holes=False, inner_shells=True))
     origin_to_bottom(src)
     src.location = (0, 0, 0)
     low = src.copy()
@@ -401,7 +514,13 @@ def scan_cleanup(obj, target_tris=5000, height=None, size=1024, folder=None, nam
     for c in src.users_collection:
         c.objects.link(low)
     before = _scene.tris(src)
-    decimate(low, target_tris=target_tris)
+    if decimate(low, target_tris=target_tris) > target_tris * 1.2:
+        bm = bmesh.new()
+        bm.from_mesh(low.data)
+        stuck = sum(1 for e in bm.edges if len(e.link_faces) > 2)
+        bm.free()
+        report.append(f"decimate stopped at {_scene.tris(low)} tris: {stuck} edges are shared by 3+ faces, which it "
+                      f"won't collapse; remesh({src.name!r}, mode='voxel') first rebuilds the surface clean")
     origin_to_bottom(low)  # decimation can lift the lowest point
     low.location = (0, 0, 0)
     for lay in list(low.data.uv_layers):

@@ -10,11 +10,39 @@ import bpy
 from . import jobs
 from ._runtime import import_fbx, quiet
 
+# AssetFurnace (github.com/Bingeljell/image-to-3dlab, Apache-2.0) installs to ~/image-to-3dlab by default;
+# set ASSETFURNACE_HOME if it lives elsewhere. Draco runs its Pixal3D script; the studio doesn't need to be open.
+_AF = os.path.normpath(os.environ.get("ASSETFURNACE_HOME") or os.path.expanduser("~/image-to-3dlab"))
+_AF_PY = os.path.join(_AF, ".venv", "Scripts", "python.exe") if os.name == "nt" else os.path.join(_AF, ".venv", "bin", "python")
+
+# Pixal3D and SkinTokens are big downloads, so Draco never fetches them itself: the user says yes first.
+SETUP = ("isn't set up ({what}). Ask the user whether to set it up: it downloads about {gb} GB of code and model "
+         "weights. Only if they say yes, run in a terminal: draco-blender-mcp setup-ai --only {part} --yes "
+         "(installed with uvx: uvx --python 3.12 --from git+https://github.com/MirHamzaHasan/draco-blender-mcp "
+         "draco-blender-mcp setup-ai --only {part} --yes)")
+
+
+def _af_ready():
+    """AssetFurnace with Pixal3D built and its weights in place."""
+    import glob
+
+    pix = os.path.join(_AF, "vendor", "pixal3d-cpp")
+    models = os.path.join(pix, "models")
+    return (os.path.isfile(_AF_PY) and os.path.isfile(os.path.join(_AF, "scripts", "pixal3d_generate.py"))
+            and bool(glob.glob(os.path.join(pix, "build", "trellis-cli*")))
+            and os.path.isdir(models) and bool(os.listdir(models)))
+
+
 # Presets. Any other tool: draco.gen.use("name", kind="command", command=[...]) with {image}, {out}, {outdir}, {front}...
+# A list inside the command is optional: it is left out unless every {field} in it was given (e.g. a back view).
 PRESETS = {
     # Hunyuan3D-2 / 2.1 (and its Mac port): `python api_server.py --port 8080`, POST /generate returns a GLB
     "hunyuan3d": {"kind": "http", "url": "http://127.0.0.1:8080/generate", "ext": "glb",
                   "payload": {"texture": True, "remove_background": True}},
+    # AssetFurnace's Pixal3D: front picture, plus back/right/left views for its multi-view build
+    "assetfurnace": {"kind": "command", "cwd": _AF, "ext": "glb",
+                     "command": [_AF_PY, os.path.join(_AF, "scripts", "pixal3d_generate.py"), "{image}", "{out}",
+                                 ["--back", "{back}"], ["--right", "{right}"], ["--left", "{left}"]]},
 }
 
 MESH_EXT = (".glb", ".gltf", ".obj", ".ply", ".stl", ".fbx")
@@ -25,9 +53,18 @@ cfg = json.load(open(sys.argv[1]))
 out = cfg["fields"]["out"]
 try:
     if cfg["kind"] == "command":
-        argv = [a.format(**cfg["fields"]) for a in cfg["command"]]
-        print("running", " ".join(argv), flush=True)
-        subprocess.run(argv, check=True, cwd=cfg.get("cwd") or None)
+        for step in cfg.get("steps") or [{"command": cfg["command"], "cwd": cfg.get("cwd")}]:
+            argv = []
+            for a in step["command"]:
+                if isinstance(a, list):  # optional group: only when all its fields were given
+                    try:
+                        argv += [x.format(**cfg["fields"]) for x in a]
+                    except KeyError:
+                        pass
+                else:
+                    argv.append(a.format(**cfg["fields"]))
+            print("running", " ".join(argv), flush=True)
+            subprocess.run(argv, check=True, cwd=step.get("cwd") or None)
         if not os.path.exists(out):  # tools that write into an output folder
             found = [p for p in glob.glob(os.path.join(cfg["fields"]["outdir"], "**", "*"), recursive=True)
                      if p.lower().endswith(tuple(cfg["mesh_ext"]))]
@@ -94,7 +131,11 @@ def use(name, **settings):
 def generators():
     """Known generators, the active one marked with *."""
     cfg = _config()
-    return "\n".join(f"{'*' if n == cfg['active'] else ' '} {n}: {g['kind']} {g.get('url') or ' '.join(g.get('command', []))}"
+    show = lambda a: "[" + " ".join(a) + "]" if isinstance(a, list) else a
+    note = lambda n: "  (not set up: draco-blender-mcp setup-ai, after the user agrees)" \
+        if n == "assetfurnace" and not _af_ready() else ""
+    return "\n".join(f"{'*' if n == cfg['active'] else ' '} {n}: {g['kind']} "
+                     f"{g.get('url') or ' '.join(show(a) for a in g.get('command', []))}{note(n)}"
                      for n, g in cfg["generators"].items())
 
 
@@ -109,19 +150,28 @@ def image_to_3d(image=None, views=None, name=None, generator=None):
     gen = cfg["generators"].get(gname)
     if gen is None:
         raise ValueError(f"unknown generator {gname!r}; see draco.gen.generators()")
+    if gname == "assetfurnace" and gen.get("command") == PRESETS["assetfurnace"]["command"] and not _af_ready():
+        raise FileNotFoundError("Pixal3D " + SETUP.format(what=f"AssetFurnace in {_AF}", gb=10, part="pixal3d"))
     name = name or os.path.splitext(os.path.basename(image))[0]
-    job_name = f"gen_{name}_{len(jobs.JOBS) + 1}"
-    folder = tempfile.mkdtemp(prefix=f"draco_{job_name}_")
+    return _start(f"gen_{name}", name, gen, {"image": image, **views}, views=views)
+
+
+def _start(prefix, label, gen, fields, views=None, folder=None, land_as=None):
+    """Run a generator config (one command, several `steps`, or an HTTP call) as a background job; its model lands
+    by itself. land_as={'rig': source_name} lands it as an auto-rig result instead of a generated mesh."""
+    job_name = f"{prefix}_{len(jobs.JOBS) + 1}"
+    folder = folder or tempfile.mkdtemp(prefix=f"draco_{job_name}_")
     outdir = os.path.join(folder, "out")
-    os.makedirs(outdir)
-    fields = {"image": image, "out": os.path.join(outdir, f"{name}.{gen.get('ext', 'glb')}"), "outdir": outdir, **views}
-    run = {**gen, "fields": fields, "views": views, "out_json": os.path.join(folder, "out.json"), "mesh_ext": MESH_EXT}
+    os.makedirs(outdir, exist_ok=True)
+    fields = {"out": os.path.join(outdir, f"{label}.{gen.get('ext', 'glb')}"), "outdir": outdir, **fields}
+    run = {**gen, "fields": fields, "views": views or {}, "out_json": os.path.join(folder, "out.json"),
+           "mesh_ext": MESH_EXT}
     with open(os.path.join(folder, "job.json"), "w") as f:
         json.dump(run, f)
     with open(os.path.join(folder, "runner.py"), "w") as f:
         f.write(_RUNNER)
     job = jobs._spawn([sys.executable, os.path.join(folder, "runner.py"), os.path.join(folder, "job.json")], job_name, folder)
-    _PENDING[job_name] = name
+    _PENDING[job_name] = {"label": label, **(land_as or {})}
     if not bpy.app.timers.is_registered(_poll):
         bpy.app.timers.register(_poll, first_interval=2.0)
     return job
@@ -156,13 +206,17 @@ def land(job=None):
         j = jobs.JOBS[jn]
         if not j.done() or jn not in _PENDING:
             continue
-        label = _PENDING.pop(jn)
+        info = _PENDING.pop(jn)
+        label = info["label"]
         try:
             path = j.result()
         except RuntimeError as e:
             lines.append(f"{label}: failed: {str(e).splitlines()[0]}")
             continue
         new = _import(path)
+        if "rig" in info:
+            lines.append(_land_rig(label, info["rig"], new))
+            continue
         meshes = [o for o in new if o.type == "MESH"]
         for i, o in enumerate(meshes):
             o.name = f"GEN_{label}" + (f"_{i + 1}" if len(meshes) > 1 else "")
@@ -173,6 +227,49 @@ def land(job=None):
         lines.append(f"{label}: {len(meshes)} mesh(es), {tris} tris in 'Generated' "
                      f"(next: draco.mesh.repair, remesh or scan_cleanup)")
     return "\n".join(lines) or "nothing finished yet"
+
+
+def _land_rig(label, source, new):
+    from . import scene
+
+    arms = [o for o in new if o.type == "ARMATURE"]
+    meshes = [o for o in new if o.type == "MESH"]
+    if not arms:
+        return f"{label}: the rigger returned no skeleton ({len(meshes)} mesh(es) imported)"
+    rig = arms[0]
+    rig.name = rig.data.name = f"RIG_{label}"
+    # the glTF importer draws bones with an "Icosphere" mesh in a glTF_not_exported collection: not a part of the
+    # model, and an exporter would ship it as a prop
+    shapes = {pb.custom_shape.name for a in arms for pb in a.pose.bones if pb.custom_shape}
+    new = [o for o in new if o.name not in shapes]
+    meshes = [o for o in meshes if o.name not in shapes]
+    for a in arms:
+        for pb in a.pose.bones:
+            pb.custom_shape = None
+    for n in shapes:
+        o = bpy.data.objects.get(n)
+        if o is not None:
+            me = o.data
+            bpy.data.objects.remove(o)
+            if me is not None and me.users == 0:
+                bpy.data.meshes.remove(me)
+    hidden = bpy.data.collections.get("glTF_not_exported")
+    if hidden is not None and not hidden.all_objects:
+        bpy.data.collections.remove(hidden)
+    for i, o in enumerate(meshes):
+        o.name = label + (f"_{i + 1}" if len(meshes) > 1 else "")
+    for o in new:  # skeleton and skinned meshes together
+        scene.move_to(o, "Rigged")
+    src = bpy.data.objects.get(source)
+    if src is not None and src not in new:
+        src.hide_set(True)
+        src.hide_render = True
+    weighted = sum(1 for o in meshes for v in o.data.vertices if v.groups)
+    total = sum(len(o.data.vertices) for o in meshes) or 1
+    return (f"{label}: {rig.name} with {len(rig.data.bones)} bones, {len(meshes)} skinned mesh(es), "
+            f"{weighted * 100 // total}% of vertices weighted, in 'Rigged'"
+            + (f"; {source} hidden" if src is not None else "") +
+            " (Unity: Generic; animate with keyframes or draco.rig.spring)")
 
 
 def _poll():

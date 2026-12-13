@@ -275,6 +275,51 @@ def vehicle(obj, name=None):
 
 # --- animation helpers ----------------------------------------------------------------------------
 
+def _skintokens():
+    """SkinTokens' folder and Python: SKINTOKENS_HOME, else the copy AssetFurnace installs (vendor/SkinTokens)."""
+    import os
+
+    from .gen import _AF
+
+    home = os.path.normpath(os.environ.get("SKINTOKENS_HOME") or os.path.join(_AF, "vendor", "SkinTokens"))
+    py = os.path.join(home, ".venv", "Scripts", "python.exe") if os.name == "nt" else os.path.join(home, ".venv", "bin", "python")
+    return home, py
+
+
+def auto(obj, name=None, clean=True):
+    """AI auto-rig for anything that isn't a person (animals, creatures, tails, tentacles, plants, props) with
+    SkinTokens (MIT): a background job, the rigged copy lands as RIG_<name> in 'Rigged' and the original is hidden.
+    Unity imports it as Generic. People: rig.humanoid (Unity Humanoid, Draco's walk/run clips)."""
+    import os
+    import tempfile
+
+    from . import gen
+
+    obj = bpy.data.objects[obj] if isinstance(obj, str) else obj
+    if obj.type != "MESH":
+        raise ValueError(f"{obj.name} is a {obj.type}, not a mesh")
+    home, py = _skintokens()
+    if not (os.path.isfile(py) and os.path.isfile(os.path.join(home, "demo.py"))):
+        raise FileNotFoundError("Auto-rig " + gen.SETUP.format(what=f"SkinTokens in {home}", gb=5, part="autorig")
+                                + "; a SkinTokens folder of your own works too: set SKINTOKENS_HOME")
+    label = name or obj.name.removeprefix("SM_").removeprefix("GEN_")
+    folder = tempfile.mkdtemp(prefix=f"draco_rig_{label}_")
+    source = os.path.join(folder, "source.glb")
+    bpy.ops.object.mode_set(mode="OBJECT") if bpy.context.mode != "OBJECT" else None
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    with quiet():
+        bpy.ops.export_scene.gltf(filepath=source, export_format="GLB", use_selection=True, export_apply=True,
+                                  export_animations=False)
+    steps = [{"command": [py, "demo.py", "--input", "{source}", "--output", "{out}", "--use_transfer"], "cwd": home}]
+    tidy = os.path.join(gen._AF, "scripts", "clean_skin_weights.py")  # AssetFurnace's: stray weights to far bones
+    if clean and os.path.isfile(tidy):
+        steps.append({"command": [py, tidy, "--in", "{out}", "--out", "{out}"], "cwd": gen._AF})
+    return gen._start(f"rig_{label}", label, {"kind": "command", "steps": steps, "ext": "glb"}, {"source": source},
+                      folder=folder, land_as={"rig": obj.name})
+
+
 def _slot_for(ad, act):
     """The slot `act` should play through on this AnimData (Blender 4.4+ slotted actions): the assigned one,
     else one made for this kind of ID (e.g. another rig's clip), else the action's first slot. None before 4.4."""

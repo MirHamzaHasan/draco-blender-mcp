@@ -30,6 +30,28 @@ test run on Windows 11, and a version check between the server and the addon.
 - Windows: `to_unity` and `batch` report paths with `/`; the job, batch and lip-sync tests quote Windows paths and fake
   Rhubarb with a `.cmd` file. 132 tests pass on Windows 11 (`bpy` 5.3.1); `ref.fit`'s 5 s budget took 4.6-5.0 s on a
   laptop.
+- Generated models: AssetFurnace's Pixal3D models are hollow, with an inner wall (half the faces) sealed inside the
+  outer skin. `repair(inner_shells=True)` deletes pieces sealed inside a bigger piece (ray parity, so normals don't
+  matter; a piece inside the bounding box but outside the surface stays); `scan_cleanup` and `gen.to_asset` use it.
+  Before, `repair` flipped the wall outwards, the decimator stopped at ~10k of the 5k tris asked for, and the bake
+  came out washed out and spiky. `scan_cleanup` now says when the decimator stops short and why.
+- `mesh.lod`: the decimator won't collapse edges shared by 3+ faces, so it kept them dense and flattened everything
+  else: the generated penguin's LOD1 stopped at 2,781 of 2,499 tris with a pointed head. LOD copies now split those
+  edges first and weld back what didn't move: 2,499 and 1,248 tris, both still a penguin. Far LODs can show hairline
+  gaps where the split edges were.
+- `draco.gen.use("assetfurnace")`: a preset for AssetFurnace's Pixal3D (`~/image-to-3dlab` or `ASSETFURNACE_HOME`),
+  with back, right and left views. A list inside a generator's `command` is optional: it is left out unless every
+  `{field}` in it was given.
+- `draco.rig.auto(obj)`: AI auto-rig for anything that isn't a person, with SkinTokens (VAST-AI-Research, MIT) as
+  installed by AssetFurnace's Auto-rig, or `SKINTOKENS_HOME`. A background job: Draco exports the mesh to GLB,
+  runs SkinTokens and AssetFurnace's weight clean-up when present, and lands `RIG_<name>` with the mesh skinned to
+  it in 'Rigged' (Unity: Generic). The glTF importer's bone-shape "Icosphere" is dropped, or exports would ship it
+  as a prop. Generator jobs can now be several commands in a row (`steps`).
+- `draco-blender-mcp setup-ai`: sets up the optional AI engines (Pixal3D, SkinTokens) through AssetFurnace's own
+  installer and bootstrap scripts. It lists what's ready and what's missing with the download size, then asks; it
+  never downloads without a yes (`--yes` when the user already agreed in chat; no one to ask means no download).
+  AssetFurnace's anonymous install counts are turned off. When a script needs a missing engine, the error tells the
+  AI to ask the user first, and `gen.generators()` marks the preset "not set up".
 - README: the token figures agree. The top chart's alt text now describes the chart, and the case study says ~660
   everywhere, as `bench/house_results.json` measured. The benchmark note gives today's size: ~1,110 tokens for the
   two tools and the instructions, ~70 of them from the new annotations.
