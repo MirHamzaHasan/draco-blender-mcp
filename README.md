@@ -23,7 +23,7 @@ only when the task needs it. Unity is the first target, and the import script it
 
 In the [house case study](#case-study-one-house-two-ways), a textured house with a working door took 2 calls instead of 10 and 95% fewer tokens.
 
-<p align="center"><img src="assets/tokens.svg" alt="About 6,170 tokens of tool definitions upstream versus about 430 for Draco Blender MCP" width="820"></p>
+<p align="center"><img src="assets/tokens.svg" alt="Four real tasks in Blender: upstream reads about 83,800 tokens over 9 tool calls, Draco about 5,950 over 4" width="820"></p>
 
 <p align="center">
   <a href="#what-it-can-do"><b>What it can do</b></a> ·
@@ -316,7 +316,8 @@ print(draco.export.unity_fbx("/path/to/UnityProject/Assets/Models/Crate.fbx"))
 | Everything the model reads | ~83,800 | ~5,950 |
 
 The call sequences are scripted, so a real session can take more or fewer calls on either side. Tokens are counted as characters ÷ 4.
-Measured on 0.4. Version 0.5 adds 23 helpers and a skill to the always-loaded instructions for 57 more tokens (~720 in total), still under an eighth of upstream's.
+Measured on 0.4. The always-loaded instructions list every helper, so they grow with each release: on 1.0 the two tools
+plus the instructions come to ~1,110 tokens (~400 for the tools, ~710 for the instructions), still under a fifth of upstream's.
 
 Want your own numbers? The server logs the size of every call, and `uvx draco-blender-mcp stats` sums them up. Nothing leaves your machine; set `DRACO_MCP_NO_STATS=1` to turn the log off.
 
@@ -366,7 +367,7 @@ keyframes the door, runs `check.fix` and `check.report`, and exports with `expor
 
 <p align="center"><img src="assets/house.svg" alt="Upstream reads about 91,300 tokens over 10 calls, Draco about 4,760 over 2 calls" width="820"></p>
 
-<p align="center"><img src="assets/case-context.svg" alt="Every request re-reads the tool definitions: upstream's ~6,000 tokens 11 times, Draco's ~720 three times" width="820"></p>
+<p align="center"><img src="assets/case-context.svg" alt="Every request re-reads the tool definitions: upstream's ~6,000 tokens 11 times, Draco's ~660 three times" width="820"></p>
 
 The code itself is close in size: ~5,240 tokens of tool traffic upstream against ~2,160 for Draco. The big gap is the
 overhead around it. Upstream's tool definitions are ~6,000 tokens and get re-read on all 11 requests; Draco's

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img" aria-label="What the model re-reads on every request: upstream makes 11 requests that each start with about 6,000 tokens of tool definitions, 91,300 in total; Draco makes 3 requests starting with about 720, 4,760 in total">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img" aria-label="What the model re-reads on every request: upstream makes 11 requests that each start with about 6,000 tokens of tool definitions, 91,300 in total; Draco makes 3 requests starting with about 660, 4,760 in total">
   <title>Every request re-reads the tool definitions: 91,300 vs 4,760 tokens</title>
   <defs>
     <style>

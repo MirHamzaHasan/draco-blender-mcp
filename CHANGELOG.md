@@ -30,6 +30,9 @@ test run on Windows 11, and a version check between the server and the addon.
 - Windows: `to_unity` and `batch` report paths with `/`; the job, batch and lip-sync tests quote Windows paths and fake
   Rhubarb with a `.cmd` file. 132 tests pass on Windows 11 (`bpy` 5.3.1); `ref.fit`'s 5 s budget took 4.6-5.0 s on a
   laptop.
+- README: the token figures agree. The top chart's alt text now describes the chart, and the case study says ~660
+  everywhere, as `bench/house_results.json` measured. The benchmark note gives today's size: ~1,110 tokens for the
+  two tools and the instructions, ~70 of them from the new annotations.
 - Contributing: don't copy code from MCP for Blender 2.4.0+ (GPL-3.0) or from GPL addons; call installed addons. (#89)
 
 ## 1.0.0 (2026-12-02)
