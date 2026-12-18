@@ -50,8 +50,22 @@ PRESETS = {
                                  "{outdir}/raw.glb", ["--back", "{back}"], ["--right", "{right}"], ["--left", "{left}"]]},
         {"cwd": _AF, "command": [_AF_PY, os.path.join(_AF, "scripts", "retopo_repaint.py"), "{outdir}/raw.glb", "{image}",
                                  "{out}", "--views", "{outdir}/raw.svviews", "--native-dump", "{outdir}/raw.post.bin",
-                                 "--faces", "22000", "--texture-size", "2048", "--skip-paint"]}]},
+                                 "--faces", "22000", "--texture-size", "2048", "--skip-paint",
+                                 ["--blender", "{blender}"]]}]},
 }
+
+def _blender_exe():
+    """A Blender that other programs may launch: AssetFurnace's Finish bakes in a background Blender. A Microsoft
+    Store install (WindowsApps) refuses to be started by anything but Windows itself (WinError 5), and inside Blender
+    it is the one on PATH, so prefer ASSETFURNACE_BLENDER, then a regular install, then any other on PATH."""
+    import glob, shutil
+    found = [os.environ.get("ASSETFURNACE_BLENDER") or ""]
+    if os.name == "nt":
+        found += sorted(glob.glob(os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"),
+                                               "Blender Foundation", "Blender *", "blender.exe")), reverse=True)
+    found += [shutil.which("blender") or ""]
+    return next((f for f in found if f and os.path.isfile(f) and "WindowsApps" not in f), None)
+
 
 MESH_EXT = (".glb", ".gltf", ".obj", ".ply", ".stl", ".fbx")
 
@@ -166,7 +180,8 @@ def image_to_3d(image=None, views=None, name=None, generator=None):
     if gname in ("assetfurnace", "assetfurnace_hero") and gen == PRESETS[gname] and not _af_ready():
         raise FileNotFoundError("Pixal3D " + SETUP.format(what=f"AssetFurnace in {_AF}", gb=10, part="pixal3d"))
     name = name or os.path.splitext(os.path.basename(image))[0]
-    return _start(f"gen_{name}", name, gen, {"image": image, **views}, views=views)
+    extra = {"blender": _blender_exe()} if _blender_exe() else {}
+    return _start(f"gen_{name}", name, gen, {"image": image, **views, **extra}, views=views)
 
 
 def _start(prefix, label, gen, fields, views=None, folder=None, land_as=None):

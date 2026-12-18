@@ -111,7 +111,7 @@ print(p['kind'], p['command'][1].replace(chr(92), '/').endswith('scripts/pixal3d
 print([l for l in draco.gen.generators().splitlines() if 'assetfurnace' in l][0])
 h = draco.gen.PRESETS['assetfurnace_hero']['steps']
 print(len(h), h[1]['command'][1].replace(chr(92), '/').endswith('scripts/retopo_repaint.py'), h[1]['command'][2], h[1]['command'][4],
-      '--native-dump' in h[1]['command'], '--skip-paint' in h[1]['command'])
+      '--native-dump' in h[1]['command'], '--skip-paint' in h[1]['command'], h[1]['command'][-1])
 print([l for l in draco.gen.generators().splitlines() if 'assetfurnace_hero' in l][0])
 """, timeout=90)
     lines = out.splitlines()
@@ -121,7 +121,7 @@ print([l for l in draco.gen.generators().splitlines() if 'assetfurnace_hero' in 
     assert argvs[1][2:] == ["--back", back], argvs
     assert lines[3] == "command True [['--back', '{back}'], ['--right', '{right}'], ['--left', '{left}']]", out
     assert "[--back {back}]" in lines[4], out
-    assert lines[5] == "2 True {outdir}/raw.glb {out} True True", out  # hero preset: Pixal3D, then Finish
+    assert lines[5] == "2 True {outdir}/raw.glb {out} True True ['--blender', '{blender}']", out  # hero preset: Pixal3D, then Finish
     assert "pixal3d_generate.py -> retopo_repaint.py (steps)" in lines[6], out
 
 

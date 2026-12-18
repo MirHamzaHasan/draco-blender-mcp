@@ -12,7 +12,9 @@ Free asset sources, an addon advisor, photo materials and Unity Humanoids from t
   with Pixal3D's own clean-up to 22k faces, keeps the pictures' real pixels where they can see (Pixel Match),
   bakes a normal map and caps the maps at 2048; the finished model lands by itself. Shrinking Pixal3D's raw
   mesh in Blender (`to_asset`, decimate or voxel remesh plus bake) tore its UVs, holed its texture and shredded
-  thin cloth on a real hero; Finish did not. The Apple-only repaint stage is skipped.
+  thin cloth on a real hero; Finish did not. The Apple-only repaint stage is skipped. Finish bakes in a Blender
+  it starts itself: a Microsoft Store Blender can't be started that way (WinError 5), so the job passes a regular
+  install (`ASSETFURNACE_BLENDER`, then Program Files, then PATH).
 - `draco.assets.ambientcg_search` / `ambientcg(id, "1K", obj=)`: ambientCG's CC0 materials, no key. Only the maps
   at the zip's top level are written (no .blend or .usdc, nothing outside the folder), into
   `~/.draco-blender-mcp/assets/ambientcg`, so saved files keep their textures and a second call downloads nothing.
