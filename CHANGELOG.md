@@ -7,6 +7,12 @@ Each release lists what changed and how it was tested.
 Free asset sources, an addon advisor, photo materials and Unity Humanoids from the AI auto-rig. Tested in Blender
 5.3.1 (bpy) with fake downloads and a throwaway Blender profile; ambientCG and extensions.blender.org checked live.
 
+- `draco.gen.image_to_3d(..., generator="assetfurnace_hero")`: a game-ready character in one background job.
+  Pixal3D builds the model (front, or front and back), then AssetFurnace's Finish (`retopo_repaint.py`) shrinks it
+  with Pixal3D's own clean-up to 22k faces, keeps the pictures' real pixels where they can see (Pixel Match),
+  bakes a normal map and caps the maps at 2048; the finished model lands by itself. Shrinking Pixal3D's raw
+  mesh in Blender (`to_asset`, decimate or voxel remesh plus bake) tore its UVs, holed its texture and shredded
+  thin cloth on a real hero; Finish did not. The Apple-only repaint stage is skipped.
 - `draco.assets.ambientcg_search` / `ambientcg(id, "1K", obj=)`: ambientCG's CC0 materials, no key. Only the maps
   at the zip's top level are written (no .blend or .usdc, nothing outside the folder), into
   `~/.draco-blender-mcp/assets/ambientcg`, so saved files keep their textures and a second call downloads nothing.

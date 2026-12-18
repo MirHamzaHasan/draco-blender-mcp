@@ -43,6 +43,14 @@ PRESETS = {
     "assetfurnace": {"kind": "command", "cwd": _AF, "ext": "glb",
                      "command": [_AF_PY, os.path.join(_AF, "scripts", "pixal3d_generate.py"), "{image}", "{out}",
                                  ["--back", "{back}"], ["--right", "{right}"], ["--left", "{left}"]]},
+    # A game-ready hero in one job: Pixal3D, then AssetFurnace's Finish (its own clean-up to 22k faces, Pixel Match
+    # paint from the pictures, normal bake, 2048 maps). Its Hunyuan repaint stage is Apple-only, so it is skipped.
+    "assetfurnace_hero": {"kind": "command", "cwd": _AF, "ext": "glb", "steps": [
+        {"cwd": _AF, "command": [_AF_PY, os.path.join(_AF, "scripts", "pixal3d_generate.py"), "{image}",
+                                 "{outdir}/raw.glb", ["--back", "{back}"], ["--right", "{right}"], ["--left", "{left}"]]},
+        {"cwd": _AF, "command": [_AF_PY, os.path.join(_AF, "scripts", "retopo_repaint.py"), "{outdir}/raw.glb", "{image}",
+                                 "{out}", "--views", "{outdir}/raw.svviews", "--native-dump", "{outdir}/raw.post.bin",
+                                 "--faces", "22000", "--texture-size", "2048", "--skip-paint"]}]},
 }
 
 MESH_EXT = (".glb", ".gltf", ".obj", ".ply", ".stl", ".fbx")
@@ -137,10 +145,11 @@ def generators():
     cfg = _config()
     show = lambda a: "[" + " ".join(a) + "]" if isinstance(a, list) else a
     note = lambda n: "  (not set up: draco-blender-mcp setup-ai, after the user agrees)" \
-        if n == "assetfurnace" and not _af_ready() else ""
+        if n.startswith("assetfurnace") and not _af_ready() else ""
+    steps = lambda g: " -> ".join(os.path.basename(st["command"][1]) for st in g["steps"]) + " (steps)"
     return "\n".join(f"{'*' if n == cfg['active'] else ' '} {n}: {g['kind']} "
-                     f"{g.get('url') or ' '.join(show(a) for a in g.get('command', []))}{note(n)}"
-                     for n, g in cfg["generators"].items())
+                     f"{g.get('url') or (steps(g) if g.get('steps') else ' '.join(show(a) for a in g.get('command', [])))}"
+                     f"{note(n)}" for n, g in cfg["generators"].items())
 
 
 def image_to_3d(image=None, views=None, name=None, generator=None):
@@ -154,7 +163,7 @@ def image_to_3d(image=None, views=None, name=None, generator=None):
     gen = cfg["generators"].get(gname)
     if gen is None:
         raise ValueError(f"unknown generator {gname!r}; see draco.gen.generators()")
-    if gname == "assetfurnace" and gen.get("command") == PRESETS["assetfurnace"]["command"] and not _af_ready():
+    if gname in ("assetfurnace", "assetfurnace_hero") and gen == PRESETS[gname] and not _af_ready():
         raise FileNotFoundError("Pixal3D " + SETUP.format(what=f"AssetFurnace in {_AF}", gb=10, part="pixal3d"))
     name = name or os.path.splitext(os.path.basename(image))[0]
     return _start(f"gen_{name}", name, gen, {"image": image, **views}, views=views)
